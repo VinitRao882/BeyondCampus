@@ -167,7 +167,7 @@ function AppLayout() {
   }
 
   return (
-    <div className="flex min-h-screen bg-[#F6F6F7] text-[#18181B] dark:bg-[#0A0A0B] dark:text-[#F4F4F5]">
+    <div className="flex min-h-screen bg-[#EAECEF] text-[#09090B] dark:bg-[#070709] dark:text-[#FAFAFA]">
       <Sidebar
         open={sidebarOpen}
         collapsed={sidebarCollapsed}

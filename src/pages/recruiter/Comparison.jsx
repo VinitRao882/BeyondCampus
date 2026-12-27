@@ -54,7 +54,7 @@ export default function Comparison() {
           return (
             <article
               key={c.id}
-              className="flex flex-col rounded-xl border border-[#E4E4E7] bg-white p-5 dark:border-[#222226] dark:bg-[#141417]"
+              className="bc-dash-card flex flex-col rounded-xl p-5 transition-colors duration-150"
             >
               <div className="flex items-start justify-between gap-2">
                 <div>

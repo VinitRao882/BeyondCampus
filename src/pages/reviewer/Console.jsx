@@ -90,13 +90,13 @@ export default function Console() {
         {kpis.map((k) => (
           <div
             key={k.label}
-            className="rounded-xl border border-[#E4E4E7] bg-white p-5 dark:border-[#222226] dark:bg-[#141417]"
+            className="bc-dash-card rounded-xl p-5 transition-colors duration-150"
           >
-            <p className="text-xs text-[#64748B] dark:text-[#8A8A93]">{k.label}</p>
-            <p className="font-mono-tabular mt-2 text-[28px] font-medium leading-none text-[#18181B] dark:text-[#F4F4F5]">
+            <p className="text-xs font-medium text-[#52525B] dark:text-[#A1A1AA]">{k.label}</p>
+            <p className="font-display tabular-nums mt-2 text-[32px] font-semibold leading-none tracking-[-0.03em] text-[#09090B] dark:text-[#FAFAFA]">
               {k.value}
             </p>
-            <p className={`mt-2.5 text-xs ${k.tone}`}>{k.delta}</p>
+            <p className={`font-mono-tabular mt-2.5 text-[11px] font-medium ${k.tone}`}>{k.delta}</p>
           </div>
         ))}
       </section>
