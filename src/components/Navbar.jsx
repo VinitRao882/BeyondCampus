@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { Menu, X } from 'lucide-react';
+import { Menu, X, LogIn, LogOut, UserCheck } from 'lucide-react';
 import { useI18n } from '../hooks/useI18n';
+import { useAuth } from '../hooks/useAuth';
 
 export default function Navbar() {
   const { lang, setLang, t } = useI18n();
+  const { isAuthenticated, role, signOut } = useAuth();
   const { pathname } = useLocation();
   const isHome = pathname === '/';
 
@@ -107,7 +109,7 @@ export default function Navbar() {
           </nav>
         )}
 
-        {/* Right: Sync Pill + Compact EN/HI Toggle + Outlined Pill CTA */}
+        {/* Right: Sync Pill + Compact EN/HI Toggle + Auth + Outlined Pill CTA */}
         <div className="flex items-center gap-2">
           <span
             title={isOnline ? t.status.online : t.status.offline}
@@ -158,9 +160,34 @@ export default function Navbar() {
             </button>
           </div>
 
+          {isAuthenticated ? (
+            <div className="hidden items-center gap-1.5 sm:flex">
+              <span className="inline-flex h-8 items-center gap-1 rounded-full border border-emerald-950/10 bg-white px-3 text-xs font-medium capitalize text-[#064e3b]">
+                <UserCheck className="h-3.5 w-3.5 text-[#059669]" />
+                <span>{role}</span>
+              </span>
+              <button
+                type="button"
+                onClick={signOut}
+                className="inline-flex h-8 items-center gap-1 rounded-full border border-emerald-950/10 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span>{t.auth.signOutBtn}</span>
+              </button>
+            </div>
+          ) : (
+            <Link
+              to="/login"
+              className="hidden h-8 items-center gap-1 rounded-full border border-[#064e3b]/25 bg-white px-3.5 text-xs font-medium text-[#064e3b] whitespace-nowrap transition-colors duration-150 hover:border-[#064e3b]/50 hover:bg-emerald-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b]/35 sm:inline-flex"
+            >
+              <LogIn className="h-3.5 w-3.5" />
+              <span>{t.auth.signInNav}</span>
+            </Link>
+          )}
+
           <Link
             to="/recruiter/comparison"
-            className="hidden h-8 items-center rounded-full border border-[#064e3b]/25 bg-white px-4 text-xs font-medium text-[#064e3b] whitespace-nowrap transition-colors duration-150 hover:border-[#064e3b]/50 hover:bg-emerald-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b]/35 sm:inline-flex"
+            className="hidden h-8 items-center rounded-full border border-[#064e3b]/25 bg-white px-4 text-xs font-medium text-[#064e3b] whitespace-nowrap transition-colors duration-150 hover:border-[#064e3b]/50 hover:bg-emerald-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b]/35 lg:inline-flex"
           >
             {t.nav.ctaPill}
           </Link>
@@ -200,14 +227,36 @@ export default function Navbar() {
               </NavLink>
             ))}
           </div>
-          <div className="mt-3 flex items-center gap-2 border-t border-slate-900/[0.08] pt-3 text-xs font-medium text-slate-600">
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                isOnline ? 'bg-[#059669]' : 'bg-amber-600'
-              }`}
-              aria-hidden="true"
-            />
-            <span>{isOnline ? t.status.online : t.status.offline}</span>
+          <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-900/[0.08] pt-3 text-xs font-medium text-slate-600">
+            <div className="flex items-center gap-2">
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  isOnline ? 'bg-[#059669]' : 'bg-amber-600'
+                }`}
+                aria-hidden="true"
+              />
+              <span>{isOnline ? t.status.online : t.status.offline}</span>
+            </div>
+            {isAuthenticated ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  signOut();
+                }}
+                className="font-semibold text-[#064e3b]"
+              >
+                {t.auth.signOutBtn} ({role})
+              </button>
+            ) : (
+              <Link
+                to="/login"
+                onClick={() => setMobileOpen(false)}
+                className="font-semibold text-[#064e3b]"
+              >
+                {t.auth.signInNav}
+              </Link>
+            )}
           </div>
         </nav>
       )}

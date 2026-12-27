@@ -19,11 +19,13 @@ import {
 import { useI18n } from '../../hooks/useI18n';
 import { useTelemetry } from '../../hooks/useTelemetry';
 import { useOfflineSync } from '../../hooks/useOfflineSync';
+import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
 import { fetchTaskBrief, runHiddenTests } from '../../services/api';
 import EvidenceBadge from '../../components/EvidenceBadge';
 
 export default function Workspace() {
   const { lang, t } = useI18n();
+  const { recordTestSubmission } = useBeyondCampus();
   const [task, setTask] = useState(null);
   const [code, setCode] = useState('');
   const [showHint, setShowHint] = useState(false);
@@ -102,8 +104,24 @@ export default function Workspace() {
         telemetryLogs,
       });
       setTestReport(report);
+      recordTestSubmission(report, telemetryLogs);
     } finally {
       setRunning(false);
+    }
+  };
+
+  const handleEditorKeyDown = (e) => {
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      const target = e.target;
+      const start = target.selectionStart;
+      const end = target.selectionEnd;
+      const updated = `${code.slice(0, start)}    ${code.slice(end)}`;
+      setCode(updated);
+      recordEdit();
+      requestAnimationFrame(() => {
+        target.selectionStart = target.selectionEnd = start + 4;
+      });
     }
   };
 
@@ -229,6 +247,7 @@ export default function Workspace() {
               id="bc-code-editor"
               value={code}
               onChange={handleCodeChange}
+              onKeyDown={handleEditorKeyDown}
               onPaste={handlePaste}
               spellCheck={false}
               autoCapitalize="off"

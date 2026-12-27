@@ -1,0 +1,81 @@
+import base64
+import hashlib
+import hmac
+import json
+import re
+from typing import Any
+
+
+_EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
+_PHONE_RE = re.compile(r"\b(?:\+91[\s-]?)?[6-9]\d{9}\b")
+_ACRONYM_INST_RE = re.compile(r"\b(IIT|NIT|IIIT|BITS|VIT|SRM|COEP|PICT|MIT|Stanford|Harvard)\b", re.IGNORECASE)
+_NAMED_INST_RE = re.compile(
+    r"\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,3}\s+(?:University|Institute|College|Academy|School)(?:\s+of\s+[A-Za-z]+)?)\b"
+)
+
+
+def redact_pii(text: str = "") -> str:
+    """Redact institution names, emails, and phone numbers before blind review."""
+    if not text:
+        return ""
+    cleaned = _EMAIL_RE.sub("[REDACTED-EMAIL]", text)
+    cleaned = _PHONE_RE.sub("[REDACTED-PHONE]", cleaned)
+    cleaned = _ACRONYM_INST_RE.sub("[REDACTED-INSTITUTION]", cleaned)
+    cleaned = _NAMED_INST_RE.sub("[REDACTED-INSTITUTION]", cleaned)
+    return cleaned
+
+
+def _b64url_encode(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+
+def _b64url_decode(part: str) -> bytes:
+    padding = "=" * ((4 - len(part) % 4) % 4)
+    return base64.urlsafe_b64decode(part + padding)
+
+
+def create_proof_token(claims: dict[str, Any], secret: str) -> dict[str, Any]:
+    """Create a compact HMAC-SHA256 JWS-style Skill Proof Card token."""
+    header = {"alg": "HS256", "typ": "BC-PROOF+JWS", "v": 1}
+    header_part = _b64url_encode(json.dumps(header, separators=(",", ":")).encode("utf-8"))
+    payload_part = _b64url_encode(json.dumps(claims, separators=(",", ":")).encode("utf-8"))
+    signing_input = f"{header_part}.{payload_part}"
+    signature = hmac.new(
+        secret.encode("utf-8"),
+        signing_input.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+    return {
+        "token": f"{signing_input}.{signature}",
+        "header": header,
+        "claims": claims,
+        "signature": signature,
+    }
+
+
+def verify_proof_token(token: str, secret: str) -> dict[str, Any]:
+    """Verify HMAC-SHA256 integrity of a Skill Proof Card token."""
+    if not token or not isinstance(token, str):
+        return {"valid": False, "reason": "Empty or invalid token format"}
+
+    parts = token.strip().split(".")
+    if len(parts) != 3:
+        return {"valid": False, "reason": "Token must have 3 JWS segments (header.payload.signature)"}
+
+    header_part, payload_part, provided_sig = parts
+    expected_sig = hmac.new(
+        secret.encode("utf-8"),
+        f"{header_part}.{payload_part}".encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+    if not hmac.compare_digest(provided_sig, expected_sig):
+        return {"valid": False, "reason": "Signature mismatch — payload was altered"}
+
+    try:
+        header = json.loads(_b64url_decode(header_part).decode("utf-8"))
+        claims = json.loads(_b64url_decode(payload_part).decode("utf-8"))
+    except Exception:
+        return {"valid": False, "reason": "Malformed JSON in token payload"}
+
+    return {"valid": True, "header": header, "claims": claims}

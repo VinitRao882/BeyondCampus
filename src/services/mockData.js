@@ -1,3 +1,5 @@
+import { ENV } from './env.js';
+
 // Seeded synthetic data for BeyondCampus MVP (Team Cryptora — Incursion 2027, FH-4)
 // Identity fields (realName, college, collegeTier) are strictly isolated behind
 // the Reveal Gate in the simulated workflow — never exposed during blind review.
@@ -113,8 +115,19 @@ export const CANDIDATES = [
       pasteBursts: 0,
       maxPasteLength: 0,
       tabSwitches: 1,
+      editCadence: [28, 44, 62, 55, 71, 64, 52, 42],
       flaggedEvents: [],
     },
+    vivaTranscript: [
+      {
+        q: 'Why did the original endpoint return HTTP 500 instead of 404?',
+        a: 'Using USERS_DB[user_id] directly raises an unhandled KeyError when the key is absent, which FastAPI turns into a 500 response. Checking `user_id not in USERS_DB` and raising HTTPException(status_code=404) returns the expected 404.',
+      },
+      {
+        q: 'What happens if a user only has "refunded" invoices?',
+        a: 'After filtering to status == "paid", paid_amounts is empty, so paid_count is 0 and the ternary guard returns 0.0 instead of dividing by zero.',
+      },
+    ],
     reviewerDecision: {
       status: 'verified',
       note: 'Organic edit cadence across 18 minutes. No integrity flags raised.',
@@ -148,8 +161,19 @@ export const CANDIDATES = [
       pasteBursts: 1,
       maxPasteLength: 28,
       tabSwitches: 2,
+      editCadence: [35, 29, 41, 32, 28, 30],
       flaggedEvents: [],
     },
+    vivaTranscript: [
+      {
+        q: 'Why did the original endpoint return HTTP 500 instead of 404?',
+        a: 'I think FastAPI needs a try block around the return statement, though I am not sure why KeyError becomes 500.',
+      },
+      {
+        q: 'What happens if a user only has "refunded" invoices?',
+        a: 'It checks if invoices is empty at the top, so refunded items still get added into total_paid.',
+      },
+    ],
     reviewerDecision: {
       status: 'verified',
       note: 'No integrity flags, but solution missed 3 of 5 hidden edge-case tests.',
@@ -182,6 +206,7 @@ export const CANDIDATES = [
       pasteBursts: 1,
       maxPasteLength: 180,
       tabSwitches: 4,
+      editCadence: [19, 14, 88, 36, 47, 39, 31],
       flaggedEvents: [
         {
           id: 'ev-c-1',
@@ -193,6 +218,16 @@ export const CANDIDATES = [
         },
       ],
     },
+    vivaTranscript: [
+      {
+        q: 'Why did the original endpoint return HTTP 500 instead of 404?',
+        a: 'At [REDACTED-INSTITUTION] we usually write `.get(user_id)` and check `if invoices is None` then raise HTTPException(404). I pasted my standard FastAPI guard helper and adapted the key check live.',
+      },
+      {
+        q: 'What happens if a user only has "refunded" invoices?',
+        a: 'I initially guarded `if not invoices`, which missed refunded-only users. During live adaptation I moved the check after filtering `status == "paid"`.',
+      },
+    ],
     reviewerDecision: {
       status: 'cleared',
       note: 'C explains and adapts the code live. Reviewer clears the flag; simulated rubric score is below the shortlist cutoff.',
@@ -236,4 +271,4 @@ export const VIVA_QUESTIONS = [
   },
 ];
 
-export const SHORTLIST_CUTOFF = 75;
+export const SHORTLIST_CUTOFF = ENV.shortlistCutoff;

@@ -1,0 +1,523 @@
+from copy import deepcopy
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+import sqlite3
+from typing import Any
+from uuid import uuid4
+
+from .config import Settings
+from .seed import SEED_CANDIDATES, TASK_BRIEF
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def recompute_decision_label(candidate: dict[str, Any], cutoff: int) -> tuple[bool, str]:
+    status = candidate["evidenceStatus"]
+    if status == "flagged":
+        return False, "Flag upheld; disqualified"
+    qualifies = candidate["rubricScore"] >= cutoff
+    if status == "cleared":
+        return qualifies, "Cleared & shortlisted" if qualifies else "Cleared; not shortlisted"
+    if candidate["id"] == "BC-101" and qualifies:
+        return True, "#1 Shortlisted"
+    return qualifies, "Shortlisted" if qualifies else "Not shortlisted"
+
+
+def _strip_identity_if_locked(candidate: dict[str, Any], reveal_state: dict[str, Any]) -> dict[str, Any]:
+    out = deepcopy(candidate)
+    if not (reveal_state["scoresLocked"] and reveal_state["identitiesRevealed"]):
+        out["identity"] = None
+    return out
+
+
+class LocalSqliteStore:
+    """Zero-config SQLite persistence mirroring the Supabase Postgres tables."""
+
+    backend_name = "sqlite-local"
+
+    def __init__(self, db_path: str, default_cutoff: int = 75) -> None:
+        self.db_path = Path(db_path)
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self.default_cutoff = default_cutoff
+        self._init_schema()
+        self._ensure_seeded()
+
+    def _connect(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(self.db_path)
+        conn.row_factory = sqlite3.Row
+        return conn
+
+    def _init_schema(self) -> None:
+        with self._connect() as conn:
+            conn.executescript(
+                """
+                create table if not exists candidates_blind (
+                    id text primary key,
+                    payload text not null
+                );
+                create table if not exists candidate_identities (
+                    candidate_id text primary key,
+                    payload text not null
+                );
+                create table if not exists submissions (
+                    id text primary key,
+                    payload text not null,
+                    created_at text not null
+                );
+                create table if not exists reveal_state (
+                    id integer primary key check (id = 1),
+                    shortlist_cutoff integer not null,
+                    scores_locked integer not null,
+                    locked_at text,
+                    identities_revealed integer not null,
+                    revealed_at text
+                );
+                create table if not exists audit_log (
+                    id text primary key,
+                    action text not null,
+                    timestamp text not null
+                );
+                """
+            )
+
+    def _ensure_seeded(self) -> None:
+        with self._connect() as conn:
+            row = conn.execute("select id from reveal_state where id = 1").fetchone()
+            if row is None:
+                conn.execute(
+                    "insert into reveal_state (id, shortlist_cutoff, scores_locked, locked_at, identities_revealed, revealed_at) values (1, ?, 0, null, 0, null)",
+                    (self.default_cutoff,),
+                )
+            existing = conn.execute("select count(*) as cnt from candidates_blind").fetchone()["cnt"]
+            if existing == 0:
+                for cand in SEED_CANDIDATES:
+                    blind = deepcopy(cand)
+                    identity = blind.pop("identity")
+                    conn.execute(
+                        "insert into candidates_blind (id, payload) values (?, ?)",
+                        (cand["id"], json.dumps(blind)),
+                    )
+                    conn.execute(
+                        "insert into candidate_identities (candidate_id, payload) values (?, ?)",
+                        (cand["id"], json.dumps(identity)),
+                    )
+
+    def get_task(self, task_id: str) -> dict[str, Any]:
+        return deepcopy(TASK_BRIEF)
+
+    def get_reveal_state(self) -> dict[str, Any]:
+        with self._connect() as conn:
+            row = conn.execute("select * from reveal_state where id = 1").fetchone()
+            return {
+                "shortlistCutoff": row["shortlist_cutoff"],
+                "scoresLocked": bool(row["scores_locked"]),
+                "lockedAt": row["locked_at"],
+                "identitiesRevealed": bool(row["identities_revealed"]),
+                "revealedAt": row["revealed_at"],
+            }
+
+    def list_audit_log(self) -> list[dict[str, Any]]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "select id, action, timestamp from audit_log order by rowid desc limit 20"
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    def _append_audit(self, conn: sqlite3.Connection, action: str, ts: str) -> None:
+        conn.execute(
+            "insert into audit_log (id, action, timestamp) values (?, ?, ?)",
+            (f"aud-{uuid4().hex[:8]}", action, ts),
+        )
+
+    def list_candidates(self) -> list[dict[str, Any]]:
+        state = self.get_reveal_state()
+        can_reveal = state["scoresLocked"] and state["identitiesRevealed"]
+        with self._connect() as conn:
+            rows = conn.execute("select id, payload from candidates_blind order by id").fetchall()
+            identities = {}
+            if can_reveal:
+                for id_row in conn.execute("select candidate_id, payload from candidate_identities").fetchall():
+                    identities[id_row["candidate_id"]] = json.loads(id_row["payload"])
+
+        items = []
+        for row in rows:
+            cand = json.loads(row["payload"])
+            cand["identity"] = identities.get(row["id"]) if can_reveal else None
+            items.append(cand)
+        return items
+
+    def save_submission(self, submission: dict[str, Any]) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                "insert or replace into submissions (id, payload, created_at) values (?, ?, ?)",
+                (submission["submissionId"], json.dumps(submission), submission["submittedAt"]),
+            )
+
+    def upsert_live_candidate(self, candidate: dict[str, Any]) -> dict[str, Any]:
+        state = self.get_reveal_state()
+        if state["scoresLocked"]:
+            raise ValueError("Scores are locked for Reveal Gate")
+        blind = deepcopy(candidate)
+        identity = blind.pop("identity")
+        shortlisted, label = recompute_decision_label(blind, state["shortlistCutoff"])
+        blind["shortlisted"] = shortlisted
+        blind["blindShortlist"] = label
+
+        with self._connect() as conn:
+            conn.execute(
+                "insert or replace into candidates_blind (id, payload) values (?, ?)",
+                (blind["id"], json.dumps(blind)),
+            )
+            conn.execute(
+                "insert or replace into candidate_identities (candidate_id, payload) values (?, ?)",
+                (blind["id"], json.dumps(identity)),
+            )
+            self._append_audit(conn, f"Published live submission {blind['id']} to blind queue", _utc_now())
+        return _strip_identity_if_locked({**blind, "identity": identity}, state)
+
+    def update_reviewer_decision(self, candidate_id: str, status: str, note: str) -> dict[str, Any]:
+        state = self.get_reveal_state()
+        if state["scoresLocked"]:
+            raise ValueError("Scores are locked for Reveal Gate")
+        now = _utc_now()
+        with self._connect() as conn:
+            row = conn.execute(
+                "select payload from candidates_blind where id = ?", (candidate_id,)
+            ).fetchone()
+            if row is None:
+                raise KeyError(candidate_id)
+            cand = json.loads(row["payload"])
+            cand["evidenceStatus"] = status
+            cand["reviewerDecision"] = {
+                "status": status,
+                "note": note.strip() or cand["reviewerDecision"]["note"],
+                "reviewedAt": now,
+            }
+            shortlisted, label = recompute_decision_label(cand, state["shortlistCutoff"])
+            cand["shortlisted"] = shortlisted
+            cand["blindShortlist"] = label
+            conn.execute(
+                "update candidates_blind set payload = ? where id = ?",
+                (json.dumps(cand), candidate_id),
+            )
+            self._append_audit(conn, f"Reviewer set {candidate_id} -> {status.upper()}", now)
+        return _strip_identity_if_locked(cand, state)
+
+    def update_cutoff(self, cutoff: int) -> list[dict[str, Any]]:
+        state = self.get_reveal_state()
+        if state["scoresLocked"]:
+            raise ValueError("Scores are locked for Reveal Gate")
+        with self._connect() as conn:
+            conn.execute("update reveal_state set shortlist_cutoff = ? where id = 1", (cutoff,))
+            rows = conn.execute("select id, payload from candidates_blind").fetchall()
+            for row in rows:
+                cand = json.loads(row["payload"])
+                shortlisted, label = recompute_decision_label(cand, cutoff)
+                cand["shortlisted"] = shortlisted
+                cand["blindShortlist"] = label
+                conn.execute(
+                    "update candidates_blind set payload = ? where id = ?",
+                    (json.dumps(cand), row["id"]),
+                )
+        return self.list_candidates()
+
+    def lock_scores(self) -> dict[str, Any]:
+        state = self.get_reveal_state()
+        if state["scoresLocked"]:
+            return state
+        now = _utc_now()
+        with self._connect() as conn:
+            conn.execute(
+                "update reveal_state set scores_locked = 1, locked_at = ? where id = 1",
+                (now,),
+            )
+            self._append_audit(conn, "Blind scores & rankings cryptographically locked", now)
+        return self.get_reveal_state()
+
+    def reveal_identities(self, reason: str) -> dict[str, Any]:
+        state = self.get_reveal_state()
+        if not state["scoresLocked"]:
+            raise ValueError("Must lock blind scores before revealing identities")
+        if not state["identitiesRevealed"]:
+            now = _utc_now()
+            with self._connect() as conn:
+                conn.execute(
+                    "update reveal_state set identities_revealed = 1, revealed_at = ? where id = 1",
+                    (now,),
+                )
+                self._append_audit(conn, f"Reveal Gate unlocked ({reason})", now)
+        return self.get_reveal_state()
+
+    def reset_demo(self) -> None:
+        with self._connect() as conn:
+            conn.execute("delete from candidates_blind")
+            conn.execute("delete from candidate_identities")
+            conn.execute("delete from submissions")
+            conn.execute("delete from audit_log")
+            conn.execute(
+                "update reveal_state set shortlist_cutoff = ?, scores_locked = 0, locked_at = null, identities_revealed = 0, revealed_at = null where id = 1",
+                (self.default_cutoff,),
+            )
+        self._ensure_seeded()
+
+
+class SupabaseStore:
+    """Supabase Postgres store using service-role client solely on the FastAPI backend."""
+
+    backend_name = "supabase"
+
+    def __init__(self, url: str, service_role_key: str, default_cutoff: int = 75) -> None:
+        from supabase import create_client
+
+        self.client = create_client(url, service_role_key)
+        self.default_cutoff = default_cutoff
+        self._ensure_seeded()
+
+    def _to_candidate_dict(self, row: dict[str, Any], identity_row: dict[str, Any] | None) -> dict[str, Any]:
+        return {
+            "id": row["id"],
+            "label": row["label"],
+            "taskId": row["task_id"],
+            "testsPassed": row["tests_passed"],
+            "testsTotal": row["tests_total"],
+            "rubricScore": row["rubric_score"],
+            "vivaSummary": row["viva_summary"],
+            "defenseRating": row["defense_rating"],
+            "evidenceStatus": row["evidence_status"],
+            "telemetry": row["telemetry"],
+            "vivaTranscript": row["viva_transcript"],
+            "reviewerDecision": row["reviewer_decision"],
+            "resumeBaseline": row["resume_baseline"],
+            "blindShortlist": row["blind_shortlist"],
+            "blindRank": row["blind_rank"],
+            "shortlisted": row["shortlisted"],
+            "identity": (
+                {
+                    "realName": identity_row["real_name"],
+                    "college": identity_row["college"],
+                    "collegeTier": identity_row["college_tier"],
+                    "cgpa": identity_row["cgpa"],
+                }
+                if identity_row
+                else None
+            ),
+        }
+
+    def _ensure_seeded(self) -> None:
+        task_res = self.client.table("tasks").select("id").eq("id", TASK_BRIEF["id"]).execute()
+        if not task_res.data:
+            self.client.table("tasks").insert(
+                {
+                    "id": TASK_BRIEF["id"],
+                    "role": TASK_BRIEF["role"],
+                    "title": TASK_BRIEF["title"],
+                    "duration_minutes": TASK_BRIEF["durationMinutes"],
+                    "difficulty": TASK_BRIEF["difficulty"],
+                    "stack": TASK_BRIEF["stack"],
+                    "summary": TASK_BRIEF["summary"],
+                    "requirements": TASK_BRIEF["requirements"],
+                    "hidden_tests_preview": TASK_BRIEF["hiddenTestsPreview"],
+                    "starter_code": TASK_BRIEF["starterCode"],
+                    "solution_hint": TASK_BRIEF["solutionHint"],
+                }
+            ).execute()
+
+        cands_res = self.client.table("candidates_blind").select("id").execute()
+        if not cands_res.data:
+            for cand in SEED_CANDIDATES:
+                self._insert_candidate_row(cand)
+
+    def _insert_candidate_row(self, cand: dict[str, Any]) -> None:
+        self.client.table("candidates_blind").upsert(
+            {
+                "id": cand["id"],
+                "label": cand["label"],
+                "task_id": cand["taskId"],
+                "tests_passed": cand["testsPassed"],
+                "tests_total": cand["testsTotal"],
+                "rubric_score": cand["rubricScore"],
+                "viva_summary": cand["vivaSummary"],
+                "defense_rating": cand["defenseRating"],
+                "evidence_status": cand["evidenceStatus"],
+                "telemetry": cand["telemetry"],
+                "viva_transcript": cand["vivaTranscript"],
+                "reviewer_decision": cand["reviewerDecision"],
+                "resume_baseline": cand["resumeBaseline"],
+                "blind_shortlist": cand["blindShortlist"],
+                "blind_rank": cand["blindRank"],
+                "shortlisted": cand["shortlisted"],
+            }
+        ).execute()
+        identity = cand.get("identity")
+        if identity:
+            self.client.table("candidate_identities").upsert(
+                {
+                    "candidate_id": cand["id"],
+                    "real_name": identity["realName"],
+                    "college": identity["college"],
+                    "college_tier": identity["collegeTier"],
+                    "cgpa": identity["cgpa"],
+                }
+            ).execute()
+
+    def get_task(self, task_id: str) -> dict[str, Any]:
+        return deepcopy(TASK_BRIEF)
+
+    def get_reveal_state(self) -> dict[str, Any]:
+        row = self.client.table("reveal_state").select("*").eq("id", 1).single().execute().data
+        return {
+            "shortlistCutoff": row["shortlist_cutoff"],
+            "scoresLocked": bool(row["scores_locked"]),
+            "lockedAt": row["locked_at"],
+            "identitiesRevealed": bool(row["identities_revealed"]),
+            "revealedAt": row["revealed_at"],
+        }
+
+    def list_audit_log(self) -> list[dict[str, Any]]:
+        rows = (
+            self.client.table("audit_log")
+            .select("id, action, created_at")
+            .order("created_at", desc=True)
+            .limit(20)
+            .execute()
+            .data
+        )
+        return [{"id": r["id"], "action": r["action"], "timestamp": r["created_at"]} for r in rows]
+
+    def list_candidates(self) -> list[dict[str, Any]]:
+        state = self.get_reveal_state()
+        can_reveal = state["scoresLocked"] and state["identitiesRevealed"]
+        rows = self.client.table("candidates_blind").select("*").order("id").execute().data
+        identities = {}
+        if can_reveal:
+            id_rows = self.client.table("candidate_identities").select("*").execute().data
+            identities = {r["candidate_id"]: r for r in id_rows}
+        return [self._to_candidate_dict(r, identities.get(r["id"]) if can_reveal else None) for r in rows]
+
+    def save_submission(self, submission: dict[str, Any]) -> None:
+        self.client.table("submissions").upsert(
+            {
+                "id": submission["submissionId"],
+                "candidate_id": submission.get("candidateId", "BC-104"),
+                "task_id": submission["taskId"],
+                "code": submission.get("code", ""),
+                "passed_count": submission["passedCount"],
+                "total_count": submission["totalCount"],
+                "test_results": submission["results"],
+                "telemetry_logs": submission.get("telemetryLogs", {}),
+                "trust_signal": submission["trustSignal"],
+            }
+        ).execute()
+
+    def upsert_live_candidate(self, candidate: dict[str, Any]) -> dict[str, Any]:
+        state = self.get_reveal_state()
+        if state["scoresLocked"]:
+            raise ValueError("Scores are locked for Reveal Gate")
+        shortlisted, label = recompute_decision_label(candidate, state["shortlistCutoff"])
+        candidate["shortlisted"] = shortlisted
+        candidate["blindShortlist"] = label
+        self._insert_candidate_row(candidate)
+        self.client.table("audit_log").insert(
+            {"id": f"aud-{uuid4().hex[:8]}", "action": f"Published live submission {candidate['id']} to blind queue"}
+        ).execute()
+        return _strip_identity_if_locked(candidate, state)
+
+    def update_reviewer_decision(self, candidate_id: str, status: str, note: str) -> dict[str, Any]:
+        state = self.get_reveal_state()
+        if state["scoresLocked"]:
+            raise ValueError("Scores are locked for Reveal Gate")
+        row = self.client.table("candidates_blind").select("*").eq("id", candidate_id).single().execute().data
+        if not row:
+            raise KeyError(candidate_id)
+        now = _utc_now()
+        cand = self._to_candidate_dict(row, None)
+        cand["evidenceStatus"] = status
+        cand["reviewerDecision"] = {
+            "status": status,
+            "note": note.strip() or cand["reviewerDecision"]["note"],
+            "reviewedAt": now,
+        }
+        shortlisted, label = recompute_decision_label(cand, state["shortlistCutoff"])
+        self.client.table("candidates_blind").update(
+            {
+                "evidence_status": status,
+                "reviewer_decision": cand["reviewerDecision"],
+                "shortlisted": shortlisted,
+                "blind_shortlist": label,
+            }
+        ).eq("id", candidate_id).execute()
+        self.client.table("audit_log").insert(
+            {"id": f"aud-{uuid4().hex[:8]}", "action": f"Reviewer set {candidate_id} -> {status.upper()}"}
+        ).execute()
+        cand["shortlisted"] = shortlisted
+        cand["blindShortlist"] = label
+        return cand
+
+    def update_cutoff(self, cutoff: int) -> list[dict[str, Any]]:
+        state = self.get_reveal_state()
+        if state["scoresLocked"]:
+            raise ValueError("Scores are locked for Reveal Gate")
+        self.client.table("reveal_state").update({"shortlist_cutoff": cutoff}).eq("id", 1).execute()
+        rows = self.client.table("candidates_blind").select("*").execute().data
+        for row in rows:
+            cand = self._to_candidate_dict(row, None)
+            shortlisted, label = recompute_decision_label(cand, cutoff)
+            self.client.table("candidates_blind").update(
+                {"shortlisted": shortlisted, "blind_shortlist": label}
+            ).eq("id", row["id"]).execute()
+        return self.list_candidates()
+
+    def lock_scores(self) -> dict[str, Any]:
+        state = self.get_reveal_state()
+        if state["scoresLocked"]:
+            return state
+        now = _utc_now()
+        self.client.table("reveal_state").update({"scores_locked": True, "locked_at": now}).eq("id", 1).execute()
+        self.client.table("audit_log").insert(
+            {"id": f"aud-{uuid4().hex[:8]}", "action": "Blind scores & rankings cryptographically locked"}
+        ).execute()
+        return self.get_reveal_state()
+
+    def reveal_identities(self, reason: str) -> dict[str, Any]:
+        state = self.get_reveal_state()
+        if not state["scoresLocked"]:
+            raise ValueError("Must lock blind scores before revealing identities")
+        if not state["identitiesRevealed"]:
+            now = _utc_now()
+            self.client.table("reveal_state").update({"identities_revealed": True, "revealed_at": now}).eq("id", 1).execute()
+            self.client.table("audit_log").insert(
+                {"id": f"aud-{uuid4().hex[:8]}", "action": f"Reveal Gate unlocked ({reason})"}
+            ).execute()
+        return self.get_reveal_state()
+
+    def reset_demo(self) -> None:
+        self.client.table("audit_log").delete().neq("id", "").execute()
+        self.client.table("submissions").delete().neq("id", "").execute()
+        self.client.table("candidate_identities").delete().neq("candidate_id", "").execute()
+        self.client.table("candidates_blind").delete().neq("id", "").execute()
+        self.client.table("reveal_state").update(
+            {
+                "shortlist_cutoff": self.default_cutoff,
+                "scores_locked": False,
+                "locked_at": None,
+                "identities_revealed": False,
+                "revealed_at": None,
+            }
+        ).eq("id", 1).execute()
+        self._ensure_seeded()
+
+
+def create_store(settings: Settings) -> LocalSqliteStore | SupabaseStore:
+    if settings.supabase_enabled:
+        return SupabaseStore(
+            url=settings.supabase_url,
+            service_role_key=settings.effective_service_key,
+            default_cutoff=settings.shortlist_cutoff,
+        )
+    return LocalSqliteStore(
+        db_path=settings.sqlite_path,
+        default_cutoff=settings.shortlist_cutoff,
+    )

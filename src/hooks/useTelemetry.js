@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { ENV } from '../services/env.js';
 
-const PASTE_FLAG_THRESHOLD = 40;
+const PASTE_FLAG_THRESHOLD = ENV.pasteFlagThreshold;
 const INTERVAL_MS = 30000; // 30-second keystroke cadence window
 
 /**

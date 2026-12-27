@@ -1,0 +1,43 @@
+from functools import lru_cache
+from pathlib import Path
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=str(BACKEND_DIR / ".env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    app_env: str = "development"
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    supabase_url: str = ""
+    supabase_anon_key: str = ""
+    supabase_service_role_key: str = ""
+    supabase_secret_key: str = ""
+    auth_required: bool = False
+    proof_signing_secret: str = "dev-beyondcampus-secret-change-in-prod"
+    shortlist_cutoff: int = 75
+    paste_flag_threshold: int = 40
+    sqlite_path: str = str(BACKEND_DIR / "data" / "beyondcampus.db")
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def effective_service_key(self) -> str:
+        return (self.supabase_secret_key or self.supabase_service_role_key).strip()
+
+    @property
+    def supabase_enabled(self) -> bool:
+        return bool(self.supabase_url.strip() and self.effective_service_key)
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

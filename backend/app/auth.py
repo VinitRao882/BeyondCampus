@@ -1,0 +1,81 @@
+from dataclasses import dataclass
+from fastapi import Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
+from .config import Settings, get_settings
+
+
+bearer_scheme = HTTPBearer(auto_error=False)
+VALID_ROLES = {"candidate", "reviewer", "recruiter"}
+
+
+@dataclass(frozen=True)
+class AuthUser:
+    id: str
+    email: str | None
+    role: str
+
+
+def _verify_supabase_jwt(token: str, settings: Settings) -> AuthUser:
+    from supabase import create_client
+
+    client = create_client(settings.supabase_url, settings.effective_service_key)
+    try:
+        user_resp = client.auth.get_user(token)
+        auth_user = getattr(user_resp, "user", None)
+    except Exception as exc:
+        raise HTTPException(status_code=401, detail="Invalid or expired Supabase token") from exc
+
+    if not auth_user:
+        raise HTTPException(status_code=401, detail="Invalid Supabase session")
+
+    # Never read role from user_metadata (user-editable). Read from app_metadata or profiles table.
+    app_meta = getattr(auth_user, "app_metadata", None) or {}
+    role = app_meta.get("role") if app_meta.get("role") in VALID_ROLES else "candidate"
+
+    try:
+        prof = (
+            client.table("profiles")
+            .select("role")
+            .eq("id", auth_user.id)
+            .maybe_single()
+            .execute()
+        )
+        if prof and prof.data and prof.data.get("role") in VALID_ROLES:
+            role = prof.data["role"]
+    except Exception:
+        pass
+
+    return AuthUser(id=auth_user.id, email=getattr(auth_user, "email", None), role=role)
+
+
+def require_roles(*allowed_roles: str):
+    """FastAPI dependency enforcing Supabase Bearer Auth & role checks when Auth is enabled."""
+
+    def dependency(
+        credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+        settings: Settings = Depends(get_settings),
+    ) -> AuthUser:
+        enforce_auth = settings.auth_required or settings.supabase_enabled
+        if not enforce_auth:
+            fallback_role = allowed_roles[0] if allowed_roles else "candidate"
+            return AuthUser(id="local-demo", email="demo@beyondcampus.local", role=fallback_role)
+
+        if not credentials or not credentials.credentials:
+            raise HTTPException(status_code=401, detail="Missing Authorization Bearer token")
+
+        if not settings.supabase_enabled:
+            raise HTTPException(
+                status_code=401,
+                detail="AUTH_REQUIRED=true requires SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY",
+            )
+
+        user = _verify_supabase_jwt(credentials.credentials, settings)
+        if allowed_roles and user.role not in allowed_roles:
+            raise HTTPException(
+                status_code=403,
+                detail=f"Role '{user.role}' cannot access this endpoint (requires {', '.join(allowed_roles)})",
+            )
+        return user
+
+    return dependency

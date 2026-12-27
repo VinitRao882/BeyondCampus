@@ -1,0 +1,26 @@
+/**
+ * Safe environment reader compatible with both Vite (`import.meta.env`)
+ * and Node.js ESM (`node --test`).
+ */
+const metaEnv =
+  typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env : {};
+
+export const ENV = {
+  apiBaseUrl: metaEnv.VITE_API_URL || 'http://localhost:8000/api/v1',
+  useMockApi: metaEnv.VITE_USE_MOCK_API !== 'false',
+  appName: metaEnv.VITE_APP_NAME || 'BeyondCampus',
+  defaultLang: metaEnv.VITE_DEFAULT_LANG === 'hi' ? 'hi' : 'en',
+  shortlistCutoff: Number(metaEnv.VITE_SHORTLIST_CUTOFF) || 75,
+  pasteFlagThreshold: Number(metaEnv.VITE_PASTE_FLAG_THRESHOLD) || 40,
+  supabaseUrl: (metaEnv.VITE_SUPABASE_URL || '').trim(),
+  supabasePublishableKey: (
+    metaEnv.VITE_SUPABASE_PUBLISHABLE_KEY ||
+    metaEnv.VITE_SUPABASE_ANON_KEY ||
+    ''
+  ).trim(),
+  authMode: metaEnv.VITE_AUTH_MODE || 'auto',
+};
+
+export const isSupabaseConfigured = Boolean(
+  ENV.supabaseUrl && ENV.supabasePublishableKey
+);

@@ -1,0 +1,118 @@
+from pathlib import Path
+from fastapi.testclient import TestClient
+
+from app.config import Settings
+from app.main import create_app
+from app.seed import TASK_BRIEF
+from app.store import LocalSqliteStore
+
+
+FIXED_CODE = '''from fastapi import FastAPI, HTTPException
+
+app = FastAPI()
+
+USERS_DB = {}
+
+@app.get("/users/{user_id}/invoice-summary")
+def get_invoice_summary(user_id: str):
+    if user_id not in USERS_DB:
+        raise HTTPException(status_code=404, detail="User not found")
+    invoices = USERS_DB[user_id]
+    paid = [inv["amount"] for inv in invoices if inv["status"] == "paid"]
+    total_paid = sum(paid)
+    average_invoice = total_paid / len(paid) if paid else 0.0
+    return {
+        "user_id": user_id,
+        "paid_count": len(paid),
+        "total_paid": round(total_paid, 2),
+        "average_invoice": round(average_invoice, 2),
+    }
+'''
+
+
+def make_client(tmp_path: Path) -> TestClient:
+    db_file = tmp_path / "test_bc.db"
+    settings = Settings(sqlite_path=str(db_file), supabase_url="", supabase_service_role_key="")
+    store = LocalSqliteStore(str(db_file))
+    return TestClient(create_app(settings=settings, store=store))
+
+
+def test_health_and_real_python_evaluator(tmp_path: Path):
+    client = make_client(tmp_path)
+    health = client.get("/api/v1/health")
+    assert health.status_code == 200
+    assert health.json()["store"] == "sqlite-local"
+
+    broken = client.post("/api/v1/submissions/run", json={"code": TASK_BRIEF["starterCode"]})
+    assert broken.status_code == 200
+    assert broken.json()["passedCount"] < 5
+
+    fixed = client.post("/api/v1/submissions/run", json={"code": FIXED_CODE})
+    assert fixed.status_code == 200
+    assert fixed.json()["passedCount"] == 5
+    assert fixed.json()["trustSignal"] == "verified"
+
+
+def test_viva_redaction_and_jws_verification(tmp_path: Path):
+    client = make_client(tmp_path)
+    viva = client.post(
+        "/api/v1/viva/submit",
+        json={
+            "passedCount": 5,
+            "totalCount": 5,
+            "answers": {
+                "vq-1": "At IIT Bombay I use HTTPException 404 instead of KeyError 500.",
+                "vq-2": "Filter status == paid and return 0.0 when empty; email test@example.com.",
+            },
+        },
+    )
+    assert viva.status_code == 200
+    body = viva.json()
+    assert "[REDACTED-INSTITUTION]" in body["redactedAnswers"]["vq-1"]
+    assert "[REDACTED-EMAIL]" in body["redactedAnswers"]["vq-2"]
+    assert body["rubricScore"] >= 90
+
+    verify_ok = client.post("/api/v1/proof/verify", json={"token": body["token"]})
+    assert verify_ok.json()["valid"] is True
+
+    parts = body["token"].split(".")
+    verify_bad = client.post("/api/v1/proof/verify", json={"token": f"{parts[0]}.{parts[1]}x.{parts[2]}"})
+    assert verify_bad.json()["valid"] is False
+
+
+def test_reveal_gate_enforces_lock_before_identity_disclosure(tmp_path: Path):
+    client = make_client(tmp_path)
+
+    # Before Reveal Gate, identities must be strictly null
+    cands = client.get("/api/v1/candidates").json()
+    assert all(c["identity"] is None for c in cands)
+
+    # Cannot reveal before locking scores
+    premature = client.post("/api/v1/recruiter/reveal", json={"reason": "Test"})
+    assert premature.status_code == 409
+
+    # Lock scores, then reveal
+    assert client.post("/api/v1/recruiter/lock-scores").status_code == 200
+    revealed = client.post("/api/v1/recruiter/reveal", json={"reason": "Panel review"})
+    assert revealed.status_code == 200
+    assert all(c["identity"] is not None for c in revealed.json()["candidates"])
+
+    # Reviewer edits blocked once locked
+    blocked = client.patch("/api/v1/reviewer/candidates/BC-103", json={"status": "verified", "note": "Late edit"})
+    assert blocked.status_code == 409
+
+
+def test_auth_required_blocks_unauthenticated_requests(tmp_path: Path):
+    db_file = tmp_path / "auth_bc.db"
+    settings = Settings(
+        sqlite_path=str(db_file),
+        supabase_url="",
+        supabase_service_role_key="",
+        auth_required=True,
+    )
+    store = LocalSqliteStore(str(db_file))
+    client = TestClient(create_app(settings=settings, store=store))
+
+    assert client.get("/api/v1/health").status_code == 200
+    assert client.get("/api/v1/candidates").status_code == 401
+    assert client.post("/api/v1/recruiter/lock-scores").status_code == 401
