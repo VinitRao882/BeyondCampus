@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Lock, Unlock, ArrowLeft, ShieldCheck } from 'lucide-react';
+import { Lock, Unlock, ShieldCheck } from 'lucide-react';
 import { fetchCandidates } from '../../services/api';
 import EvidenceBadge from '../../components/EvidenceBadge';
 
@@ -15,51 +14,41 @@ export default function RevealGate() {
 
   const ordered = [...candidates].sort((a, b) => a.blindRank - b.blindRank);
 
-  const handleToggleReveal = () => {
-    if (!revealed && !confirmedLock) return;
-    setRevealed((prev) => !prev);
-  };
-
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
-      <Link
-        to="/recruiter/comparison"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 transition-colors hover:text-slate-900 dark:text-[#A3B1C2] dark:hover:text-[#EEF2F6]"
-      >
-        <ArrowLeft className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-        <span>Back to Comparison</span>
-      </Link>
-
-      <section className="bc-enter mt-4 rounded-2xl border border-slate-900/[0.08] bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:p-8 dark:border-white/[0.09] dark:bg-[#111926] dark:shadow-none">
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-900/[0.07] pb-5 dark:border-white/[0.07]">
+    <div className="mx-auto max-w-[1040px] px-4 py-6 sm:px-6 lg:px-8">
+      <section className="bc-enter rounded-xl border border-[#E4E4E7] bg-white p-6 dark:border-[#222226] dark:bg-[#141417]">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E4E4E7] pb-5 dark:border-[#222226]">
           <div>
-            <h1 className="flex items-center gap-2.5 text-2xl font-medium tracking-[-0.02em] text-slate-900 dark:text-[#EEF2F6]">
+            <h1 className="flex items-center gap-2 text-2xl font-medium tracking-[-0.02em] text-[#18181B] dark:text-[#F4F4F5]">
               {revealed ? (
-                <Unlock className="h-5 w-5 text-[#059669] dark:text-[#34D399]" strokeWidth={1.6} aria-hidden="true" />
+                <Unlock className="h-5 w-5 text-[#059669] dark:text-[#10B981]" strokeWidth={1.5} aria-hidden="true" />
               ) : (
-                <Lock className="h-5 w-5 text-slate-600 dark:text-[#A3B1C2]" strokeWidth={1.6} aria-hidden="true" />
+                <Lock className="h-5 w-5 text-[#64748B] dark:text-[#8A8A93]" strokeWidth={1.5} aria-hidden="true" />
               )}
               <span>Reveal Gate</span>
             </h1>
-            <p className="mt-1.5 text-sm text-slate-600 dark:text-[#A3B1C2]">
-              Confirm blind scores are locked before unveiling candidate names, colleges, and CGPA from the identity vault
+            <p className="mt-1 text-xs text-[#64748B] dark:text-[#8A8A93]">
+              Lock blind rubric scores before exposing candidate names, colleges, and CGPA
             </p>
           </div>
 
           <button
             type="button"
-            onClick={handleToggleReveal}
+            onClick={() => {
+              if (!revealed && !confirmedLock) return;
+              setRevealed((prev) => !prev);
+            }}
             disabled={!revealed && !confirmedLock}
-            className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#064E3B] px-5 text-sm font-medium text-white transition-colors hover:bg-[#052E16] disabled:cursor-not-allowed disabled:opacity-45 dark:bg-[#10B981] dark:text-[#042F2E] dark:hover:bg-[#34D399]"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#18181B] px-4 text-xs font-medium text-white transition-colors hover:bg-[#27272A] disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[#F4F4F5] dark:text-[#0A0A0B] dark:hover:bg-white"
           >
             {revealed ? (
               <>
-                <Lock className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-                <span>Re-lock identities</span>
+                <Lock className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                <span>Re-lock</span>
               </>
             ) : (
               <>
-                <Unlock className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                <Unlock className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                 <span>Reveal identities</span>
               </>
             )}
@@ -67,42 +56,42 @@ export default function RevealGate() {
         </div>
 
         {!revealed && (
-          <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-xl border border-slate-900/[0.08] bg-slate-50 p-4 text-sm text-slate-700 dark:border-white/[0.08] dark:bg-[#0E1520] dark:text-[#A3B1C2]">
+          <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-lg border border-[#E4E4E7] bg-[#F6F6F7] p-3.5 text-xs text-[#64748B] dark:border-[#222226] dark:bg-[#111113] dark:text-[#8A8A93]">
             <input
               type="checkbox"
               checked={confirmedLock}
               onChange={(e) => setConfirmedLock(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#064E3B] focus:ring-[#064E3B] dark:border-white/20 dark:bg-[#111926]"
+              className="mt-0.5 h-3.5 w-3.5 rounded border-[#D4D4D8] accent-[#059669] dark:border-[#32323A] dark:accent-[#10B981]"
             />
             <span>
-              I confirm that blind rubric scores and shortlist decisions are finalized prior to viewing real names or college pedigree
+              I confirm blind rubric scores and shortlist decisions are finalized before revealing identity data
             </span>
           </label>
         )}
 
-        <div className="mt-6 space-y-3">
+        <div className="mt-5 space-y-2.5">
           {ordered.map((c) => (
             <div
               key={c.id}
-              className={`flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4 text-sm transition-colors ${
+              className={`flex flex-wrap items-center justify-between gap-4 rounded-lg border p-4 text-sm ${
                 revealed && c.shortlisted
-                  ? 'border-emerald-300/90 bg-emerald-50/50 dark:border-emerald-500/30 dark:bg-emerald-500/[0.07]'
-                  : 'border-slate-900/[0.07] bg-slate-50 dark:border-white/[0.07] dark:bg-[#0E1520]'
+                  ? 'border-[#059669]/35 bg-[#059669]/5 dark:border-[#10B981]/35 dark:bg-[#10B981]/5'
+                  : 'border-[#E4E4E7] bg-[#F6F6F7] dark:border-[#222226] dark:bg-[#111113]'
               }`}
             >
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono-tabular font-medium text-slate-900 dark:text-[#EEF2F6]">
+                  <span className="font-mono-tabular font-medium text-[#18181B] dark:text-[#F4F4F5]">
                     {c.id}
                   </span>
-                  <span className="text-slate-700 dark:text-[#EEF2F6]">
-                    {revealed ? `— ${c.identity.realName}` : '— [Identity locked]'}
+                  <span className="text-[13px] text-[#64748B] dark:text-[#8A8A93]">
+                    {revealed ? c.identity.realName : '[Identity locked]'}
                   </span>
                 </div>
-                <p className="mt-1 text-xs text-slate-600 dark:text-[#A3B1C2]">
+                <p className="mt-1 text-xs text-[#64748B] dark:text-[#8A8A93]">
                   {revealed
                     ? `${c.identity.college} · ${c.identity.collegeTier} · CGPA ${c.identity.cgpa}`
-                    : 'College name, tier, and CGPA remain sealed until Reveal Gate confirmation'}
+                    : 'College name, tier, and CGPA remain sealed'}
                 </p>
               </div>
 
@@ -111,8 +100,8 @@ export default function RevealGate() {
                 <span
                   className={`font-mono-tabular text-xs font-medium ${
                     c.shortlisted
-                      ? 'text-[#064E3B] dark:text-emerald-300'
-                      : 'text-slate-600 dark:text-[#A3B1C2]'
+                      ? 'text-[#059669] dark:text-[#10B981]'
+                      : 'text-[#64748B] dark:text-[#8A8A93]'
                   }`}
                 >
                   {c.rubricScore}/100 · {c.blindShortlist}
@@ -123,10 +112,10 @@ export default function RevealGate() {
         </div>
 
         {revealed && (
-          <div className="mt-6 flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs leading-relaxed text-emerald-950 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-100">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#065F46] dark:text-[#34D399]" strokeWidth={1.6} aria-hidden="true" />
+          <div className="mt-5 flex items-start gap-2.5 rounded-lg border border-[#059669]/25 bg-[#059669]/10 p-3.5 text-xs leading-relaxed text-[#064E3B] dark:border-[#10B981]/25 dark:bg-[#10B981]/10 dark:text-[#A7F3D0]">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
             <span>
-              Bias audit result: BC-101 (unranked college, CGPA 7.4) ranked #1 blindly with 5/5 tests passed and 92/100 rubric score, while BC-102 (Tier-1, CGPA 8.9) had been shortlisted by résumé screening despite passing only 2/5 tests.
+              Bias audit: BC-101 (Unranked college, CGPA 7.4) ranked #1 blindly with 5/5 tests passed and 92/100 rubric score, while BC-102 (Tier-1, CGPA 8.9) passed 2/5 tests despite being shortlisted by résumé screening.
             </span>
           </div>
         )}

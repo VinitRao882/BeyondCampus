@@ -1,35 +1,36 @@
-import { CheckCircle2, AlertTriangle, ShieldCheck } from 'lucide-react';
 import { useI18n } from '../hooks/useI18n';
 
 const STYLES = {
   verified: {
-    className:
-      'border-emerald-200/90 bg-emerald-50 text-emerald-800 dark:border-emerald-500/25 dark:bg-emerald-500/12 dark:text-emerald-300',
-    Icon: CheckCircle2,
+    pill: 'border-[#059669]/25 bg-[#059669]/10 text-[#047857] dark:border-[#10B981]/25 dark:bg-[#10B981]/10 dark:text-[#34D399]',
+    dot: 'bg-[#059669] dark:bg-[#10B981]',
   },
   flagged: {
-    className:
-      'border-amber-300/90 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/12 dark:text-amber-200',
-    Icon: AlertTriangle,
+    pill: 'border-[#D97706]/30 bg-[#D97706]/10 text-[#B45309] dark:border-[#F59E0B]/30 dark:bg-[#F59E0B]/10 dark:text-[#FBBF24]',
+    dot: 'bg-[#D97706] dark:bg-[#F59E0B]',
   },
   cleared: {
-    className:
-      'border-sky-200/90 bg-sky-50 text-sky-800 dark:border-sky-500/25 dark:bg-sky-500/12 dark:text-sky-300',
-    Icon: ShieldCheck,
+    pill: 'border-[#0284C7]/25 bg-[#0284C7]/10 text-[#0369A1] dark:border-[#38BDF8]/25 dark:bg-[#38BDF8]/10 dark:text-[#7DD3FC]',
+    dot: 'bg-[#0284C7] dark:bg-[#38BDF8]',
+  },
+  failed: {
+    pill: 'border-[#E11D48]/25 bg-[#E11D48]/10 text-[#BE123C] dark:border-[#F43F5E]/25 dark:bg-[#F43F5E]/10 dark:text-[#FDA4AF]',
+    dot: 'bg-[#E11D48] dark:bg-[#F43F5E]',
   },
 };
 
 export default function EvidenceBadge({ status = 'verified', label }) {
   const { t } = useI18n();
   const normalized = STYLES[status] ? status : 'verified';
-  const { className, Icon } = STYLES[normalized];
-  const displayLabel = label || t.badges[normalized];
+  const { pill, dot } = STYLES[normalized];
+  const displayLabel =
+    label || t.badges[normalized] || (normalized === 'failed' ? 'Below cutoff' : 'Verified');
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap ${pill}`}
     >
-      <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+      <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dot}`} aria-hidden="true" />
       <span>{displayLabel}</span>
     </span>
   );

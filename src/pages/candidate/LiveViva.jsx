@@ -16,8 +16,8 @@ import { fetchVivaQuestions } from '../../services/api';
 import StepRail from '../../components/StepRail';
 
 const WAVE_BARS = [
-  0.42, 0.72, 0.55, 0.9, 0.64, 0.85, 0.48, 0.95, 0.6, 0.78, 0.44, 0.82, 0.58,
-  0.7, 0.38, 0.88, 0.52, 0.75, 0.46, 0.66, 0.34, 0.6, 0.4, 0.5,
+  0.38, 0.72, 0.52, 0.88, 0.62, 0.84, 0.44, 0.94, 0.58, 0.76, 0.42, 0.8, 0.56,
+  0.68, 0.36, 0.86, 0.5, 0.74, 0.44, 0.64, 0.34, 0.58, 0.38, 0.48,
 ];
 
 export default function LiveViva() {
@@ -36,55 +36,29 @@ export default function LiveViva() {
   const currentQuestion = questions[activeQuestionIdx];
   const isAudioActive = recording || playingPrompt;
 
-  const handleTogglePlay = () => {
-    setRecording(false);
-    setPlayingPrompt((prev) => !prev);
-  };
-
-  const handleToggleRecord = () => {
-    setPlayingPrompt(false);
-    setRecording((prev) => !prev);
-  };
-
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <Link
-          to="/candidate/workspace"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 transition-colors hover:text-slate-900 dark:text-[#A3B1C2] dark:hover:text-[#EEF2F6]"
-        >
-          <ArrowLeft className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-          <span>Back to Workspace</span>
-        </Link>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-900/[0.08] bg-white px-3 py-1 text-xs font-medium text-slate-600 dark:border-white/[0.1] dark:bg-[#111926] dark:text-[#A3B1C2]">
-          <VideoOff className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-          <span>Audio-first · Video optional</span>
+    <div className="mx-auto max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-medium tracking-[-0.02em] text-[#18181B] dark:text-[#F4F4F5]">
+            Live Viva Defense
+          </h1>
+          <p className="mt-1 text-xs text-[#64748B] dark:text-[#8A8A93]">
+            2-minute audio explanation of your FastAPI fix with automatic identifier redaction
+          </p>
+        </div>
+        <span className="inline-flex h-7 items-center gap-1.5 rounded-full border border-[#E4E4E7] bg-white px-2.5 text-[11px] font-medium text-[#64748B] dark:border-[#222226] dark:bg-[#141417] dark:text-[#8A8A93]">
+          <VideoOff className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
+          Video optional
         </span>
       </div>
 
       <StepRail current="viva" />
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Main Viva Prompt + Audio Visualizer */}
-        <section className="bc-enter rounded-2xl border border-slate-900/[0.08] bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:p-7 lg:col-span-8 dark:border-white/[0.09] dark:bg-[#111926] dark:shadow-none">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h1 className="text-xl font-medium tracking-[-0.015em] text-slate-900 sm:text-2xl dark:text-[#EEF2F6]">
-              2-Minute &ldquo;Defend Your Work&rdquo; Viva
-            </h1>
-            <span className="font-mono-tabular rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800 dark:border-emerald-500/25 dark:bg-emerald-500/12 dark:text-emerald-300">
-              {questions.length
-                ? `${activeQuestionIdx + 1} / ${questions.length}`
-                : '0 / 0'}
-            </span>
-          </div>
-
-          <p className="mt-1.5 text-sm text-slate-600 dark:text-[#A3B1C2]">
-            Explain why your fix handles missing users and edge-case invoices. Personal identifiers are redacted from the stored transcript.
-          </p>
-
-          {/* Question Tabs */}
-          {questions.length > 0 && (
-            <div className="mt-5 flex flex-wrap gap-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <section className="bc-enter rounded-xl border border-[#E4E4E7] bg-white p-6 lg:col-span-8 dark:border-[#222226] dark:bg-[#141417]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E4E7] pb-4 dark:border-[#222226]">
+            <div className="flex flex-wrap gap-1.5">
               {questions.map((q, idx) => {
                 const isSelected = idx === activeQuestionIdx;
                 const answered = (responses[q.id] || '').trim().length > 0;
@@ -98,41 +72,41 @@ export default function LiveViva() {
                       setRecording(false);
                       setPlayingPrompt(false);
                     }}
-                    className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors ${
+                    className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors ${
                       isSelected
-                        ? 'border-[#064E3B] bg-[#064E3B] text-white dark:border-[#10B981] dark:bg-[#10B981] dark:text-[#042F2E]'
-                        : 'border-slate-900/[0.08] bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-white/[0.09] dark:bg-[#192334] dark:text-[#A3B1C2] dark:hover:bg-[#223047]'
+                        ? 'border-[#18181B] bg-[#18181B] text-white dark:border-[#F4F4F5] dark:bg-[#F4F4F5] dark:text-[#0A0A0B]'
+                        : 'border-[#E4E4E7] bg-[#F6F6F7] text-[#64748B] hover:text-[#18181B] dark:border-[#222226] dark:bg-[#111113] dark:text-[#8A8A93] dark:hover:text-[#F4F4F5]'
                     }`}
                   >
                     {answered && (
-                      <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                      <CheckCircle2 className="h-3 w-3 text-[#059669] dark:text-[#10B981]" strokeWidth={2} aria-hidden="true" />
                     )}
                     <span>Question {idx + 1}</span>
                   </button>
                 );
               })}
             </div>
-          )}
+            <span className="font-mono-tabular text-[11px] text-[#64748B] dark:text-[#8A8A93]">
+              {questions.length ? `${activeQuestionIdx + 1} / ${questions.length}` : '0 / 0'}
+            </span>
+          </div>
 
-          {/* Active Prompt Box */}
           {currentQuestion && (
-            <div className="mt-5 rounded-xl border border-slate-900/[0.07] bg-slate-50 p-5 dark:border-white/[0.07] dark:bg-[#0E1520]">
-              <div className="flex items-start justify-between gap-3">
-                <p className="text-[15px] font-medium leading-relaxed text-slate-900 dark:text-[#EEF2F6]">
-                  {currentQuestion.prompt[lang]}
-                </p>
-              </div>
+            <div className="mt-5 space-y-4">
+              <p className="text-[15px] font-medium leading-relaxed text-[#18181B] dark:text-[#F4F4F5]">
+                {currentQuestion.prompt[lang]}
+              </p>
 
-              {/* Audio Waveform Panel */}
-              <div className="mt-5 flex flex-col gap-4 rounded-xl border border-slate-900/[0.07] bg-white p-4 sm:flex-row sm:items-center sm:justify-between dark:border-white/[0.08] dark:bg-[#111926]">
+              {/* Hairline Audio Panel */}
+              <div className="flex flex-col gap-4 rounded-lg border border-[#E4E4E7] bg-[#F6F6F7] p-4 sm:flex-row sm:items-center sm:justify-between dark:border-[#222226] dark:bg-[#111113]">
                 <div
-                  className="flex h-12 flex-1 items-center gap-1"
+                  className="flex h-10 flex-1 items-center gap-1"
                   aria-label={
                     recording
-                      ? 'Recording audio waveform'
+                      ? 'Recording waveform'
                       : playingPrompt
-                      ? 'Playing prompt audio waveform'
-                      : 'Audio waveform idle'
+                      ? 'Prompt playback waveform'
+                      : 'Audio idle'
                   }
                 >
                   {WAVE_BARS.map((height, idx) => (
@@ -142,10 +116,12 @@ export default function LiveViva() {
                         height: `${Math.round(height * 100)}%`,
                         animationDelay: `${(idx % 6) * 110}ms`,
                       }}
-                      className={`w-1.5 flex-1 rounded-full transition-colors duration-200 ${
+                      className={`w-1 flex-1 rounded-full transition-colors ${
                         isAudioActive
-                          ? 'bc-voice-bar bg-[#059669] dark:bg-[#10B981]'
-                          : 'bg-slate-200 dark:bg-white/15'
+                          ? recording
+                            ? 'bc-voice-bar bg-[#E11D48] dark:bg-[#F43F5E]'
+                            : 'bc-voice-bar bg-[#059669] dark:bg-[#10B981]'
+                          : 'bg-[#D4D4D8] dark:bg-[#2A2A31]'
                       }`}
                     />
                   ))}
@@ -154,12 +130,15 @@ export default function LiveViva() {
                 <div className="flex shrink-0 items-center gap-2">
                   <button
                     type="button"
-                    onClick={handleTogglePlay}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-900/[0.1] bg-slate-50 px-3 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 dark:border-white/10 dark:bg-[#192334] dark:text-[#EEF2F6] dark:hover:bg-[#223047]"
+                    onClick={() => {
+                      setRecording(false);
+                      setPlayingPrompt((p) => !p);
+                    }}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#E4E4E7] bg-white px-3 text-xs font-medium text-[#18181B] hover:bg-[#EFEFF1] dark:border-[#222226] dark:bg-[#141417] dark:text-[#F4F4F5] dark:hover:bg-[#1A1A1F]"
                   >
                     {playingPrompt ? (
                       <>
-                        <Square className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                        <Square className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
                         <span>Stop</span>
                       </>
                     ) : (
@@ -172,11 +151,14 @@ export default function LiveViva() {
 
                   <button
                     type="button"
-                    onClick={handleToggleRecord}
-                    className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors ${
+                    onClick={() => {
+                      setPlayingPrompt(false);
+                      setRecording((r) => !r);
+                    }}
+                    className={`inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors ${
                       recording
-                        ? 'bg-rose-600 text-white hover:bg-rose-700'
-                        : 'bg-[#064E3B] text-white hover:bg-[#052E16] dark:bg-[#10B981] dark:text-[#042F2E] dark:hover:bg-[#34D399]'
+                        ? 'bg-[#E11D48] text-white dark:bg-[#F43F5E]'
+                        : 'bg-[#059669] text-white hover:bg-[#047857] dark:bg-[#10B981] dark:text-[#0A0A0B] dark:hover:bg-[#34D399]'
                     }`}
                   >
                     {recording ? (
@@ -194,13 +176,12 @@ export default function LiveViva() {
                 </div>
               </div>
 
-              {/* Low-bandwidth text fallback */}
-              <div className="mt-4">
+              <div>
                 <label
                   htmlFor="viva-response-input"
-                  className="text-xs font-medium text-slate-600 dark:text-[#A3B1C2]"
+                  className="text-xs font-medium text-[#64748B] dark:text-[#8A8A93]"
                 >
-                  Written defense fallback (for low-bandwidth 3G/4G)
+                  Written defense fallback (low-bandwidth 3G/4G)
                 </label>
                 <textarea
                   id="viva-response-input"
@@ -212,92 +193,82 @@ export default function LiveViva() {
                       [currentQuestion.id]: e.target.value,
                     }))
                   }
-                  placeholder="Summarize your reasoning in 2–3 sentences"
-                  className="mt-2 w-full rounded-xl border border-slate-900/[0.1] bg-white p-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#064E3B]/35 dark:border-white/[0.1] dark:bg-[#111926] dark:text-[#EEF2F6] dark:placeholder:text-[#64748B] dark:focus:ring-emerald-400/40"
+                  placeholder="Summarize your reasoning"
+                  className="mt-2 w-full rounded-lg border border-[#E4E4E7] bg-[#F6F6F7] p-3 text-sm text-[#18181B] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#059669]/30 dark:border-[#222226] dark:bg-[#111113] dark:text-[#F4F4F5] dark:placeholder:text-[#8A8A93]"
                 />
               </div>
 
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowSample((prev) => !prev)}
-                  className="text-xs font-medium text-[#064E3B] hover:underline dark:text-emerald-300"
-                >
-                  {showSample ? 'Hide sample rubric answer' : 'Show sample rubric answer'}
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => setShowSample((s) => !s)}
+                className="text-xs font-medium text-[#059669] hover:underline dark:text-[#10B981]"
+              >
+                {showSample ? 'Hide sample rubric answer' : 'Show sample rubric answer'}
+              </button>
 
               {showSample && (
-                <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs leading-relaxed text-emerald-950 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-100">
+                <div className="rounded-lg border border-[#059669]/25 bg-[#059669]/10 p-3.5 text-xs leading-relaxed text-[#064E3B] dark:border-[#10B981]/25 dark:bg-[#10B981]/10 dark:text-[#A7F3D0]">
                   {currentQuestion.sampleAnswer[lang]}
                 </div>
               )}
             </div>
           )}
 
-          <div className="mt-6 flex items-center justify-between gap-3">
+          <div className="mt-6 flex items-center justify-between gap-2 border-t border-[#E4E4E7] pt-4 dark:border-[#222226]">
             <Link
               to="/candidate/workspace"
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-900/[0.1] bg-white px-4 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-white/[0.1] dark:bg-[#192334] dark:text-[#EEF2F6] dark:hover:bg-[#223047]"
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#E4E4E7] bg-white px-4 text-xs font-medium text-[#18181B] hover:bg-[#F6F6F7] dark:border-[#222226] dark:bg-[#141417] dark:text-[#F4F4F5] dark:hover:bg-[#1A1A1F]"
             >
               <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
               <span>Workspace</span>
             </Link>
             <Link
               to="/candidate/proof-card"
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#064E3B] px-5 text-xs font-medium text-white transition-colors hover:bg-[#052E16] dark:bg-[#10B981] dark:text-[#042F2E] dark:hover:bg-[#34D399]"
+              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#18181B] px-4 text-xs font-medium text-white hover:bg-[#27272A] dark:bg-[#F4F4F5] dark:text-[#0A0A0B] dark:hover:bg-white"
             >
-              <span>View Skill Proof Card</span>
-              <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+              <span>View Proof Card</span>
+              <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
             </Link>
           </div>
         </section>
 
-        {/* Right: Redacted Transcript Summary */}
-        <aside className="lg:col-span-4">
-          <div className="sticky top-20 rounded-2xl border border-slate-900/[0.08] bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-white/[0.09] dark:bg-[#111926] dark:shadow-none">
-            <div className="flex items-center gap-2 text-[15px] font-medium text-slate-900 dark:text-[#EEF2F6]">
-              <EyeOff className="h-4 w-4 text-[#059669] dark:text-[#34D399]" strokeWidth={1.5} aria-hidden="true" />
-              <span>Redacted transcript</span>
-            </div>
-            <p className="mt-1.5 text-xs leading-relaxed text-slate-500 dark:text-[#8896AA]">
-              Names, hometowns, and college mentions are scrubbed automatically before human reviewers read transcripts.
-            </p>
+        <aside className="rounded-xl border border-[#E4E4E7] bg-white p-5 lg:col-span-4 dark:border-[#222226] dark:bg-[#141417]">
+          <div className="flex items-center gap-2 text-[13px] font-medium text-[#18181B] dark:text-[#F4F4F5]">
+            <EyeOff className="h-4 w-4 text-[#64748B] dark:text-[#8A8A93]" strokeWidth={1.5} aria-hidden="true" />
+            <span>Redacted transcript</span>
+          </div>
+          <p className="mt-1.5 text-xs leading-relaxed text-[#64748B] dark:text-[#8A8A93]">
+            Personal names and college mentions are scrubbed before human review.
+          </p>
 
-            <div className="mt-4 space-y-3 rounded-xl border border-slate-900/[0.07] bg-slate-50 p-4 text-xs leading-relaxed text-slate-700 dark:border-white/[0.07] dark:bg-[#0E1520] dark:text-[#A3B1C2]">
-              <div>
-                <span className="font-mono-tabular text-[11px] font-medium text-[#064E3B] dark:text-emerald-300">
-                  00:14 · BC-101
-                </span>
-                <p className="mt-1">
-                  &ldquo;When I joined from{' '}
-                  <span className="rounded bg-slate-200 px-1.5 py-0.5 font-mono text-[10px] text-slate-700 dark:bg-white/10 dark:text-slate-300">
-                    [COLLEGE REDACTED]
-                  </span>
-                  , we debugged FastAPI services that threw KeyError 500s on missing keys. Adding HTTPException(404) fixes the contract.&rdquo;
-                </p>
-              </div>
-
-              <div className="border-t border-slate-900/[0.06] pt-3 dark:border-white/[0.07]">
-                <span className="font-mono-tabular text-[11px] font-medium text-[#064E3B] dark:text-emerald-300">
-                  00:52 · BC-101
-                </span>
-                <p className="mt-1">
-                  &ldquo;If a user only has refunded invoices, filtering status == &apos;paid&apos; produces an empty list, so the ternary guard returns 0.0 safely.&rdquo;
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-4 flex items-center justify-between border-t border-slate-900/[0.07] pt-3 text-xs text-slate-500 dark:border-white/[0.07] dark:text-[#8896AA]">
-              <span>Audio mode</span>
-              <span className="font-medium text-slate-900 dark:text-[#EEF2F6]">
-                {recording
-                  ? 'Recording'
-                  : playingPrompt
-                  ? 'Playing prompt'
-                  : 'Ready'}
+          <div className="mt-4 space-y-3 rounded-lg border border-[#E4E4E7] bg-[#F6F6F7] p-3.5 text-xs leading-relaxed text-[#64748B] dark:border-[#222226] dark:bg-[#111113] dark:text-[#8A8A93]">
+            <div>
+              <span className="font-mono-tabular text-[11px] font-medium text-[#059669] dark:text-[#10B981]">
+                00:14 · BC-101
               </span>
+              <p className="mt-1 text-[#18181B] dark:text-[#E4E4E7]">
+                &ldquo;At{' '}
+                <span className="font-mono rounded border border-[#E4E4E7] bg-white px-1 py-0.5 text-[10px] text-[#64748B] dark:border-[#26262C] dark:bg-[#1A1A1F] dark:text-[#8A8A93]">
+                  [COLLEGE REDACTED]
+                </span>
+                , we avoided KeyError 500s by raising HTTPException(404) explicitly.&rdquo;
+              </p>
             </div>
+            <div className="border-t border-[#E4E4E7] pt-3 dark:border-[#222226]">
+              <span className="font-mono-tabular text-[11px] font-medium text-[#059669] dark:text-[#10B981]">
+                00:52 · BC-101
+              </span>
+              <p className="mt-1 text-[#18181B] dark:text-[#E4E4E7]">
+                &ldquo;Filtering status == &apos;paid&apos; before summing ensures refunded invoices never skew the average.&rdquo;
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-4 flex items-center justify-between border-t border-[#E4E4E7] pt-3 text-xs dark:border-[#222226]">
+            <span className="text-[#64748B] dark:text-[#8A8A93]">Status</span>
+            <span className="font-medium text-[#18181B] dark:text-[#F4F4F5]">
+              {recording ? 'Recording' : playingPrompt ? 'Playing prompt' : 'Standby'}
+            </span>
           </div>
         </aside>
       </div>

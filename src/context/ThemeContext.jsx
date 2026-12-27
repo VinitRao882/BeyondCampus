@@ -10,109 +10,70 @@ import {
 const ThemeContext = createContext(null);
 const STORAGE_KEY = 'theme';
 
-function getSystemPrefersDark() {
-  if (typeof window === 'undefined' || !window.matchMedia) return false;
-  return window.matchMedia('(prefers-color-scheme: dark)').matches;
-}
-
-function readStoredPreference() {
-  if (typeof window === 'undefined') return null;
+function readInitialTheme() {
+  if (typeof window === 'undefined') return 'dark';
   try {
     const val = window.localStorage.getItem(STORAGE_KEY);
-    return val === 'light' || val === 'dark' ? val : null;
+    if (val === 'light' || val === 'dark') return val;
   } catch {
-    return null;
+    // Ignore storage access errors
   }
+  return 'dark';
 }
 
-function applyThemeToDocument(resolvedTheme, storedPreference) {
+function applyThemeToDocument(theme) {
   if (typeof document === 'undefined') return;
-  const root = document.documentElement;
-  root.classList.toggle('dark', resolvedTheme === 'dark');
+  const isDark = theme === 'dark';
+  document.documentElement.classList.toggle('dark', isDark);
 
   const meta = document.querySelector('meta[name="color-scheme"]');
-  if (meta) {
-    meta.setAttribute(
-      'content',
-      storedPreference === 'light' || storedPreference === 'dark'
-        ? storedPreference
-        : 'light dark'
-    );
-  }
+  if (meta) meta.setAttribute('content', theme);
 
   const themeMeta = document.querySelector('meta[name="theme-color"]');
   if (themeMeta) {
-    themeMeta.setAttribute(
-      'content',
-      resolvedTheme === 'dark' ? '#0B111A' : '#064E3B'
-    );
+    themeMeta.setAttribute('content', isDark ? '#0A0A0B' : '#F6F6F7');
   }
 }
 
 export function ThemeProvider({ children }) {
-  const [storedPref, setStoredPref] = useState(readStoredPreference);
-  const [systemDark, setSystemDark] = useState(getSystemPrefersDark);
+  const [theme, setThemeState] = useState(readInitialTheme);
 
-  const theme = storedPref ?? (systemDark ? 'dark' : 'light');
-
-  // Keep DOM class & color-scheme meta synced with active preference
   useEffect(() => {
-    applyThemeToDocument(theme, storedPref);
-  }, [theme, storedPref]);
+    applyThemeToDocument(theme);
+    try {
+      window.localStorage.setItem(STORAGE_KEY, theme);
+    } catch {
+      // Ignore storage write errors
+    }
+  }, [theme]);
 
-  // Listen to OS color-scheme changes
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return;
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const onChange = (event) => setSystemDark(event.matches);
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
-
-  // Sync theme override across browser tabs
   useEffect(() => {
     const onStorage = (event) => {
       if (event.key !== STORAGE_KEY) return;
-      const next =
-        event.newValue === 'light' || event.newValue === 'dark'
-          ? event.newValue
-          : null;
-      setStoredPref(next);
+      if (event.newValue === 'light' || event.newValue === 'dark') {
+        setThemeState(event.newValue);
+      }
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
-  const setTheme = useCallback((nextTheme) => {
-    const normalized = nextTheme === 'dark' ? 'dark' : 'light';
-    const currentSystem = getSystemPrefersDark() ? 'dark' : 'light';
-    try {
-      if (normalized === currentSystem) {
-        window.localStorage.removeItem(STORAGE_KEY);
-        setStoredPref(null);
-      } else {
-        window.localStorage.setItem(STORAGE_KEY, normalized);
-        setStoredPref(normalized);
-      }
-    } catch {
-      setStoredPref(normalized);
-    }
+  const setTheme = useCallback((next) => {
+    setThemeState(next === 'light' ? 'light' : 'dark');
   }, []);
 
   const toggleTheme = useCallback(() => {
-    const next = theme === 'dark' ? 'light' : 'dark';
-    setTheme(next);
-  }, [theme, setTheme]);
+    setThemeState((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
 
   const value = useMemo(
     () => ({
       theme,
       isDark: theme === 'dark',
-      storedPreference: storedPref,
       setTheme,
       toggleTheme,
     }),
-    [theme, storedPref, setTheme, toggleTheme]
+    [theme, setTheme, toggleTheme]
   );
 
   return (

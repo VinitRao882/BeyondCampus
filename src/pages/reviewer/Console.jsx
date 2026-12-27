@@ -1,15 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import {
-  ArrowLeft,
-  ClipboardCheck,
-  AlertTriangle,
-  ShieldCheck,
-  CheckCircle2,
-  Keyboard,
-  AppWindow,
-  ClipboardPaste,
-} from 'lucide-react';
+import { ShieldCheck, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { fetchCandidates, fetchShortlistCutoff } from '../../services/api';
 import EvidenceBadge from '../../components/EvidenceBadge';
 import ScoreRing from '../../components/ScoreRing';
@@ -34,7 +24,6 @@ export default function Console() {
 
   const activeCandidate =
     candidates.find((c) => c.id === selectedId) || candidates[0] || null;
-
   const activeStatus = activeCandidate
     ? decisions[activeCandidate.id] || activeCandidate.evidenceStatus
     : 'verified';
@@ -56,97 +45,75 @@ export default function Console() {
   const kpis = [
     {
       label: 'Submissions',
-      value: candidates.length,
-      pct: candidates.length ? 100 : 0,
-      Icon: ClipboardCheck,
+      value: String(candidates.length).padStart(2, '0'),
+      delta: 'Active cohort',
+      tone: 'text-[#64748B] dark:text-[#8A8A93]',
     },
     {
       label: 'Verified clean',
-      value: verifiedCount,
-      pct: candidates.length ? (verifiedCount / candidates.length) * 100 : 0,
-      Icon: CheckCircle2,
+      value: String(verifiedCount).padStart(2, '0'),
+      delta: 'No integrity flags',
+      tone: 'text-[#059669] dark:text-[#10B981]',
     },
     {
       label: 'Cleared live',
-      value: clearedCount,
-      pct: candidates.length ? (clearedCount / candidates.length) * 100 : 0,
-      Icon: ShieldCheck,
+      value: String(clearedCount).padStart(2, '0'),
+      delta: 'Human approved',
+      tone: 'text-[#0284C7] dark:text-[#38BDF8]',
     },
     {
       label: 'Active flags',
-      value: flaggedCount,
-      pct: candidates.length ? (flaggedCount / candidates.length) * 100 : 0,
-      Icon: AlertTriangle,
+      value: String(flaggedCount).padStart(2, '0'),
+      delta: `Cutoff ${cutoff}`,
+      tone: flaggedCount > 0 ? 'text-[#D97706] dark:text-[#F59E0B]' : 'text-[#64748B] dark:text-[#8A8A93]',
     },
   ];
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6 lg:px-8">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 transition-colors hover:text-slate-900 dark:text-[#A3B1C2] dark:hover:text-[#EEF2F6]"
-          >
-            <ArrowLeft className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-            <span>Back to Home</span>
-          </Link>
-          <h1 className="mt-2 text-2xl font-medium tracking-[-0.02em] text-slate-900 sm:text-3xl dark:text-[#EEF2F6]">
+          <h1 className="text-2xl font-medium tracking-[-0.02em] text-[#18181B] dark:text-[#F4F4F5]">
             Reviewer Console
           </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-[#A3B1C2]">
-            Inspect edit and paste telemetry alongside redacted viva summaries before issuing a human clearance decision
+          <p className="mt-1 text-xs text-[#64748B] dark:text-[#8A8A93]">
+            Audit edit/paste telemetry and redacted viva summaries before issuing clearance decisions
           </p>
         </div>
-        <span className="font-mono-tabular rounded-full border border-slate-900/[0.08] bg-white px-3 py-1 text-xs font-medium text-slate-700 dark:border-white/[0.1] dark:bg-[#111926] dark:text-[#A3B1C2]">
-          Shortlist cutoff: {cutoff}
+        <span className="font-mono-tabular rounded-full border border-[#E4E4E7] bg-white px-3 py-1 text-[11px] text-[#64748B] dark:border-[#222226] dark:bg-[#141417] dark:text-[#8A8A93]">
+          Cutoff {cutoff}
         </span>
       </div>
 
-      {/* KPI Strip (inspired by Image 1 Hiring Flow) */}
-      <section className="bc-enter mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {kpis.map(({ label, value, pct, Icon }) => (
+      {/* Compact Metric Row */}
+      <section className="bc-enter mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {kpis.map((k) => (
           <div
-            key={label}
-            className="rounded-2xl border border-slate-900/[0.08] bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-white/[0.09] dark:bg-[#111926] dark:shadow-none"
+            key={k.label}
+            className="rounded-xl border border-[#E4E4E7] bg-white p-5 dark:border-[#222226] dark:bg-[#141417]"
           >
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="text-xs font-medium text-slate-500 dark:text-[#8896AA]">
-                  {label}
-                </p>
-                <p className="font-mono-tabular mt-1.5 text-2xl font-medium text-slate-900 dark:text-[#EEF2F6]">
-                  {value}
-                </p>
-              </div>
-              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-900/[0.08] bg-slate-50 text-slate-600 dark:border-white/[0.08] dark:bg-[#192334] dark:text-[#A3B1C2]">
-                <Icon className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-              </span>
-            </div>
-            <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
-              <div
-                className="h-full rounded-full bg-[#059669] dark:bg-[#10B981]"
-                style={{ width: `${Math.max(4, pct)}%` }}
-              />
-            </div>
+            <p className="text-xs text-[#64748B] dark:text-[#8A8A93]">{k.label}</p>
+            <p className="font-mono-tabular mt-2 text-[28px] font-medium leading-none text-[#18181B] dark:text-[#F4F4F5]">
+              {k.value}
+            </p>
+            <p className={`mt-2.5 text-xs ${k.tone}`}>{k.delta}</p>
           </div>
         ))}
       </section>
 
-      {/* Queue + Detail Split */}
-      <div className="bc-enter bc-delay-1 mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left: Flag Queue */}
-        <section className="rounded-2xl border border-slate-900/[0.08] bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] lg:col-span-4 dark:border-white/[0.09] dark:bg-[#111926] dark:shadow-none">
+      <div className="bc-enter bc-delay-1 mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
+        {/* Queue */}
+        <section className="rounded-xl border border-[#E4E4E7] bg-white p-5 lg:col-span-4 dark:border-[#222226] dark:bg-[#141417]">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[15px] font-medium text-slate-900 dark:text-[#EEF2F6]">
+            <h2 className="text-[13px] font-medium text-[#18181B] dark:text-[#F4F4F5]">
               Review queue
             </h2>
-            <span className="font-mono-tabular text-xs text-slate-500 dark:text-[#8896AA]">
-              {candidates.length} entries
+            <span className="font-mono-tabular text-[11px] text-[#64748B] dark:text-[#8A8A93]">
+              {String(candidates.length).padStart(2, '0')}
             </span>
           </div>
 
-          <ul className="mt-4 space-y-2.5">
+          <ul className="mt-4 space-y-2">
             {candidates.map((c) => {
               const status = decisions[c.id] || c.evidenceStatus;
               const isSelected = activeCandidate?.id === c.id;
@@ -155,25 +122,20 @@ export default function Console() {
                   <button
                     type="button"
                     onClick={() => setSelectedId(c.id)}
-                    className={`w-full rounded-xl border p-4 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064E3B]/40 ${
+                    className={`w-full rounded-lg border p-3.5 text-left transition-colors ${
                       isSelected
-                        ? 'border-[#064E3B]/35 bg-emerald-50/50 dark:border-emerald-500/40 dark:bg-emerald-500/[0.08]'
-                        : 'border-slate-900/[0.07] bg-slate-50/70 hover:bg-slate-50 dark:border-white/[0.07] dark:bg-[#0E1520] dark:hover:bg-[#192334]'
+                        ? 'border-[#18181B]/30 bg-[#EFEFF1] dark:border-[#32323A] dark:bg-[#1A1A1F]'
+                        : 'border-[#E4E4E7] bg-[#F6F6F7] hover:bg-[#EFEFF1]/70 dark:border-[#222226] dark:bg-[#111113] dark:hover:bg-[#1A1A1F]/60'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono-tabular text-sm font-medium text-slate-900 dark:text-[#EEF2F6]">
+                      <span className="font-mono-tabular text-xs font-medium text-[#18181B] dark:text-[#F4F4F5]">
                         {c.id}
                       </span>
                       <EvidenceBadge status={status} />
                     </div>
-                    <p className="mt-1.5 text-xs text-slate-600 dark:text-[#A3B1C2]">
-                      {c.label} · {c.testsPassed}/{c.testsTotal} tests ·{' '}
-                      <span className="font-mono-tabular">{c.rubricScore}/100</span>
-                    </p>
-                    <p className="mt-1 text-[11px] text-slate-500 dark:text-[#8896AA]">
-                      Max paste: {c.telemetry.maxPasteLength} chars · Tab switches:{' '}
-                      {c.telemetry.tabSwitches}
+                    <p className="font-mono-tabular mt-1.5 text-[11px] text-[#64748B] dark:text-[#8A8A93]">
+                      {c.testsPassed}/{c.testsTotal} tests · {c.rubricScore}/100 · max paste {c.telemetry.maxPasteLength}c
                     </p>
                   </button>
                 </li>
@@ -182,127 +144,120 @@ export default function Console() {
           </ul>
         </section>
 
-        {/* Right: Selected Candidate Dossier */}
+        {/* Detail */}
         {activeCandidate && (
-          <section className="rounded-2xl border border-slate-900/[0.08] bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04)] lg:col-span-8 dark:border-white/[0.09] dark:bg-[#111926] dark:shadow-none">
-            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-900/[0.07] pb-5 dark:border-white/[0.07]">
-              <div className="flex items-center gap-4">
+          <section className="rounded-xl border border-[#E4E4E7] bg-white p-6 lg:col-span-8 dark:border-[#222226] dark:bg-[#141417]">
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E4E4E7] pb-4 dark:border-[#222226]">
+              <div className="flex items-center gap-3.5">
                 <ScoreRing
                   score={activeCandidate.rubricScore}
                   max={100}
-                  size={68}
-                  strokeWidth={6}
+                  size={60}
+                  strokeWidth={5}
                   tone={
                     activeCandidate.rubricScore >= cutoff
                       ? 'emerald'
                       : activeStatus === 'cleared'
                       ? 'sky'
-                      : 'amber'
+                      : activeStatus === 'flagged'
+                      ? 'amber'
+                      : 'rose'
                   }
                 />
                 <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="font-mono-tabular text-xl font-medium text-slate-900 dark:text-[#EEF2F6]">
+                  <div className="flex items-center gap-2">
+                    <h2 className="font-mono-tabular text-lg font-medium text-[#18181B] dark:text-[#F4F4F5]">
                       {activeCandidate.id}
                     </h2>
-                    <span className="text-sm text-slate-500 dark:text-[#8896AA]">
+                    <span className="text-xs text-[#64748B] dark:text-[#8A8A93]">
                       {activeCandidate.label}
                     </span>
                   </div>
-                  <p className="mt-0.5 text-xs text-slate-500 dark:text-[#8896AA]">
-                    Identity redacted until Recruiter Reveal Gate
+                  <p className="text-xs text-[#64748B] dark:text-[#8A8A93]">
+                    Identity sealed until Reveal Gate
                   </p>
                 </div>
               </div>
               <EvidenceBadge status={activeStatus} />
             </div>
 
-            {/* Telemetry Breakdown */}
-            <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="rounded-xl border border-slate-900/[0.07] bg-slate-50 p-3.5 dark:border-white/[0.07] dark:bg-[#0E1520]">
-                <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-[#8896AA]">
-                  <Keyboard className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-                  <span>Total keystrokes</span>
-                </div>
-                <p className="font-mono-tabular mt-1 text-xl font-medium text-slate-900 dark:text-[#EEF2F6]">
+            <div className="mt-5 grid grid-cols-3 gap-3">
+              <div className="rounded-lg border border-[#E4E4E7] bg-[#F6F6F7] p-3.5 dark:border-[#222226] dark:bg-[#111113]">
+                <span className="block text-[11px] text-[#64748B] dark:text-[#8A8A93]">
+                  Keystrokes
+                </span>
+                <span className="font-mono-tabular mt-1 block text-xl font-medium text-[#18181B] dark:text-[#F4F4F5]">
                   {activeCandidate.telemetry.keystrokesTotal}
-                </p>
+                </span>
               </div>
-              <div
-                className={`rounded-xl border p-3.5 ${
-                  activeCandidate.telemetry.maxPasteLength > 40
-                    ? 'border-amber-300 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/12'
-                    : 'border-slate-900/[0.07] bg-slate-50 dark:border-white/[0.07] dark:bg-[#0E1520]'
-                }`}
-              >
-                <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-[#A3B1C2]">
-                  <ClipboardPaste className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-                  <span>Max paste burst</span>
-                </div>
-                <p className="font-mono-tabular mt-1 text-xl font-medium text-slate-900 dark:text-[#EEF2F6]">
-                  {activeCandidate.telemetry.maxPasteLength} chars
-                </p>
+              <div className="rounded-lg border border-[#E4E4E7] bg-[#F6F6F7] p-3.5 dark:border-[#222226] dark:bg-[#111113]">
+                <span className="block text-[11px] text-[#64748B] dark:text-[#8A8A93]">
+                  Max paste
+                </span>
+                <span
+                  className={`font-mono-tabular mt-1 block text-xl font-medium ${
+                    activeCandidate.telemetry.maxPasteLength > 40
+                      ? 'text-[#D97706] dark:text-[#F59E0B]'
+                      : 'text-[#18181B] dark:text-[#F4F4F5]'
+                  }`}
+                >
+                  {activeCandidate.telemetry.maxPasteLength}c
+                </span>
               </div>
-              <div className="rounded-xl border border-slate-900/[0.07] bg-slate-50 p-3.5 dark:border-white/[0.07] dark:bg-[#0E1520]">
-                <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-[#8896AA]">
-                  <AppWindow className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-                  <span>Tab switches</span>
-                </div>
-                <p className="font-mono-tabular mt-1 text-xl font-medium text-slate-900 dark:text-[#EEF2F6]">
-                  {activeCandidate.telemetry.tabSwitches}
-                </p>
+              <div className="rounded-lg border border-[#E4E4E7] bg-[#F6F6F7] p-3.5 dark:border-[#222226] dark:bg-[#111113]">
+                <span className="block text-[11px] text-[#64748B] dark:text-[#8A8A93]">
+                  Tab switches
+                </span>
+                <span className="font-mono-tabular mt-1 block text-xl font-medium text-[#18181B] dark:text-[#F4F4F5]">
+                  {String(activeCandidate.telemetry.tabSwitches).padStart(2, '0')}
+                </span>
               </div>
             </div>
 
-            {/* Flagged Event Timeline */}
-            <div className="mt-6">
-              <h3 className="text-xs font-medium text-slate-600 dark:text-[#A3B1C2]">
-                Edit & paste timeline
+            <div className="mt-5">
+              <h3 className="text-xs font-medium text-[#64748B] dark:text-[#8A8A93]">
+                Flagged events
               </h3>
               {activeCandidate.telemetry.flaggedEvents.length === 0 ? (
-                <p className="mt-2 rounded-xl border border-dashed border-slate-300 px-4 py-3 text-xs text-slate-500 dark:border-white/15 dark:text-[#8896AA]">
-                  No flagged paste bursts recorded during this submission
+                <p className="mt-2 rounded-lg border border-[#E4E4E7] bg-[#F6F6F7] px-3.5 py-2.5 text-xs text-[#64748B] dark:border-[#222226] dark:bg-[#111113] dark:text-[#8A8A93]">
+                  No flagged paste bursts recorded
                 </p>
               ) : (
                 <ul className="mt-2 space-y-2">
                   {activeCandidate.telemetry.flaggedEvents.map((ev) => (
                     <li
                       key={ev.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/12 dark:text-amber-100"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#D97706]/30 bg-[#D97706]/10 px-3.5 py-2.5 text-xs text-[#B45309] dark:border-[#F59E0B]/30 dark:bg-[#F59E0B]/10 dark:text-[#FBBF24]"
                     >
-                      <span className="font-medium">{ev.reason}</span>
-                      <span className="font-mono-tabular text-[11px] opacity-80">
-                        {ev.chars} chars
-                      </span>
+                      <span>{ev.reason}</span>
+                      <span className="font-mono-tabular">{ev.chars} chars</span>
                     </li>
                   ))}
                 </ul>
               )}
             </div>
 
-            {/* Redacted Viva Transcript Summary */}
-            <div className="mt-6">
-              <h3 className="text-xs font-medium text-slate-600 dark:text-[#A3B1C2]">
+            <div className="mt-5">
+              <h3 className="text-xs font-medium text-[#64748B] dark:text-[#8A8A93]">
                 Redacted viva summary · {activeCandidate.defenseRating}
               </h3>
-              <p className="mt-2 rounded-xl border border-slate-900/[0.07] bg-slate-50 p-4 text-sm leading-relaxed text-slate-700 dark:border-white/[0.07] dark:bg-[#0E1520] dark:text-[#A3B1C2]">
+              <p className="mt-2 rounded-lg border border-[#E4E4E7] bg-[#F6F6F7] p-3.5 text-[13px] leading-relaxed text-[#18181B] dark:border-[#222226] dark:bg-[#111113] dark:text-[#E4E4E7]">
                 {activeCandidate.vivaSummary}
               </p>
-              <p className="mt-2 text-xs text-slate-500 dark:text-[#8896AA]">
+              <p className="mt-2 text-xs text-[#64748B] dark:text-[#8A8A93]">
                 Reviewer note: {activeCandidate.reviewerDecision.note}
               </p>
             </div>
 
-            {/* Human Reviewer Controls */}
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-900/[0.07] pt-5 dark:border-white/[0.07]">
-              <p className="text-xs text-slate-500 dark:text-[#8896AA]">
-                Human reviewer override (local demo state)
-              </p>
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#E4E4E7] pt-4 dark:border-[#222226]">
+              <span className="text-[11px] text-[#64748B] dark:text-[#8A8A93]">
+                Human override (local state)
+              </span>
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => handleDecision(activeCandidate.id, 'cleared')}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-sky-300 bg-sky-50 px-3.5 text-xs font-medium text-sky-900 transition-colors hover:bg-sky-100 dark:border-sky-500/35 dark:bg-sky-500/15 dark:text-sky-200 dark:hover:bg-sky-500/25"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#0284C7]/30 bg-[#0284C7]/10 px-3 text-xs font-medium text-[#0369A1] hover:bg-[#0284C7]/15 dark:border-[#38BDF8]/30 dark:bg-[#38BDF8]/10 dark:text-[#7DD3FC]"
                 >
                   <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
                   <span>Clear flag</span>
@@ -310,7 +265,7 @@ export default function Console() {
                 <button
                   type="button"
                   onClick={() => handleDecision(activeCandidate.id, 'flagged')}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 text-xs font-medium text-amber-900 transition-colors hover:bg-amber-100 dark:border-amber-500/35 dark:bg-amber-500/15 dark:text-amber-200 dark:hover:bg-amber-500/25"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#D97706]/30 bg-[#D97706]/10 px-3 text-xs font-medium text-[#B45309] hover:bg-[#D97706]/15 dark:border-[#F59E0B]/30 dark:bg-[#F59E0B]/10 dark:text-[#FBBF24]"
                 >
                   <AlertTriangle className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
                   <span>Uphold flag</span>
@@ -318,10 +273,10 @@ export default function Console() {
                 <button
                   type="button"
                   onClick={() => handleDecision(activeCandidate.id, 'verified')}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#064E3B] px-3.5 text-xs font-medium text-white transition-colors hover:bg-[#052E16] dark:bg-[#10B981] dark:text-[#042F2E] dark:hover:bg-[#34D399]"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#059669] px-3 text-xs font-medium text-white hover:bg-[#047857] dark:bg-[#10B981] dark:text-[#0A0A0B]"
                 >
                   <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
-                  <span>Mark verified</span>
+                  <span>Verify</span>
                 </button>
               </div>
             </div>

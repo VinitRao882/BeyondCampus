@@ -8,9 +8,6 @@ const STEPS = [
   { key: 'proof', label: 'Proof card', to: '/candidate/proof-card' },
 ];
 
-/**
- * Horizontal progress stepper inspired by the clean emerald track rail.
- */
 export default function StepRail({ current }) {
   const activeIdx = Math.max(
     0,
@@ -21,16 +18,16 @@ export default function StepRail({ current }) {
   return (
     <nav
       aria-label="Candidate assessment progress"
-      className="mb-6 rounded-2xl border border-slate-900/[0.08] bg-white px-5 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-white/[0.09] dark:bg-[#111926] dark:shadow-none"
+      className="mb-5 rounded-xl border border-[#E4E4E7] bg-white px-5 py-3.5 dark:border-[#222226] dark:bg-[#141417]"
     >
       <div className="relative flex items-center justify-between gap-2">
         <div
           aria-hidden="true"
-          className="absolute inset-x-4 top-3.5 h-[2px] rounded-full bg-slate-200 dark:bg-white/10"
+          className="absolute inset-x-4 top-3 h-px bg-[#E4E4E7] dark:bg-[#222226]"
         />
         <div
           aria-hidden="true"
-          className="absolute left-4 top-3.5 h-[2px] rounded-full bg-[#059669] transition-[transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] dark:bg-[#10B981]"
+          className="absolute left-4 top-3 h-px bg-[#059669] transition-[transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] dark:bg-[#10B981]"
           style={{
             width: 'calc(100% - 2rem)',
             transformOrigin: 'left center',
@@ -46,30 +43,30 @@ export default function StepRail({ current }) {
               key={step.key}
               to={step.to}
               aria-current={isActive ? 'step' : undefined}
-              className="group relative z-10 flex flex-col items-center gap-2 rounded-lg px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064E3B]/40 dark:focus-visible:ring-emerald-400/40"
+              className="relative z-10 flex flex-col items-center gap-1.5 rounded-md px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]/40"
             >
               <span
-                className={`flex h-7 w-7 items-center justify-center rounded-full border text-xs font-medium transition-colors duration-150 ${
+                className={`flex h-6 w-6 items-center justify-center rounded-full border text-[11px] font-medium transition-colors ${
                   isComplete
-                    ? 'border-[#064E3B] bg-[#064E3B] text-white dark:border-[#10B981] dark:bg-[#10B981] dark:text-[#042F2E]'
+                    ? 'border-[#059669] bg-[#059669] text-white dark:border-[#10B981] dark:bg-[#10B981] dark:text-[#0A0A0B]'
                     : isActive
-                    ? 'border-[#064E3B] bg-white text-[#064E3B] ring-4 ring-[#059669]/15 dark:border-[#34D399] dark:bg-[#111926] dark:text-[#34D399] dark:ring-emerald-500/20'
-                    : 'border-slate-300 bg-white text-slate-500 group-hover:border-slate-400 dark:border-white/15 dark:bg-[#111926] dark:text-[#8896AA] dark:group-hover:border-white/30'
+                    ? 'border-[#18181B] bg-white text-[#18181B] dark:border-[#F4F4F5] dark:bg-[#141417] dark:text-[#F4F4F5]'
+                    : 'border-[#E4E4E7] bg-[#F6F6F7] text-[#64748B] dark:border-[#222226] dark:bg-[#111113] dark:text-[#8A8A93]'
                 }`}
               >
                 {isComplete ? (
-                  <Check className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                  <Check className="h-3 w-3" strokeWidth={2.25} aria-hidden="true" />
                 ) : (
                   <span className="tabular-nums">{idx + 1}</span>
                 )}
               </span>
               <span
-                className={`text-xs font-medium whitespace-nowrap ${
+                className={`text-[11px] font-medium whitespace-nowrap ${
                   isActive
-                    ? 'text-slate-900 dark:text-[#EEF2F6]'
+                    ? 'text-[#18181B] dark:text-[#F4F4F5]'
                     : isComplete
-                    ? 'text-[#064E3B] dark:text-emerald-300'
-                    : 'text-slate-500 dark:text-[#8896AA]'
+                    ? 'text-[#059669] dark:text-[#10B981]'
+                    : 'text-[#64748B] dark:text-[#8A8A93]'
                 }`}
               >
                 {step.label}

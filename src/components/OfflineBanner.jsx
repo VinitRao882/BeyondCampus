@@ -1,23 +1,8 @@
-import { useEffect, useState } from 'react';
 import { CloudOff } from 'lucide-react';
 import { useI18n } from '../hooks/useI18n';
 
-export default function OfflineBanner() {
+export default function OfflineBanner({ isOnline }) {
   const { t } = useI18n();
-  const [isOnline, setIsOnline] = useState(() =>
-    typeof navigator !== 'undefined' ? navigator.onLine : true
-  );
-
-  useEffect(() => {
-    const onOnline = () => setIsOnline(true);
-    const onOffline = () => setIsOnline(false);
-    window.addEventListener('online', onOnline);
-    window.addEventListener('offline', onOffline);
-    return () => {
-      window.removeEventListener('online', onOnline);
-      window.removeEventListener('offline', onOffline);
-    };
-  }, []);
 
   if (isOnline) return null;
 
@@ -25,14 +10,10 @@ export default function OfflineBanner() {
     <div
       role="status"
       aria-live="polite"
-      className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+      className="border-b border-[#D97706]/30 bg-[#D97706]/10 px-4 py-2 text-[#92400E] dark:border-[#F59E0B]/25 dark:bg-[#F59E0B]/10 dark:text-[#FCD34D]"
     >
-      <div className="mx-auto flex max-w-[1440px] items-center justify-center gap-2 text-xs font-medium sm:text-sm">
-        <CloudOff
-          className="h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300"
-          strokeWidth={1.5}
-          aria-hidden="true"
-        />
+      <div className="flex items-center justify-center gap-2 text-xs font-medium">
+        <CloudOff className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
         <span>{t.status.offline}</span>
       </div>
     </div>

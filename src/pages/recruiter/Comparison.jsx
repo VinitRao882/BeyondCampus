@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Check, Lock } from 'lucide-react';
+import { ArrowRight, Lock } from 'lucide-react';
 import { fetchCandidates, fetchShortlistCutoff } from '../../services/api';
 import EvidenceBadge from '../../components/EvidenceBadge';
-import ScoreRing from '../../components/ScoreRing';
 
 export default function Comparison() {
   const [candidates, setCandidates] = useState([]);
@@ -17,125 +16,119 @@ export default function Comparison() {
   const ordered = [...candidates].sort((a, b) => a.blindRank - b.blindRank);
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6 lg:px-8">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <Link
-            to="/recruiter/dashboard"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 transition-colors hover:text-slate-900 dark:text-[#A3B1C2] dark:hover:text-[#EEF2F6]"
-          >
-            <ArrowLeft className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-            <span>Back to Dashboard</span>
-          </Link>
-          <h1 className="mt-2 text-2xl font-medium tracking-[-0.02em] text-slate-900 sm:text-3xl dark:text-[#EEF2F6]">
+          <h1 className="text-2xl font-medium tracking-[-0.02em] text-[#18181B] dark:text-[#F4F4F5]">
             Résumé Baseline vs. Blind Shortlist
           </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-[#A3B1C2]">
-            Side-by-side outcomes for 3 synthetic candidates — college tier stays hidden behind the Reveal Gate until scores are locked
+          <p className="mt-1 text-xs text-[#64748B] dark:text-[#8A8A93]">
+            3 synthetic candidates compared side-by-side before college tier reveal
           </p>
         </div>
 
         <Link
           to="/recruiter/reveal"
-          className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#064E3B] px-5 text-sm font-medium text-white transition-colors hover:bg-[#052E16] dark:bg-[#10B981] dark:text-[#042F2E] dark:hover:bg-[#34D399]"
+          className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#18181B] px-4 text-xs font-medium text-white hover:bg-[#27272A] dark:bg-[#F4F4F5] dark:text-[#0A0A0B] dark:hover:bg-white"
         >
-          <Lock className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-          <span>Proceed to Reveal Gate</span>
+          <Lock className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+          <span>Open Reveal Gate</span>
         </Link>
       </div>
 
-      {/* 3-Candidate Shortlist Cards with circular score rings */}
-      <section className="bc-enter mt-6 grid grid-cols-1 gap-5 md:grid-cols-3">
+      {/* Crisp 3-Candidate Cards */}
+      <section className="bc-enter mt-5 grid grid-cols-1 gap-4 md:grid-cols-3">
         {ordered.map((c) => {
-          const ringTone = c.shortlisted
-            ? 'emerald'
+          const isBelowCutoff = c.rubricScore < cutoff;
+          const barClass = c.shortlisted
+            ? 'bg-[#059669] dark:bg-[#10B981]'
             : c.evidenceStatus === 'cleared'
-            ? 'sky'
-            : 'amber';
+            ? 'bg-[#0284C7] dark:bg-[#38BDF8]'
+            : 'bg-[#E11D48] dark:bg-[#F43F5E]';
+          const statusKey = c.shortlisted
+            ? 'verified'
+            : c.evidenceStatus === 'cleared'
+            ? 'cleared'
+            : 'failed';
 
           return (
             <article
               key={c.id}
-              className={`flex flex-col rounded-2xl border bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:bg-[#111926] dark:shadow-none ${
-                c.shortlisted
-                  ? 'border-emerald-500/40 dark:border-emerald-500/40'
-                  : 'border-slate-900/[0.08] dark:border-white/[0.09]'
-              }`}
+              className="flex flex-col rounded-xl border border-[#E4E4E7] bg-white p-5 dark:border-[#222226] dark:bg-[#141417]"
             >
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start justify-between gap-2">
                 <div>
-                  <span className="font-mono-tabular text-xs text-slate-500 dark:text-[#8896AA]">
-                    Blind rank #{c.blindRank}
+                  <span className="font-mono-tabular text-[11px] text-[#64748B] dark:text-[#8A8A93]">
+                    Rank #{String(c.blindRank).padStart(2, '0')}
                   </span>
-                  <h2 className="font-mono-tabular mt-0.5 text-xl font-medium text-slate-900 dark:text-[#EEF2F6]">
+                  <h2 className="font-mono-tabular mt-0.5 text-lg font-medium text-[#18181B] dark:text-[#F4F4F5]">
                     {c.id}
                   </h2>
-                  <p className="text-xs text-slate-500 dark:text-[#8896AA]">
-                    {c.label}
-                  </p>
                 </div>
-                <EvidenceBadge status={c.evidenceStatus} />
-              </div>
-
-              <div className="mt-5 flex items-center gap-4">
-                <ScoreRing
-                  score={c.rubricScore}
-                  max={100}
-                  size={68}
-                  strokeWidth={6}
-                  tone={ringTone}
+                <EvidenceBadge
+                  status={statusKey}
+                  label={
+                    c.shortlisted
+                      ? 'Verified #1'
+                      : c.evidenceStatus === 'cleared'
+                      ? 'Human cleared'
+                      : 'Below cutoff'
+                  }
                 />
-                <div className="min-w-0">
-                  <p className="text-xs text-slate-500 dark:text-[#8896AA]">
-                    Rubric score (cutoff {cutoff})
-                  </p>
-                  <div className="mt-2 flex items-center gap-1" aria-label={`${c.testsPassed} of ${c.testsTotal} tests passed`}>
-                    {Array.from({ length: c.testsTotal }).map((_, idx) => {
-                      const passed = idx < c.testsPassed;
-                      return (
-                        <span
-                          key={idx}
-                          className={`inline-flex h-4 w-4 items-center justify-center rounded-[4px] ${
-                            passed
-                              ? 'bg-[#064E3B] text-white dark:bg-[#10B981] dark:text-[#042F2E]'
-                              : 'bg-slate-200 text-transparent dark:bg-white/10'
-                          }`}
-                        >
-                          <Check className="h-2.5 w-2.5" strokeWidth={2.5} aria-hidden="true" />
-                        </span>
-                      );
-                    })}
-                    <span className="font-mono-tabular ml-1.5 text-xs text-slate-600 dark:text-[#A3B1C2]">
-                      {c.testsPassed}/{c.testsTotal}
-                    </span>
-                  </div>
+              </div>
+
+              <div className="mt-5">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="font-mono-tabular text-[32px] font-medium leading-none tracking-[-0.02em] text-[#18181B] dark:text-[#F4F4F5]">
+                    {c.rubricScore}
+                  </span>
+                  <span className="font-mono-tabular text-xs text-[#64748B] dark:text-[#8A8A93]">
+                    / 100 · {c.testsPassed}/{c.testsTotal} tests
+                  </span>
+                </div>
+
+                <div className="relative mt-3 h-1.5 w-full rounded-full bg-[#EFEFF1] dark:bg-[#222226]">
+                  <div
+                    className={`h-full rounded-full ${barClass}`}
+                    style={{ width: `${c.rubricScore}%` }}
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-0.5 left-3/4 h-2.5 w-px bg-[#64748B] dark:bg-[#8A8A93]"
+                  />
+                </div>
+                <div className="mt-1.5 flex items-center justify-between text-[11px] text-[#64748B] dark:text-[#8A8A93]">
+                  <span>{c.defenseRating}</span>
+                  <span className="font-mono-tabular">
+                    {isBelowCutoff ? `${c.rubricScore - cutoff} vs cutoff` : `+${c.rubricScore - cutoff} vs cutoff`}
+                  </span>
                 </div>
               </div>
 
-              {/* Side-by-side Outcome Delta */}
-              <div className="mt-5 grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-xl border border-slate-900/[0.07] bg-slate-50 p-3 dark:border-white/[0.07] dark:bg-[#0E1520]">
+              {/* Outcome Delta */}
+              <div className="mt-5 grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-lg border border-[#E4E4E7] bg-[#F6F6F7] p-3 dark:border-[#222226] dark:bg-[#111113]">
                 <div className="min-w-0">
-                  <span className="block text-[11px] text-slate-500 dark:text-[#8896AA]">
-                    Résumé baseline
+                  <span className="block text-[11px] text-[#64748B] dark:text-[#8A8A93]">
+                    Résumé
                   </span>
-                  <span className="block truncate text-xs font-medium text-slate-700 dark:text-[#A3B1C2]">
+                  <span className="block truncate text-xs font-medium text-[#18181B] dark:text-[#F4F4F5]">
                     {c.resumeBaseline}
                   </span>
                 </div>
                 <ArrowRight
-                  className="h-3.5 w-3.5 shrink-0 text-slate-400 dark:text-[#8896AA]"
+                  className="h-3.5 w-3.5 shrink-0 text-[#64748B] dark:text-[#8A8A93]"
                   strokeWidth={1.5}
                   aria-hidden="true"
                 />
                 <div className="min-w-0 text-right">
-                  <span className="block text-[11px] text-slate-500 dark:text-[#8896AA]">
-                    Blind shortlist
+                  <span className="block text-[11px] text-[#64748B] dark:text-[#8A8A93]">
+                    Blind
                   </span>
                   <span
                     className={`block truncate text-xs font-medium ${
                       c.shortlisted
-                        ? 'text-[#064E3B] dark:text-emerald-300'
-                        : 'text-slate-900 dark:text-[#EEF2F6]'
+                        ? 'text-[#059669] dark:text-[#10B981]'
+                        : 'text-[#18181B] dark:text-[#F4F4F5]'
                     }`}
                   >
                     {c.blindShortlist}
@@ -143,72 +136,65 @@ export default function Comparison() {
                 </div>
               </div>
 
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-900/[0.07] pt-3 text-xs text-slate-500 dark:border-white/[0.07] dark:text-[#8896AA]">
-                <span>{c.defenseRating}</span>
-                <span className="font-mono-tabular">
-                  {c.telemetry.pasteBursts} paste burst
-                  {c.telemetry.pasteBursts === 1 ? '' : 's'} · {c.telemetry.tabSwitches} tab
-                </span>
+              <div className="mt-4 flex items-center justify-between border-t border-[#E4E4E7] pt-3 font-mono-tabular text-[11px] text-[#64748B] dark:border-[#222226] dark:text-[#8A8A93]">
+                <span>Pastes: {c.telemetry.pasteBursts}</span>
+                <span>Max: {c.telemetry.maxPasteLength}c</span>
+                <span>Tabs: {c.telemetry.tabSwitches}</span>
               </div>
             </article>
           );
         })}
       </section>
 
-      {/* Structured Comparison Table */}
-      <section className="bc-enter bc-delay-1 mt-6 overflow-hidden rounded-2xl border border-slate-900/[0.08] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-white/[0.09] dark:bg-[#111926] dark:shadow-none">
-        <div className="border-b border-slate-900/[0.07] px-5 py-4 dark:border-white/[0.08]">
-          <h2 className="text-[15px] font-medium text-slate-900 dark:text-[#EEF2F6]">
-            Evidence summary matrix
+      {/* Hairline Comparison Matrix */}
+      <section className="bc-enter bc-delay-1 mt-4 overflow-hidden rounded-xl border border-[#E4E4E7] bg-white dark:border-[#222226] dark:bg-[#141417]">
+        <div className="border-b border-[#E4E4E7] px-5 py-3.5 dark:border-[#222226]">
+          <h2 className="text-[13px] font-medium text-[#18181B] dark:text-[#F4F4F5]">
+            Comparison matrix
           </h2>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-900/[0.07] bg-slate-50 text-xs font-medium text-slate-600 dark:border-white/[0.07] dark:bg-[#0E1520] dark:text-[#8896AA]">
+          <table className="w-full text-left text-[13px]">
+            <thead className="border-b border-[#E4E4E7] bg-[#F6F6F7] text-[11px] font-medium text-[#64748B] dark:border-[#222226] dark:bg-[#111113] dark:text-[#8A8A93]">
               <tr>
-                <th className="px-5 py-3">Candidate (Blind ID)</th>
-                <th className="px-5 py-3">Work evidence</th>
-                <th className="px-5 py-3">Telemetry flags</th>
-                <th className="px-5 py-3">Status</th>
-                <th className="px-5 py-3">Résumé baseline</th>
-                <th className="px-5 py-3">Blind shortlist</th>
+                <th className="px-5 py-2.5">Candidate</th>
+                <th className="px-5 py-2.5">Evidence</th>
+                <th className="px-5 py-2.5">Flags</th>
+                <th className="px-5 py-2.5">Status</th>
+                <th className="px-5 py-2.5">Résumé baseline</th>
+                <th className="px-5 py-2.5">Blind shortlist</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-900/[0.06] dark:divide-white/[0.06]">
+            <tbody className="divide-y divide-[#E4E4E7] dark:divide-[#222226]">
               {candidates.map((c) => (
-                <tr
-                  key={c.id}
-                  className="transition-colors hover:bg-slate-50/70 dark:hover:bg-white/[0.02]"
-                >
-                  <td className="px-5 py-3.5 font-medium text-slate-900 dark:text-[#EEF2F6]">
+                <tr key={c.id} className="hover:bg-[#F6F6F7]/70 dark:hover:bg-[#1A1A1F]/40">
+                  <td className="px-5 py-3 font-medium text-[#18181B] dark:text-[#F4F4F5]">
                     {c.label}{' '}
-                    <span className="font-mono-tabular text-xs text-slate-500 dark:text-[#8896AA]">
+                    <span className="font-mono-tabular text-xs text-[#64748B] dark:text-[#8A8A93]">
                       ({c.id})
                     </span>
                   </td>
-                  <td className="px-5 py-3.5 text-slate-700 dark:text-[#A3B1C2]">
-                    <span className="font-mono-tabular">
+                  <td className="px-5 py-3 text-xs text-[#64748B] dark:text-[#8A8A93]">
+                    <span className="font-mono-tabular text-[#18181B] dark:text-[#F4F4F5]">
                       {c.testsPassed}/{c.testsTotal}
                     </span>{' '}
-                    tests · {c.defenseRating}
+                    · {c.defenseRating}
                   </td>
-                  <td className="font-mono-tabular px-5 py-3.5 text-xs text-slate-600 dark:text-[#A3B1C2]">
-                    {c.telemetry.maxPasteLength > 40
-                      ? `${c.telemetry.maxPasteLength}c paste`
-                      : 'None'}
+                  <td className="font-mono-tabular px-5 py-3 text-xs text-[#64748B] dark:text-[#8A8A93]">
+                    {c.telemetry.maxPasteLength > 40 ? `${c.telemetry.maxPasteLength}c` : 'None'}
                   </td>
-                  <td className="px-5 py-3.5">
+                  <td className="px-5 py-3">
                     <EvidenceBadge status={c.evidenceStatus} />
                   </td>
-                  <td className="px-5 py-3.5 text-slate-600 dark:text-[#A3B1C2]">
+                  <td className="px-5 py-3 text-xs text-[#64748B] dark:text-[#8A8A93]">
                     {c.resumeBaseline}
                   </td>
                   <td
-                    className={`px-5 py-3.5 font-medium ${
+                    className={`px-5 py-3 text-xs font-medium ${
                       c.shortlisted
-                        ? 'text-[#064E3B] dark:text-emerald-300'
-                        : 'text-slate-700 dark:text-[#A3B1C2]'
+                        ? 'text-[#059669] dark:text-[#10B981]'
+                        : 'text-[#18181B] dark:text-[#F4F4F5]'
                     }`}
                   >
                     {c.blindShortlist}

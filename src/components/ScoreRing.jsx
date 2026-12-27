@@ -1,11 +1,11 @@
 /**
- * Accessible circular SVG score meter using tabular numerals.
+ * Minimal hairline circular score meter with tabular numerals.
  */
 export default function ScoreRing({
   score = 0,
   max = 100,
-  size = 64,
-  strokeWidth = 6,
+  size = 56,
+  strokeWidth = 4,
   tone = 'emerald',
   label,
 }) {
@@ -19,10 +19,10 @@ export default function ScoreRing({
     tone === 'emerald'
       ? 'stroke-[#059669] dark:stroke-[#10B981]'
       : tone === 'sky'
-      ? 'stroke-sky-600 dark:stroke-sky-400'
+      ? 'stroke-[#0284C7] dark:stroke-[#38BDF8]'
       : tone === 'amber'
-      ? 'stroke-amber-600 dark:stroke-amber-400'
-      : 'stroke-slate-500 dark:stroke-slate-400';
+      ? 'stroke-[#D97706] dark:stroke-[#F59E0B]'
+      : 'stroke-[#E11D48] dark:stroke-[#F43F5E]';
 
   return (
     <div
@@ -44,7 +44,7 @@ export default function ScoreRing({
           r={radius}
           fill="none"
           strokeWidth={strokeWidth}
-          className="stroke-slate-200 dark:stroke-white/10"
+          className="stroke-[#E4E4E7] dark:stroke-[#222226]"
         />
         <circle
           cx={size / 2}
@@ -55,10 +55,10 @@ export default function ScoreRing({
           strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={dashOffset}
-          className={`${strokeClass} transition-[stroke-dashoffset] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]`}
+          className={`${strokeClass} transition-[stroke-dashoffset] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]`}
         />
       </svg>
-      <span className="font-mono-tabular absolute text-sm font-medium text-slate-900 dark:text-[#EEF2F6]">
+      <span className="font-mono-tabular absolute text-[13px] font-medium text-[#18181B] dark:text-[#F4F4F5]">
         {clamped}
       </span>
     </div>
