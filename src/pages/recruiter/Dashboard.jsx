@@ -10,6 +10,7 @@ import {
   SlidersHorizontal,
   ShieldCheck,
 } from 'lucide-react';
+import { useI18n } from '../../hooks/useI18n';
 import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
 import EvidenceBadge from '../../components/EvidenceBadge';
 import ScoreRing from '../../components/ScoreRing';
@@ -35,6 +36,8 @@ function MiniRing({ value = 0, max = 100, tone = 'emerald' }) {
 }
 
 export default function Dashboard() {
+  const { t, l } = useI18n();
+  const rc = t.recruiter;
   const { candidates, shortlistCutoff: cutoff } = useBeyondCampus();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
@@ -74,9 +77,9 @@ export default function Dashboard() {
   const clearedCount = candidates.filter((c) => c.evidenceStatus === 'cleared').length;
 
   const usageRows = [
-    { label: 'Hidden Tests Passed', value: `${testsSum} / ${testsCap}`, current: testsSum, max: testsCap, tone: 'emerald' },
-    { label: 'Avg Rubric Score', value: `${avgScore} / 100`, current: avgScore, max: 100, tone: 'neutral' },
-    { label: 'Shortlisted Blindly', value: `${shortlistedCount} / ${candidates.length || 3}`, current: shortlistedCount, max: candidates.length || 3, tone: 'sky' },
+    { label: rc.hiddenTestsPassed, value: `${testsSum} / ${testsCap}`, current: testsSum, max: testsCap, tone: 'emerald' },
+    { label: rc.avgRubricScore, value: `${avgScore} / 100`, current: avgScore, max: 100, tone: 'neutral' },
+    { label: rc.shortlistedBlindly, value: `${shortlistedCount} / ${candidates.length || 3}`, current: shortlistedCount, max: candidates.length || 3, tone: 'sky' },
   ];
 
   return (
@@ -89,8 +92,8 @@ export default function Dashboard() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search Candidates..."
-            aria-label="Search candidates"
+            placeholder={rc.searchPlaceholder}
+            aria-label={rc.searchPlaceholder}
             className="lg-input h-10 w-full rounded-lg pl-10 pr-10 text-sm text-[#252422] placeholder:text-[#928c84] focus:border-[#eb5e28] focus:outline-none dark:text-[#fffcf2] dark:placeholder:text-[#807d76] dark:focus:border-[#ef7f53]"
           />
           <kbd className="font-mono-tabular pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-[#d6d0c6] px-1.5 py-0.5 text-[11px] text-[#6a655e] sm:inline-block dark:border-[#403d39] dark:text-[#928c84]">
@@ -105,18 +108,18 @@ export default function Dashboard() {
                 key={opt}
                 type="button"
                 onClick={() => setFilter(opt)}
-                className={`h-full rounded-full px-3 text-xs font-medium capitalize transition-colors ${
+                className={`h-full rounded-full px-3 text-xs font-medium transition-colors ${
                   filter === opt ? 'bg-[#eb5e28] text-[#fffcf2]' : 'text-[#6a655e] hover:text-[#252422] dark:text-[#aba8a4] dark:hover:text-[#fffcf2]'
                 }`}
               >
-                {opt}
+                {rc.filters[opt]}
               </button>
             ))}
           </div>
 
           <Link to="/recruiter/comparison" className="lg-pill inline-flex h-10 items-center gap-2 px-4 text-xs font-medium whitespace-nowrap">
             <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
-            <span>3-Candidate Demo</span>
+            <span>{rc.demoBtn}</span>
           </Link>
         </div>
       </div>
@@ -124,16 +127,16 @@ export default function Dashboard() {
       <div className="mt-7 grid grid-cols-1 gap-6 lg:grid-cols-12">
         <aside className="space-y-6 lg:col-span-4">
           <div>
-            <h2 className="font-display mb-2.5 text-sm font-semibold text-[#000000] dark:text-[#e4e4e4]">Metrics</h2>
+            <h2 className="font-display mb-2.5 text-sm font-semibold text-[#000000] dark:text-[#e4e4e4]">{rc.metricsTitle}</h2>
             <div className="lg-card overflow-hidden rounded-xl">
               <div className="flex items-center justify-between gap-2 border-b border-[#e0dcd4] px-4 py-3 dark:border-[#34312e]">
                 <span className="inline-flex items-center gap-1.5 text-xs text-[#464646] dark:text-[#8f8f8f]">
                   <Calendar className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-                  Current Cohort
+                  {rc.currentCohort}
                 </span>
                 <div className="flex items-center gap-2">
-                  <span className="font-mono-tabular text-[11px] font-medium text-[#343434] dark:text-[#a7a7a7]">Cutoff {cutoff}</span>
-                  <Link to="/recruiter/reveal" className="lg-pill-dark inline-flex h-7 items-center px-3 text-[11px] font-semibold">Reveal</Link>
+                  <span className="font-mono-tabular text-[11px] font-medium text-[#343434] dark:text-[#a7a7a7]">{t.reviewer.cutoffLabel} {cutoff}</span>
+                  <Link to="/recruiter/reveal" className="lg-pill-dark inline-flex h-7 items-center px-3 text-[11px] font-semibold">{rc.revealBtn}</Link>
                 </div>
               </div>
               <div className="divide-y divide-[#e0dcd4] dark:divide-[#34312e]">
@@ -151,30 +154,30 @@ export default function Dashboard() {
           </div>
 
           <div>
-            <h2 className="font-display mb-2.5 text-sm font-semibold text-[#000000] dark:text-[#e4e4e4]">Alerts</h2>
+            <h2 className="font-display mb-2.5 text-sm font-semibold text-[#000000] dark:text-[#e4e4e4]">{rc.alertsTitle}</h2>
             <div className="lg-card flex flex-col items-center rounded-xl px-5 py-7 text-center">
               <span className="lg-well inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#464646] dark:text-[#a7a7a7]">
                 <Bell className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
               </span>
               <p className="mt-3 max-w-[240px] text-[13px] leading-relaxed text-[#464646] dark:text-[#7a7a7a]">
-                {clearedCount > 0 ? `${clearedCount} paste burst flag cleared after live defense review.` : 'No unresolved paste or tab-focus anomalies in this cohort.'}
+                {clearedCount > 0 ? rc.alertsClearedTpl.replace('{count}', String(clearedCount)) : rc.alertsNone}
               </p>
-              <Link to="/reviewer/console" className="lg-pill mt-4 inline-flex h-8 items-center px-4 text-xs font-medium">Open Reviewer Console</Link>
+              <Link to="/reviewer/console" className="lg-pill mt-4 inline-flex h-8 items-center px-4 text-xs font-medium">{rc.openConsoleBtn}</Link>
             </div>
           </div>
 
           <div>
-            <h2 className="font-display mb-2.5 text-sm font-semibold text-[#000000] dark:text-[#e4e4e4]">Identity Vault</h2>
+            <h2 className="font-display mb-2.5 text-sm font-semibold text-[#000000] dark:text-[#e4e4e4]">{rc.vaultTitle}</h2>
             <div className="lg-card flex flex-col items-center rounded-xl px-5 py-7 text-center">
               <span className="lg-well inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#464646] dark:text-[#a7a7a7]">
                 <EyeOff className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
               </span>
               <p className="mt-3 max-w-[240px] text-[13px] leading-relaxed text-[#464646] dark:text-[#7a7a7a]">
-                Real names, college names, and CGPA stay sealed until Reveal Gate confirmation.
+                {rc.vaultDesc}
               </p>
               <Link to="/recruiter/reveal" className="lg-pill mt-4 inline-flex h-8 items-center gap-1.5 px-4 text-xs font-medium">
                 <Lock className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-                <span>Inspect Reveal Gate</span>
+                <span>{rc.inspectRevealBtn}</span>
               </Link>
             </div>
           </div>
@@ -183,8 +186,10 @@ export default function Dashboard() {
         <section className="space-y-6 lg:col-span-8">
           <div>
             <div className="mb-2.5 flex items-center justify-between gap-2">
-              <h1 className="font-display text-sm font-semibold text-[#000000] dark:text-[#e4e4e4]">Blind Shortlist</h1>
-              <span className="font-mono-tabular text-xs text-[#575757] dark:text-[#7a7a7a]">{filtered.length} of {candidates.length} candidates</span>
+              <h1 className="font-display text-sm font-semibold text-[#000000] dark:text-[#e4e4e4]">{rc.dashboardTitle}</h1>
+              <span className="font-mono-tabular text-xs text-[#575757] dark:text-[#7a7a7a]">
+                {rc.ofCandidatesTpl.replace('{shown}', String(filtered.length)).replace('{total}', String(candidates.length))}
+              </span>
             </div>
 
             <div className="space-y-3">
@@ -203,16 +208,16 @@ export default function Dashboard() {
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <h2 className="font-display text-[15px] font-semibold tracking-[-0.01em] text-[#000000] dark:text-[#e4e4e4]">{c.id}</h2>
-                            <span className="text-xs text-[#575757] dark:text-[#7a7a7a]">{c.label}</span>
+                            <span className="text-xs text-[#575757] dark:text-[#7a7a7a]">{l(c.label)}</span>
                             <EvidenceBadge status={c.evidenceStatus} />
                           </div>
-                          <p className="mt-1 text-[13px] text-[#464646] dark:text-[#8f8f8f]">{c.defenseRating} · {c.testsPassed}/{c.testsTotal} hidden tests passed</p>
+                          <p className="mt-1 text-[13px] text-[#464646] dark:text-[#8f8f8f]">{l(c.defenseRating)} · {c.testsPassed}/{c.testsTotal} {rc.hiddenTestsPassedRow}</p>
                         </div>
                       </div>
                       <div className="flex items-center gap-3">
                         <div className="text-right">
-                          <span className="font-mono-tabular block text-xs font-medium text-[#000000] dark:text-[#e4e4e4]">{c.blindShortlist}</span>
-                          <span className="font-mono-tabular block text-[11px] text-[#575757] dark:text-[#7a7a7a]">Paste max {c.telemetry.maxPasteLength}c</span>
+                          <span className="font-mono-tabular block text-xs font-medium text-[#000000] dark:text-[#e4e4e4]">{l(c.blindShortlist)}</span>
+                          <span className="font-mono-tabular block text-[11px] text-[#575757] dark:text-[#7a7a7a]">{rc.pasteMaxLabel} {c.telemetry.maxPasteLength}c</span>
                         </div>
                         <ScoreRing score={c.rubricScore} max={100} size={44} strokeWidth={4} tone={ringTone} />
                       </div>
@@ -221,13 +226,13 @@ export default function Dashboard() {
                     {isTop ? (
                       <Link to="/recruiter/comparison" className="lg-pill-dark mt-4 flex h-9 w-full items-center justify-center gap-2 text-xs font-semibold">
                         <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                        <span>Compare Against Résumé Baseline</span>
+                        <span>{rc.compareBaselineBtn}</span>
                         <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                       </Link>
                     ) : (
                       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#e0dcd4] pt-3 text-xs text-[#6a655e] dark:border-[#34312e] dark:text-[#928c84]">
-                        <span className="max-w-md truncate">{c.reviewerDecision.note}</span>
-                        <Link to="/reviewer/console" className="font-semibold text-[#eb5e28] hover:underline dark:text-[#ef7f53]">Audit</Link>
+                        <span className="max-w-md truncate">{l(c.reviewerDecision.note)}</span>
+                        <Link to="/reviewer/console" className="font-semibold text-[#eb5e28] hover:underline dark:text-[#ef7f53]">{rc.auditBtn}</Link>
                       </div>
                     )}
                   </article>
@@ -235,7 +240,7 @@ export default function Dashboard() {
               })}
 
               {filtered.length === 0 && (
-                <div className="lg-card rounded-xl px-6 py-10 text-center text-sm text-[#575757] dark:text-[#7a7a7a]">No candidates match your search filter.</div>
+                <div className="lg-card rounded-xl px-6 py-10 text-center text-sm text-[#575757] dark:text-[#7a7a7a]">{rc.noCandidatesMatch}</div>
               )}
             </div>
           </div>
@@ -243,10 +248,10 @@ export default function Dashboard() {
           <div className="lg-card rounded-xl p-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="font-display text-sm font-semibold text-[#000000] dark:text-[#e4e4e4]">Score Trajectories</h2>
-                <p className="mt-0.5 text-xs text-[#575757] dark:text-[#7a7a7a]">Evaluation stage progression vs. blind shortlist cutoff ({cutoff})</p>
+                <h2 className="font-display text-sm font-semibold text-[#000000] dark:text-[#e4e4e4]">{rc.trajectoriesTitle}</h2>
+                <p className="mt-0.5 text-xs text-[#575757] dark:text-[#7a7a7a]">{rc.trajectoriesSubTpl.replace('{cutoff}', String(cutoff))}</p>
               </div>
-              <span className="font-mono-tabular text-xs font-semibold text-[#000000] dark:text-[#e4e4e4]">+48 pts vs résumé #1</span>
+              <span className="font-mono-tabular text-xs font-semibold text-[#000000] dark:text-[#e4e4e4]">{rc.vsResumeLead}</span>
             </div>
             <div className="lg-well rounded-lg p-4">
               <CurveChart />

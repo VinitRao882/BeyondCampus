@@ -10,7 +10,7 @@ import StepRail from '../../components/StepRail';
 const WAVE_BARS = [0.38, 0.72, 0.52, 0.88, 0.62, 0.84, 0.44, 0.94, 0.58, 0.76, 0.42, 0.8, 0.56, 0.68, 0.36, 0.86, 0.5, 0.74, 0.44, 0.64, 0.34, 0.58, 0.38, 0.48];
 
 export default function LiveViva() {
-  const { lang } = useI18n();
+  const { lang, t } = useI18n();
   const navigate = useNavigate();
   const { liveSession, submitVivaDefense } = useBeyondCampus();
   const [questions, setQuestions] = useState([]);
@@ -30,12 +30,12 @@ export default function LiveViva() {
     <div className="mx-auto max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#e4e4e4]">Live Viva Defense</h1>
-          <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">2-minute audio explanation of your FastAPI fix with automatic identifier redaction</p>
+          <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#e4e4e4]">{t.viva.title}</h1>
+          <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">{t.viva.subtitle}</p>
         </div>
         <span className="lg-well inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-medium text-[#464646] dark:text-[#a7a7a7]">
           <VideoOff className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
-          Video optional
+          {t.viva.videoOptional}
         </span>
       </div>
 
@@ -56,7 +56,7 @@ export default function LiveViva() {
                     className={`inline-flex h-8 items-center gap-1.5 px-3 text-xs font-semibold ${isSelected ? 'lg-pill-dark' : 'lg-pill'}`}
                   >
                     {answered && <CheckCircle2 className="h-3 w-3" strokeWidth={2} aria-hidden="true" />}
-                    <span>Question {idx + 1}</span>
+                    <span>{t.viva.questionLabel} {idx + 1}</span>
                   </button>
                 );
               })}
@@ -69,7 +69,7 @@ export default function LiveViva() {
               <p className="text-[15px] font-medium leading-relaxed text-[#000000] dark:text-[#e4e4e4]">{currentQuestion.prompt[lang]}</p>
 
               <div className="lg-well flex flex-col gap-4 rounded-lg p-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex h-10 flex-1 items-center gap-1" aria-label={recording ? 'Recording waveform' : playingPrompt ? 'Prompt playback waveform' : 'Audio idle'}>
+                <div className="flex h-10 flex-1 items-center gap-1" aria-label={recording ? t.viva.statusRecording : playingPrompt ? t.viva.statusPlaying : t.viva.statusStandby}>
                   {WAVE_BARS.map((height, idx) => (
                     <span
                       key={idx}
@@ -80,28 +80,28 @@ export default function LiveViva() {
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <button type="button" onClick={() => { setRecording(false); setPlayingPrompt((p) => !p); }} className="lg-pill inline-flex h-8 items-center gap-1.5 px-3.5 text-xs font-medium">
-                    {playingPrompt ? <><Square className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" /><span>Stop</span></> : <><Volume2 className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" /><span>Play prompt</span></>}
+                    {playingPrompt ? <><Square className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" /><span>{t.viva.stop}</span></> : <><Volume2 className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" /><span>{t.viva.playPrompt}</span></>}
                   </button>
                   <button type="button" onClick={() => { setPlayingPrompt(false); setRecording((r) => !r); }} className={`${recording ? 'lg-pill-amber' : 'lg-pill-primary'} inline-flex h-8 items-center gap-1.5 px-3.5 text-xs font-semibold`}>
-                    {recording ? <><MicOff className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" /><span>Stop rec</span></> : <><Mic className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" /><span>Record</span></>}
+                    {recording ? <><MicOff className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" /><span>{t.viva.stopRec}</span></> : <><Mic className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" /><span>{t.viva.record}</span></>}
                   </button>
                 </div>
               </div>
 
               <div>
-                <label htmlFor="viva-response-input" className="text-xs font-medium text-[#575757] dark:text-[#7a7a7a]">Written defense fallback (low-bandwidth 3G/4G)</label>
+                <label htmlFor="viva-response-input" className="text-xs font-medium text-[#575757] dark:text-[#7a7a7a]">{t.viva.writtenFallbackLabel}</label>
                 <textarea
                   id="viva-response-input"
                   rows={4}
                   value={responses[currentQuestion.id] || ''}
                   onChange={(e) => setResponses((prev) => ({ ...prev, [currentQuestion.id]: e.target.value }))}
-                  placeholder="Summarize your reasoning"
+                  placeholder={t.viva.answerPlaceholder}
                   className="lg-input mt-2 w-full rounded-lg p-3 text-sm text-[#000000] placeholder:text-[#696969] focus:outline-none focus:ring-2 focus:ring-[#575757] dark:text-[#e4e4e4] dark:placeholder:text-[#696969]"
                 />
               </div>
 
               <button type="button" onClick={() => setShowSample((s) => !s)} className="text-xs font-semibold text-[#000000] hover:underline dark:text-[#e4e4e4]">
-                {showSample ? 'Hide sample rubric answer' : 'Show sample rubric answer'}
+                {showSample ? t.viva.hideSample : t.viva.showSample}
               </button>
 
               {showSample && (
@@ -113,7 +113,7 @@ export default function LiveViva() {
           <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-[#e0dcd4] pt-4 dark:border-[#34312e]">
             <Link to="/candidate/workspace" className="lg-pill inline-flex h-8 items-center gap-1.5 px-4 text-xs font-medium">
               <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-              <span>Workspace</span>
+              <span>{t.viva.workspaceBtn}</span>
             </Link>
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -135,7 +135,7 @@ export default function LiveViva() {
                 className="lg-pill-primary inline-flex h-8 items-center gap-1.5 px-4 text-xs font-semibold disabled:opacity-60"
               >
                 {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
-                <span>Submit Defense &amp; Proof Card</span>
+                <span>{submitting ? t.viva.submitting : t.viva.submitDefense}</span>
                 {!submitting && <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />}
               </button>
             </div>
@@ -145,24 +145,24 @@ export default function LiveViva() {
         <aside className="lg-card rounded-xl p-5 lg:col-span-4">
           <div className="flex items-center gap-2 text-[13px] font-semibold text-[#000000] dark:text-[#e4e4e4]">
             <EyeOff className="h-4 w-4 text-[#575757] dark:text-[#7a7a7a]" strokeWidth={1.5} aria-hidden="true" />
-            <span>Redacted transcript</span>
+            <span>{t.viva.transcriptHeading}</span>
           </div>
-          <p className="mt-1.5 text-xs leading-relaxed text-[#575757] dark:text-[#7a7a7a]">Personal names and college mentions are scrubbed before human review.</p>
+          <p className="mt-1.5 text-xs leading-relaxed text-[#575757] dark:text-[#7a7a7a]">{t.viva.scrubNote}</p>
           <div className="lg-well mt-4 space-y-3 rounded-lg p-3.5 text-xs leading-relaxed">
             <div>
               <span className="font-mono-tabular text-[11px] font-semibold text-[#000000] dark:text-[#e4e4e4]">00:14 · BC-101</span>
               <p className="mt-1 text-[#343434] dark:text-[#a7a7a7]">
-                &ldquo;At <span className="font-mono-tabular rounded border border-[#9a9a9a] bg-[#ffffff] px-1.5 py-0.5 text-[10px] font-semibold text-[#000000] dark:border-[#464646] dark:bg-[#1d1d1d] dark:text-[#e4e4e4]">[COLLEGE REDACTED]</span>, we avoided KeyError 500s by raising HTTPException(404) explicitly.&rdquo;
+                {t.viva.sampleQuote1Pre} <span className="font-mono-tabular rounded border border-[#9a9a9a] bg-[#ffffff] px-1.5 py-0.5 text-[10px] font-semibold text-[#000000] dark:border-[#464646] dark:bg-[#1d1d1d] dark:text-[#e4e4e4]">{t.viva.sampleRedactedTag}</span>{t.viva.sampleQuote1Post}
               </p>
             </div>
             <div className="border-t border-[#e0dcd4] pt-3 dark:border-[#34312e]">
               <span className="font-mono-tabular text-[11px] font-semibold text-[#000000] dark:text-[#e4e4e4]">00:52 · BC-101</span>
-              <p className="mt-1 text-[#343434] dark:text-[#a7a7a7]">&ldquo;Filtering status == &apos;paid&apos; before summing ensures refunded invoices never skew the average.&rdquo;</p>
+              <p className="mt-1 text-[#343434] dark:text-[#a7a7a7]">{t.viva.sampleQuote2}</p>
             </div>
           </div>
           <div className="mt-4 flex items-center justify-between border-t border-[#e0dcd4] pt-3 text-xs dark:border-[#34312e]">
-            <span className="text-[#575757] dark:text-[#7a7a7a]">Status</span>
-            <span className="font-medium text-[#000000] dark:text-[#e4e4e4]">{recording ? 'Recording' : playingPrompt ? 'Playing prompt' : 'Standby'}</span>
+            <span className="text-[#575757] dark:text-[#7a7a7a]">{t.viva.statusLabel}</span>
+            <span className="font-medium text-[#000000] dark:text-[#e4e4e4]">{recording ? t.viva.statusRecording : playingPrompt ? t.viva.statusPlaying : t.viva.statusStandby}</span>
           </div>
         </aside>
       </div>

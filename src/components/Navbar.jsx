@@ -10,8 +10,8 @@ export default function Navbar({ sidebarOpen, sidebarCollapsed, onToggleSidebar,
   const { lang, setLang, t } = useI18n();
   const { session } = useAuth();
   const { pathname } = useLocation();
-  const pageTitle = ROUTE_TITLES[pathname] || 'Overview';
-  const toggleLabel = sidebarCollapsed ? 'Expand sidebar (Ctrl+B)' : 'Collapse sidebar (Ctrl+B)';
+  const pageTitle = t.shell.routes[pathname] || ROUTE_TITLES[pathname] || t.shell.routes['/'];
+  const toggleLabel = sidebarCollapsed ? t.shell.expandSidebar : t.shell.collapseSidebar;
 
   return (
     <header className="lg-chrome sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-4 border-b px-4 sm:px-6">
@@ -33,7 +33,7 @@ export default function Navbar({ sidebarOpen, sidebarCollapsed, onToggleSidebar,
           onClick={onToggleSidebar}
           aria-controls="bc-sidebar-mobile"
           aria-expanded={Boolean(sidebarOpen)}
-          aria-label="Toggle navigation menu"
+          aria-label={t.shell.toggleMenu}
           className="lg-pill inline-flex h-8 w-8 items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#575757] lg:hidden"
         >
           <Menu className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
@@ -55,7 +55,7 @@ export default function Navbar({ sidebarOpen, sidebarCollapsed, onToggleSidebar,
           <span>{isOnline ? t.status.online : t.status.savedLocal}</span>
         </span>
 
-        <div role="group" aria-label="Language" className="lg-group inline-flex h-8 items-center p-0.5">
+        <div role="group" aria-label={t.footer.langLabel} className="lg-group inline-flex h-8 items-center p-0.5">
           <button
             type="button"
             onClick={() => setLang('en')}
@@ -83,7 +83,7 @@ export default function Navbar({ sidebarOpen, sidebarCollapsed, onToggleSidebar,
 
         {!session && (
           <Link to="/signup" className="lg-pill-primary hidden h-8 items-center px-3.5 text-xs font-semibold whitespace-nowrap sm:inline-flex">
-            Sign up
+            {t.shell.signUp}
           </Link>
         )}
       </div>

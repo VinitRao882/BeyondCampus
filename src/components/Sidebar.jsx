@@ -22,23 +22,23 @@ import BrandLogo from './BrandLogo';
 const NAV_GROUPS = [
   {
     id: 'overview',
-    label: 'Overview',
+    labelKey: 'overviewGroup',
     items: [
-      { to: '/', label: 'Home', Icon: Home, end: true },
-      { to: '/candidate/task', label: 'Task Brief', Icon: FileCode2 },
-      { to: '/candidate/workspace', label: 'Task Workspace', Icon: Terminal },
-      { to: '/candidate/viva', label: 'Live Viva', Icon: Mic },
-      { to: '/candidate/proof-card', label: 'Proof Card', Icon: ShieldCheck, dot: 'bg-[#eb5e28]' },
+      { to: '/', labelKey: 'home', Icon: Home, end: true },
+      { to: '/candidate/task', labelKey: 'task', Icon: FileCode2 },
+      { to: '/candidate/workspace', labelKey: 'workspace', Icon: Terminal },
+      { to: '/candidate/viva', labelKey: 'viva', Icon: Mic },
+      { to: '/candidate/proof-card', labelKey: 'proof', Icon: ShieldCheck, dot: 'bg-[#eb5e28]' },
     ],
   },
   {
     id: 'evaluation',
-    label: 'Evaluation',
+    labelKey: 'evaluationGroup',
     items: [
-      { to: '/reviewer/console', label: 'Admin / Reviewer', Icon: ClipboardCheck, dot: 'bg-[#6a655e] dark:bg-[#ccc5b9]' },
-      { to: '/recruiter/dashboard', label: 'Recruiter Shortlist', Icon: Users, meta: '03' },
-      { to: '/recruiter/comparison', label: '3-Candidate Demo', Icon: GitCompare },
-      { to: '/recruiter/reveal', label: 'Reveal Gate', Icon: Lock, dot: 'bg-[#ab9f8b] dark:bg-[#807d76]' },
+      { to: '/reviewer/console', labelKey: 'reviewer', Icon: ClipboardCheck, dot: 'bg-[#6a655e] dark:bg-[#ccc5b9]' },
+      { to: '/recruiter/dashboard', labelKey: 'dashboard', Icon: Users, meta: '03' },
+      { to: '/recruiter/comparison', labelKey: 'comparison', Icon: GitCompare },
+      { to: '/recruiter/reveal', labelKey: 'reveal', Icon: Lock, dot: 'bg-[#ab9f8b] dark:bg-[#807d76]' },
     ],
   },
 ];
@@ -83,9 +83,9 @@ export default function Sidebar({ open, collapsed = false, onClose, isOnline }) 
     if (!q) return NAV_GROUPS;
     return NAV_GROUPS.map((group) => ({
       ...group,
-      items: group.items.filter((item) => item.label.toLowerCase().includes(q)),
+      items: group.items.filter((item) => t.shell.navItems[item.labelKey].toLowerCase().includes(q)),
     })).filter((group) => group.items.length > 0);
-  }, [query]);
+  }, [query, t]);
 
   const linkClass = ({ isActive }) =>
     `group flex h-8 items-center justify-between gap-2 rounded-full px-3 text-[13px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#eb5e28] ${
@@ -103,7 +103,7 @@ export default function Sidebar({ open, collapsed = false, onClose, isOnline }) 
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close sidebar"
+          aria-label={t.shell.closeSidebar}
           className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#6a655e] hover:bg-[#eae8e3] hover:text-[#252422] lg:hidden dark:text-[#928c84] dark:hover:bg-[#272523] dark:hover:text-[#fffcf2]"
         >
           <X className="h-4 w-4" strokeWidth={1.5} />
@@ -118,8 +118,8 @@ export default function Sidebar({ open, collapsed = false, onClose, isOnline }) 
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search"
-            aria-label="Filter navigation"
+            placeholder={t.shell.searchPlaceholder}
+            aria-label={t.shell.filterNavLabel}
             className="lg-input h-8 w-full rounded-full pl-8 pr-11 text-[13px] text-[#252422] placeholder:text-[#928c84] focus:outline-none focus:ring-2 focus:ring-[#eb5e28]/60 dark:text-[#fffcf2] dark:placeholder:text-[#807d76]"
           />
           <kbd className="font-mono-tabular pointer-events-none absolute right-2 hidden rounded border border-[#d6d0c6] bg-[#f5f3f1] px-1 py-0.5 text-[10px] text-[#6a655e] sm:inline-block dark:border-[#403d39] dark:bg-[#252422] dark:text-[#928c84]">
@@ -130,18 +130,18 @@ export default function Sidebar({ open, collapsed = false, onClose, isOnline }) 
 
       <nav aria-label="Sidebar navigation" className="flex-1 overflow-y-auto px-3 pb-4 pt-6">
         {filteredGroups.length === 0 ? (
-          <p className="px-2.5 text-xs text-[#6a655e] dark:text-[#928c84]">No views match &ldquo;{query}&rdquo;</p>
+          <p className="px-2.5 text-xs text-[#6a655e] dark:text-[#928c84]">{t.shell.noViewsMatch} &ldquo;{query}&rdquo;</p>
         ) : (
           <div className="space-y-6">
             {filteredGroups.map((group) => (
               <div key={group.id}>
-                <p className="mb-2 px-2.5 text-xs font-medium text-[#6a655e] dark:text-[#928c84]">{group.label}</p>
+                <p className="mb-2 px-2.5 text-xs font-medium text-[#6a655e] dark:text-[#928c84]">{t.shell[group.labelKey]}</p>
                 <div className="flex flex-col gap-0.5">
-                  {group.items.map(({ to, label, Icon, end, dot, meta }) => (
+                  {group.items.map(({ to, labelKey, Icon, end, dot, meta }) => (
                     <NavLink key={to} to={to} end={end} className={linkClass}>
                       <span className="flex min-w-0 items-center gap-2.5">
                         <Icon className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-                        <span className="truncate">{label}</span>
+                        <span className="truncate">{t.shell.navItems[labelKey]}</span>
                       </span>
                       {meta ? (
                         <span className="font-mono-tabular text-[11px] opacity-75">{meta}</span>
@@ -163,18 +163,18 @@ export default function Sidebar({ open, collapsed = false, onClose, isOnline }) 
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#eb5e28]" aria-hidden="true" />
-                <span className="truncate text-xs font-medium capitalize text-[#252422] dark:text-[#fffcf2]">{session.role}</span>
+                <span className="truncate text-xs font-medium text-[#252422] dark:text-[#fffcf2]">{t.authPage.roles[session.role]?.label || session.role}</span>
               </div>
               <p className="font-mono-tabular mt-0.5 truncate text-[11px] text-[#6a655e] dark:text-[#928c84]">{session.id}</p>
             </div>
-            <button type="button" onClick={signOut} title="Sign out" aria-label="Sign out" className="lg-pill inline-flex h-7 w-7 shrink-0 items-center justify-center">
+            <button type="button" onClick={signOut} title={t.shell.signOut} aria-label={t.shell.signOut} className="lg-pill inline-flex h-7 w-7 shrink-0 items-center justify-center">
               <LogOut className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
             </button>
           </div>
         ) : (
           <Link to="/signup" className="lg-pill-primary flex h-9 w-full items-center justify-center gap-1.5 px-3 text-xs font-semibold">
             <UserPlus className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
-            <span>Sign up / Sign in</span>
+            <span>{t.shell.signUpOrIn}</span>
           </Link>
         )}
 
@@ -182,7 +182,7 @@ export default function Sidebar({ open, collapsed = false, onClose, isOnline }) 
           <div className="flex min-w-0 items-center gap-1.5">
             <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${isOnline ? 'bg-[#eb5e28]' : 'bg-[#877962] dark:bg-[#928c84]'}`} aria-hidden="true" />
             <span className="truncate text-[11px] font-medium text-[#403d39] dark:text-[#b6b2ad]">
-              IndexedDB {isOnline ? t.status.online : t.status.savedLocal}
+              {t.shell.indexedDb} {isOnline ? t.status.online : t.status.savedLocal}
             </span>
           </div>
           <span className="font-mono-tabular shrink-0 text-[10px] text-[#6a655e] dark:text-[#928c84]">{session?.id || 'BC-101'}</span>

@@ -20,7 +20,7 @@ export default function Footer() {
     { to: '/recruiter/dashboard', label: f.links.shortlist },
     { to: '/recruiter/comparison', label: f.links.demo },
     { to: '/recruiter/reveal', label: f.links.reveal },
-    { to: '/signup', label: 'Sign up (All roles)' },
+    { to: '/signup', label: f.signupAll },
   ];
 
   return (

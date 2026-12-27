@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { ShieldCheck, AlertTriangle, CheckCircle2, Lock, RotateCcw } from 'lucide-react';
+import { useI18n } from '../../hooks/useI18n';
 import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
 import EvidenceBadge from '../../components/EvidenceBadge';
 import ScoreRing from '../../components/ScoreRing';
 
 export default function Console() {
+  const { t, l } = useI18n();
+  const r = t.reviewer;
   const {
     candidates,
     shortlistCutoff: cutoff,
@@ -26,25 +29,25 @@ export default function Console() {
   const verifiedCount = candidates.filter((c) => c.evidenceStatus === 'verified').length;
 
   const kpis = [
-    { label: 'Submissions', value: String(candidates.length).padStart(2, '0'), delta: 'Active cohort' },
-    { label: 'Verified clean', value: String(verifiedCount).padStart(2, '0'), delta: 'No integrity flags' },
-    { label: 'Cleared live', value: String(clearedCount).padStart(2, '0'), delta: 'Human approved' },
-    { label: 'Active flags', value: String(flaggedCount).padStart(2, '0'), delta: `Cutoff ${cutoff}` },
+    { label: r.kpiSubmissions, value: String(candidates.length).padStart(2, '0'), delta: r.kpiActiveCohort },
+    { label: r.kpiVerifiedClean, value: String(verifiedCount).padStart(2, '0'), delta: r.kpiNoFlags },
+    { label: r.kpiClearedLive, value: String(clearedCount).padStart(2, '0'), delta: r.kpiHumanApproved },
+    { label: r.kpiActiveFlags, value: String(flaggedCount).padStart(2, '0'), delta: `${r.cutoffLabel} ${cutoff}` },
   ];
 
   return (
     <div className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#e4e4e4]">Admin &amp; Reviewer Console</h1>
-          <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">Audit edit/paste telemetry and redacted viva summaries before issuing clearance decisions</p>
+          <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#e4e4e4]">{r.title}</h1>
+          <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">{r.subtitle}</p>
         </div>
         <div className="flex items-center gap-2">
           <button type="button" onClick={resetDemoWorkflow} className="lg-pill inline-flex h-8 items-center gap-1.5 px-3 text-[11px] font-medium">
             <RotateCcw className="h-3 w-3" aria-hidden="true" />
-            <span>Reset</span>
+            <span>{r.resetBtn}</span>
           </button>
-          <span className="lg-well font-mono-tabular rounded-full px-3 py-1 text-[11px] font-medium text-[#343434] dark:text-[#a7a7a7]">Cutoff {cutoff}</span>
+          <span className="lg-well font-mono-tabular rounded-full px-3 py-1 text-[11px] font-medium text-[#343434] dark:text-[#a7a7a7]">{r.cutoffLabel} {cutoff}</span>
         </div>
       </div>
 
@@ -61,7 +64,7 @@ export default function Console() {
       <div className="bc-enter bc-delay-1 mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
         <section className="lg-card rounded-xl p-5 lg:col-span-4">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-display text-[13px] font-semibold text-[#000000] dark:text-[#e4e4e4]">Review queue</h2>
+            <h2 className="font-display text-[13px] font-semibold text-[#000000] dark:text-[#e4e4e4]">{r.reviewQueue}</h2>
             <span className="font-mono-tabular text-[11px] text-[#575757] dark:text-[#7a7a7a]">{String(candidates.length).padStart(2, '0')}</span>
           </div>
 
@@ -85,7 +88,7 @@ export default function Console() {
                       <EvidenceBadge status={status} />
                     </div>
                     <p className="font-mono-tabular mt-1.5 text-[12px] text-[#464646] dark:text-[#8f8f8f]">
-                      {c.testsPassed}/{c.testsTotal} tests · {c.rubricScore}/100 · max paste {c.telemetry.maxPasteLength}c
+                      {c.testsPassed}/{c.testsTotal} {r.testsUnit} · {c.rubricScore}/100 · {r.maxPasteShort} {c.telemetry.maxPasteLength}c
                     </p>
                   </button>
                 </li>
@@ -102,9 +105,9 @@ export default function Console() {
                 <div>
                   <div className="flex items-center gap-2">
                     <h2 className="font-display text-lg font-semibold text-[#000000] dark:text-[#e4e4e4]">{activeCandidate.id}</h2>
-                    <span className="text-xs text-[#575757] dark:text-[#7a7a7a]">{activeCandidate.label}</span>
+                    <span className="text-xs text-[#575757] dark:text-[#7a7a7a]">{l(activeCandidate.label)}</span>
                   </div>
-                  <p className="text-xs text-[#575757] dark:text-[#7a7a7a]">Identity sealed until Reveal Gate</p>
+                  <p className="text-xs text-[#575757] dark:text-[#7a7a7a]">{r.identitySealed}</p>
                 </div>
               </div>
               <EvidenceBadge status={activeStatus} />
@@ -112,29 +115,29 @@ export default function Console() {
 
             <div className="mt-5 grid grid-cols-3 gap-3">
               <div className="lg-well rounded-lg p-3.5">
-                <span className="block text-[11px] text-[#575757] dark:text-[#7a7a7a]">Keystrokes</span>
+                <span className="block text-[11px] text-[#575757] dark:text-[#7a7a7a]">{r.keystrokes}</span>
                 <span className="font-mono-tabular mt-1 block text-xl font-semibold text-[#000000] dark:text-[#e4e4e4]">{activeCandidate.telemetry.keystrokesTotal}</span>
               </div>
               <div className={`rounded-lg border p-3.5 ${activeCandidate.telemetry.maxPasteLength > 40 ? 'border-dashed border-[#ca4713] bg-[#fbdfd4]/45 dark:border-[#ef7f53] dark:bg-[#321205]/45' : 'lg-well'}`}>
-                <span className="block text-[11px] text-[#575757] dark:text-[#7a7a7a]">Max paste</span>
+                <span className="block text-[11px] text-[#575757] dark:text-[#7a7a7a]">{r.maxPaste}</span>
                 <span className="font-mono-tabular mt-1 block text-xl font-semibold text-[#000000] dark:text-[#e4e4e4]">{activeCandidate.telemetry.maxPasteLength}c</span>
               </div>
               <div className="lg-well rounded-lg p-3.5">
-                <span className="block text-[11px] text-[#575757] dark:text-[#7a7a7a]">Tab switches</span>
+                <span className="block text-[11px] text-[#575757] dark:text-[#7a7a7a]">{r.tabSwitches}</span>
                 <span className="font-mono-tabular mt-1 block text-xl font-semibold text-[#000000] dark:text-[#e4e4e4]">{String(activeCandidate.telemetry.tabSwitches).padStart(2, '0')}</span>
               </div>
             </div>
 
             <div className="mt-5">
-              <h3 className="text-xs font-medium text-[#575757] dark:text-[#7a7a7a]">Flagged events</h3>
+              <h3 className="text-xs font-medium text-[#575757] dark:text-[#7a7a7a]">{r.flaggedEvents}</h3>
               {activeCandidate.telemetry.flaggedEvents.length === 0 ? (
-                <p className="lg-well mt-2 rounded-lg px-3.5 py-2.5 text-xs text-[#575757] dark:text-[#7a7a7a]">No flagged paste bursts recorded</p>
+                <p className="lg-well mt-2 rounded-lg px-3.5 py-2.5 text-xs text-[#575757] dark:text-[#7a7a7a]">{r.noFlaggedEvents}</p>
               ) : (
                 <ul className="mt-2 space-y-2">
                   {activeCandidate.telemetry.flaggedEvents.map((ev) => (
                     <li key={ev.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-[#ca4713] bg-[#fbdfd4]/45 px-3.5 py-2.5 text-xs text-[#652309] dark:border-[#ef7f53] dark:bg-[#321205]/45 dark:text-[#f7bfa9]">
-                      <span>{ev.reason}</span>
-                      <span className="font-mono-tabular font-semibold">{ev.chars} chars</span>
+                      <span>{l(ev.reason)}</span>
+                      <span className="font-mono-tabular font-semibold">{ev.chars} {r.charsUnit}</span>
                     </li>
                   ))}
                 </ul>
@@ -142,28 +145,28 @@ export default function Console() {
             </div>
 
             <div className="mt-5">
-              <h3 className="text-xs font-medium text-[#575757] dark:text-[#7a7a7a]">Redacted viva summary · {activeCandidate.defenseRating}</h3>
-              <p className="lg-well mt-2 rounded-lg p-3.5 text-[13px] leading-relaxed text-[#000000] dark:text-[#d6d6d6]">{activeCandidate.vivaSummary}</p>
-              <p className="mt-2 text-xs text-[#575757] dark:text-[#7a7a7a]">Reviewer note: {activeCandidate.reviewerDecision.note}</p>
+              <h3 className="text-xs font-medium text-[#575757] dark:text-[#7a7a7a]">{r.redactedSummary} · {l(activeCandidate.defenseRating)}</h3>
+              <p className="lg-well mt-2 rounded-lg p-3.5 text-[13px] leading-relaxed text-[#000000] dark:text-[#d6d6d6]">{l(activeCandidate.vivaSummary)}</p>
+              <p className="mt-2 text-xs text-[#575757] dark:text-[#7a7a7a]">{r.reviewerNoteLabel}: {l(activeCandidate.reviewerDecision.note)}</p>
             </div>
 
             <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#e0dcd4] pt-4 dark:border-[#34312e]">
               <span className="inline-flex items-center gap-1.5 text-[11px] text-[#575757] dark:text-[#7a7a7a]">
                 {scoresLocked && <Lock className="h-3 w-3 text-[#ca4713]" aria-hidden="true" />}
-                <span>{scoresLocked ? 'Locked for Reveal Gate' : 'Synced human override'}</span>
+                <span>{scoresLocked ? r.lockedReveal : r.syncedOverride}</span>
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 <button type="button" disabled={scoresLocked} onClick={() => handleDecision(activeCandidate.id, 'cleared')} className="lg-pill-sky inline-flex h-8 items-center gap-1.5 px-3.5 text-xs font-semibold disabled:opacity-45">
                   <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
-                  <span>Clear flag</span>
+                  <span>{r.clearFlag}</span>
                 </button>
                 <button type="button" disabled={scoresLocked} onClick={() => handleDecision(activeCandidate.id, 'flagged')} className="lg-pill-amber inline-flex h-8 items-center gap-1.5 px-3.5 text-xs font-semibold disabled:opacity-45">
                   <AlertTriangle className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
-                  <span>Uphold flag</span>
+                  <span>{r.upholdFlag}</span>
                 </button>
                 <button type="button" disabled={scoresLocked} onClick={() => handleDecision(activeCandidate.id, 'verified')} className="lg-pill-primary inline-flex h-8 items-center gap-1.5 px-3.5 text-xs font-semibold disabled:opacity-45">
                   <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
-                  <span>Verify</span>
+                  <span>{r.markVerified}</span>
                 </button>
               </div>
             </div>

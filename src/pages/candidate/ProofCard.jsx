@@ -5,6 +5,7 @@ import EvidenceBadge from '../../components/EvidenceBadge';
 import StepRail from '../../components/StepRail';
 import ScoreRing from '../../components/ScoreRing';
 import BrandLogo from '../../components/BrandLogo';
+import { useI18n } from '../../hooks/useI18n';
 import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
 import { verifySkillProofToken } from '../../services/proof';
 
@@ -52,6 +53,7 @@ function toBase64Url(str) {
 }
 
 export default function ProofCard() {
+  const { t } = useI18n();
   const { candidates, shortlistCutoff, liveSession, ensureProofCard, publishLiveCandidate, scoresLocked } = useBeyondCampus();
   const [copied, setCopied] = useState(false);
   const [verifyState, setVerifyState] = useState('idle');
@@ -88,8 +90,8 @@ export default function ProofCard() {
     <div className="mx-auto max-w-[1040px] px-4 py-6 sm:px-6 lg:px-8">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#e4e4e4]">Skill Proof Card</h1>
-          <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">Signed JWS compact token containing blind performance metrics only</p>
+          <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#e4e4e4]">{t.proof.pageTitle}</h1>
+          <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">{t.proof.pageSubtitle}</p>
         </div>
         <span className="font-mono-tabular text-xs text-[#575757] dark:text-[#7a7a7a]">RFC 7515 · SHA-256</span>
       </div>
@@ -100,7 +102,7 @@ export default function ProofCard() {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e0dcd4] bg-[#f5f3f1] px-6 py-3.5 dark:border-[#34312e] dark:bg-[#161615]">
           <div className="flex items-center gap-2.5 text-xs font-medium text-[#000000] dark:text-[#e4e4e4]">
             <BrandLogo size="sm" showDivider />
-            <span className="hidden text-[#575757] sm:inline dark:text-[#7a7a7a]">· JWS Credential</span>
+            <span className="hidden text-[#575757] sm:inline dark:text-[#7a7a7a]">{t.proof.credentialSuffix}</span>
           </div>
           <EvidenceBadge status={evidenceStatus} />
         </div>
@@ -110,30 +112,30 @@ export default function ProofCard() {
             <div className="flex flex-wrap items-center gap-4">
               <ScoreRing score={rubricScore} max={100} size={68} strokeWidth={5} tone="emerald" />
               <div>
-                <p className="text-[11px] text-[#575757] dark:text-[#7a7a7a]">Anonymous ID</p>
+                <p className="text-[11px] text-[#575757] dark:text-[#7a7a7a]">{t.proof.anonymousId}</p>
                 <p className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#e4e4e4]">{candidateId}</p>
-                <p className="text-xs text-[#464646] dark:text-[#8f8f8f]">Python Backend Developer Intern — FastAPI Debugging</p>
+                <p className="text-xs text-[#464646] dark:text-[#8f8f8f]">{t.proof.roleSubtitle}</p>
               </div>
             </div>
 
             <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
               <div className="lg-well rounded-lg p-3.5">
-                <span className="block text-[11px] text-[#575757] dark:text-[#7a7a7a]">Hidden tests</span>
+                <span className="block text-[11px] text-[#575757] dark:text-[#7a7a7a]">{t.proof.hiddenTests}</span>
                 <span className="font-mono-tabular mt-1 block text-lg font-semibold text-[#000000] dark:text-[#e4e4e4]">{String(testsPassed).padStart(2, '0')}/{String(testsTotal).padStart(2, '0')}</span>
               </div>
               <div className="lg-well rounded-lg p-3.5">
-                <span className="block text-[11px] text-[#575757] dark:text-[#7a7a7a]">Paste bursts</span>
+                <span className="block text-[11px] text-[#575757] dark:text-[#7a7a7a]">{t.proof.pasteBursts}</span>
                 <span className="font-mono-tabular mt-1 block text-lg font-semibold text-[#000000] dark:text-[#e4e4e4]">{String(pasteCount).padStart(2, '0')}</span>
               </div>
               <div className="lg-well col-span-2 rounded-lg p-3.5 sm:col-span-1">
-                <span className="block text-[11px] text-[#575757] dark:text-[#7a7a7a]">Cutoff</span>
+                <span className="block text-[11px] text-[#575757] dark:text-[#7a7a7a]">{t.proof.cutoff}</span>
                 <span className="font-mono-tabular mt-1 block text-lg font-semibold text-[#000000] dark:text-[#e4e4e4]">{shortlistCutoff}/100</span>
               </div>
             </div>
 
             <div className="mt-5">
               <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="text-[#575757] dark:text-[#7a7a7a]">SHA-256 digest</span>
+                <span className="text-[#575757] dark:text-[#7a7a7a]">{t.proof.digestLabel}</span>
                 <span className="font-mono-tabular text-[11px] font-semibold text-[#000000] dark:text-[#e4e4e4]">{digestHex.slice(0, 24)}…</span>
               </div>
               <pre className="code-editor lg-well mt-2 overflow-x-auto rounded-lg p-3 text-[11px] leading-5 text-[#111111] dark:text-[#a7a7a7]">{jwsToken}</pre>
@@ -142,10 +144,10 @@ export default function ProofCard() {
             <div className="mt-5 flex flex-wrap items-center gap-2">
               <button type="button" onClick={handleVerify} className="lg-pill-primary inline-flex h-9 items-center gap-1.5 px-4 text-xs font-semibold">
                 <Fingerprint className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
-                <span>{verifyState === 'verified' ? 'Seal verified' : 'Verify SHA-256'}</span>
+                <span>{verifyState === 'verified' ? t.proof.sealVerified : t.proof.verifyToken}</span>
               </button>
               <button type="button" onClick={handleCopy} className="lg-pill inline-flex h-9 items-center gap-1.5 px-4 text-xs font-medium">
-                {copied ? <><Check className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" /><span>Copied</span></> : <><Copy className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" /><span>Copy JWS</span></>}
+                {copied ? <><Check className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" /><span>{t.proof.copied}</span></> : <><Copy className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" /><span>{t.proof.copyToken}</span></>}
               </button>
               <button
                 type="button"
@@ -154,14 +156,14 @@ export default function ProofCard() {
                 className="lg-pill-dark inline-flex h-9 items-center gap-1.5 px-4 text-xs font-semibold disabled:opacity-50"
               >
                 <Send className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-                <span>{liveSession.publishedToReview ? 'Published to Queue' : 'Publish to Blind Review'}</span>
+                <span>{liveSession.publishedToReview ? t.proof.publishedQueue : t.proof.publishReview}</span>
               </button>
             </div>
 
             {verifyState === 'verified' && (
               <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-[#000000] dark:text-[#e4e4e4]">
                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                <span>Digest matches payload claims for {candidateId}</span>
+                <span>{t.proof.verifySuccess} {candidateId}</span>
               </p>
             )}
           </div>
@@ -171,16 +173,16 @@ export default function ProofCard() {
             <div className="max-w-[132px]">
               <p className="inline-flex items-center gap-1 text-xs font-semibold text-[#000000] dark:text-[#e4e4e4]">
                 <QrCode className="h-3.5 w-3.5 text-[#575757] dark:text-[#7a7a7a]" strokeWidth={1.5} aria-hidden="true" />
-                <span>Verify seal</span>
+                <span>{t.proof.verifySeal}</span>
               </p>
-              <p className="mt-1 text-[11px] leading-relaxed text-[#575757] dark:text-[#7a7a7a]">No name or college data encoded</p>
+              <p className="mt-1 text-[11px] leading-relaxed text-[#575757] dark:text-[#7a7a7a]">{t.proof.noPiiEncoded}</p>
             </div>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e0dcd4] bg-[#f5f3f1] px-6 py-3 text-xs dark:border-[#34312e] dark:bg-[#161615]">
-          <Link to="/recruiter/comparison" className="font-semibold text-[#000000] hover:underline dark:text-[#e4e4e4]">Open 3-Candidate Demo</Link>
-          <Link to="/" className="text-[#575757] hover:text-[#000000] dark:text-[#7a7a7a] dark:hover:text-[#e4e4e4]">Back to Overview</Link>
+          <Link to="/recruiter/comparison" className="font-semibold text-[#000000] hover:underline dark:text-[#e4e4e4]">{t.proof.openDemo}</Link>
+          <Link to="/" className="text-[#575757] hover:text-[#000000] dark:text-[#7a7a7a] dark:hover:text-[#e4e4e4]">{t.proof.backHome}</Link>
         </div>
       </article>
     </div>

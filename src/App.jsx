@@ -79,10 +79,10 @@ function LandingTopBar({ isOnline }) {
           ) : (
             <div className="flex items-center gap-1.5 sm:gap-2">
               <Link to="/login" className="lg-pill inline-flex h-8 items-center px-3 text-xs font-medium whitespace-nowrap sm:px-3.5">
-                Sign in
+                {t.shell.signIn}
               </Link>
               <Link to="/signup" className="lg-pill-primary inline-flex h-8 items-center px-3.5 text-xs font-semibold whitespace-nowrap sm:px-4">
-                Sign up
+                {t.shell.signUp}
               </Link>
             </div>
           )}

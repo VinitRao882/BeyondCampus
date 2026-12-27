@@ -71,7 +71,7 @@ function renderHighlightedLine(line, lineIndex) {
 }
 
 export default function Workspace() {
-  const { lang, t } = useI18n();
+  const { lang, t, l } = useI18n();
   const { recordTestSubmission } = useBeyondCampus();
   const [task, setTask] = useState(null);
   const [code, setCode] = useState('');
@@ -181,7 +181,7 @@ export default function Workspace() {
         <div className="flex flex-wrap items-center gap-2">
           <span className="lg-well font-mono-tabular inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-medium text-[#343434] dark:text-[#a7a7a7]">
             <Clock className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
-            {task.durationMinutes} min
+            {task.durationMinutes} {t.workspace.minUnit}
           </span>
           <EvidenceBadge status={trustStatus} />
         </div>
@@ -242,8 +242,8 @@ export default function Workspace() {
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e0dcd4] bg-[#f5f3f1] px-4 py-2.5 dark:border-[#34312e] dark:bg-[#161615]">
               <div className="font-mono-tabular flex flex-wrap items-center gap-3 text-[11px] text-[#6a655e] dark:text-[#928c84]">
-                <span>{codeLines.length} lines</span><span aria-hidden="true">·</span><span>Spaces 4</span><span aria-hidden="true">·</span>
-                <span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-[#eb5e28]" aria-hidden="true" />Auto-save 5s</span>
+                <span>{codeLines.length} {t.workspace.linesLabel}</span><span aria-hidden="true">·</span><span>{t.workspace.spacesLabel}</span><span aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-[#eb5e28]" aria-hidden="true" />{t.workspace.autoSaveLabel}</span>
               </div>
               <button type="button" onClick={handleRunAndSubmit} disabled={running} className="lg-pill-primary inline-flex h-8 items-center gap-1.5 px-4 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60">
                 {running ? <><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /><span>{t.workspace.running}</span></> : <><Play className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" /><span>{t.workspace.runSubmit}</span></>}
@@ -268,7 +268,7 @@ export default function Workspace() {
             {!testReport ? (
               <div className="flex items-center gap-2.5 px-4 py-5 text-xs text-[#575757] dark:text-[#7a7a7a]">
                 <Lock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-                <span>5 hidden unit tests evaluate your FastAPI endpoint on submit</span>
+                <span>{t.workspace.hiddenEvalNote}</span>
               </div>
             ) : (
               <div className="grid grid-cols-1 divide-y divide-[#e0dcd4] md:grid-cols-12 md:divide-x md:divide-y-0 dark:divide-[#34312e]">
@@ -284,7 +284,7 @@ export default function Workspace() {
                       >
                         <span className="flex min-w-0 items-center gap-2 font-medium">
                           {res.passed ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#16a34a] dark:text-[#4ade80]" strokeWidth={1.9} aria-hidden="true" /> : <XCircle className="h-3.5 w-3.5 shrink-0 text-[#dc2626] dark:text-[#f87171]" strokeWidth={1.9} aria-hidden="true" />}
-                          <span className="truncate">Test Case {idx + 1}</span>
+                          <span className="truncate">{t.workspace.testCaseLabel} {idx + 1}</span>
                         </span>
                         <Lock className="h-3 w-3 shrink-0 opacity-50" strokeWidth={1.5} aria-hidden="true" />
                       </button>
@@ -294,8 +294,8 @@ export default function Workspace() {
                 {activeTest && (
                   <div className="flex flex-col justify-between gap-4 p-4 md:col-span-7">
                     <div>
-                      <p className="text-[11px] text-[#575757] dark:text-[#8a9bcd]">Assertion</p>
-                      <p className="mt-1 text-[13px] font-medium text-[#0b132b] dark:text-[#e4e4e4]">{activeTest.name}</p>
+                      <p className="text-[11px] text-[#575757] dark:text-[#8a9bcd]">{t.workspace.assertionLabel}</p>
+                      <p className="mt-1 text-[13px] font-medium text-[#0b132b] dark:text-[#e4e4e4]">{l(activeTest.name)}</p>
                       <div className="lg-well mt-3 rounded-lg p-3">
                         <p className={`code-editor text-xs leading-relaxed ${activeTest.passed ? 'text-[#15803d] dark:text-[#86efac]' : 'text-[#b91c1c] dark:text-[#fca5a5]'}`}>{activeTest.detail}</p>
                       </div>
@@ -328,7 +328,7 @@ export default function Workspace() {
 
           <div className="grid grid-cols-2 gap-4">
             <div className="lg-card rounded-xl p-4">
-              <p className="text-xs text-[#575757] dark:text-[#7a7a7a]">Paste bursts</p>
+              <p className="text-xs text-[#575757] dark:text-[#7a7a7a]">{t.workspace.pasteBurstsTitle}</p>
               <p className="font-display tabular-nums mt-2 text-[26px] font-semibold leading-none text-[#000000] dark:text-[#e4e4e4]">{String(telemetryLogs.pasteEvents.length).padStart(2, '0')}</p>
               <div className="relative mt-3 h-1 w-full rounded-full bg-[#e0dcd4] dark:bg-[#34312e]">
                 <div className={`h-full rounded-full transition-[transform] duration-200 ${telemetryLogs.flaggedPastes > 0 ? 'bg-[#ca4713] dark:bg-[#ef7f53]' : 'bg-[#6a655e] dark:bg-[#ccc5b9]'}`} style={{ width: '100%', transformOrigin: 'left center', transform: `scaleX(${Math.max(0, pastePct / 100)})` }} />
@@ -342,14 +342,14 @@ export default function Workspace() {
               <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-[#e0dcd4] dark:bg-[#34312e]">
                 <div className="h-full rounded-full bg-[#6a655e] transition-[transform] duration-200 dark:bg-[#b6b2ad]" style={{ width: '100%', transformOrigin: 'left center', transform: `scaleX(${Math.max(0, tabPct / 100)})` }} />
               </div>
-              <p className="mt-2 text-[11px] text-[#575757] dark:text-[#7a7a7a]">Focus events</p>
+              <p className="mt-2 text-[11px] text-[#575757] dark:text-[#7a7a7a]">{t.workspace.focusEventsLabel}</p>
             </div>
           </div>
 
           <div className="lg-card rounded-xl p-5">
             <div className="flex items-center justify-between">
-              <h2 className="text-xs font-semibold text-[#000000] dark:text-[#e4e4e4]">Cadence history (30s)</h2>
-              <span className="text-[11px] text-[#575757] dark:text-[#7a7a7a]">Metadata only</span>
+              <h2 className="text-xs font-semibold text-[#000000] dark:text-[#e4e4e4]">{t.workspace.cadenceHistoryTitle}</h2>
+              <span className="text-[11px] text-[#575757] dark:text-[#7a7a7a]">{t.workspace.metadataOnlyLabel}</span>
             </div>
             <div className="lg-well mt-3 flex h-14 items-end gap-1.5 rounded-lg p-2">
               {Array.from({ length: 8 }).map((_, idx) => {
@@ -372,14 +372,14 @@ export default function Workspace() {
                 <ul className="mt-2 max-h-40 space-y-1.5 overflow-y-auto">
                   {telemetryLogs.pasteEvents.map((ev) => (
                     <li key={ev.id} className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-xs ${ev.flagged ? 'border-dashed border-[#ca4713] bg-[#fbdfd4]/45 text-[#652309] dark:border-[#ef7f53] dark:bg-[#321205]/45 dark:text-[#f7bfa9]' : 'lg-well text-[#252422] dark:text-[#fffcf2]'}`}>
-                      <span className="font-mono-tabular">Paste {ev.chars}c</span>
+                      <span className="font-mono-tabular">{t.workspace.pastePrefix} {ev.chars}c</span>
                       <span className="font-mono-tabular text-[11px] opacity-75">{formatTime(ev.timestamp)}</span>
                     </li>
                   ))}
                   {telemetryLogs.totalEdits > 0 && (
                     <li className="lg-well flex items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-xs text-[#000000] dark:text-[#e4e4e4]">
-                      <span>Active edits ({telemetryLogs.totalEdits})</span>
-                      <span className="font-mono-tabular text-[11px] font-semibold">Live</span>
+                      <span>{t.workspace.activeEditsLabel} ({telemetryLogs.totalEdits})</span>
+                      <span className="font-mono-tabular text-[11px] font-semibold">{t.workspace.liveLabel}</span>
                     </li>
                   )}
                 </ul>
