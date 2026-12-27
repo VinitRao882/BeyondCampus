@@ -129,12 +129,12 @@ export default function Console() {
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono-tabular text-xs font-medium text-[#18181B] dark:text-[#F4F4F5]">
+                      <span className="font-display text-[14px] font-semibold tracking-[-0.015em] text-[#18181B] dark:text-[#F4F4F5]">
                         {c.id}
                       </span>
                       <EvidenceBadge status={status} />
                     </div>
-                    <p className="font-mono-tabular mt-1.5 text-[11px] text-[#64748B] dark:text-[#8A8A93]">
+                    <p className="font-mono-tabular mt-1.5 text-[12px] text-[#64748B] dark:text-[#A1A1AA]">
                       {c.testsPassed}/{c.testsTotal} tests · {c.rubricScore}/100 · max paste {c.telemetry.maxPasteLength}c
                     </p>
                   </button>

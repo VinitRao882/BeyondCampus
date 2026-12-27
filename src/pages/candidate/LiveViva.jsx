@@ -248,7 +248,7 @@ export default function LiveViva() {
               </span>
               <p className="mt-1 text-[#18181B] dark:text-[#E4E4E7]">
                 &ldquo;At{' '}
-                <span className="font-mono rounded border border-[#E4E4E7] bg-white px-1 py-0.5 text-[10px] text-[#64748B] dark:border-[#26262C] dark:bg-[#1A1A1F] dark:text-[#8A8A93]">
+                <span className="font-mono-tabular rounded border border-[#E4E4E7] bg-white px-1.5 py-0.5 text-[10px] font-semibold text-[#64748B] dark:border-[#26262C] dark:bg-[#1A1A1F] dark:text-[#A1A1AA]">
                   [COLLEGE REDACTED]
                 </span>
                 , we avoided KeyError 500s by raising HTTPException(404) explicitly.&rdquo;

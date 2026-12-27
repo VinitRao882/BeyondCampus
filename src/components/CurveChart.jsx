@@ -92,7 +92,7 @@ export default function CurveChart({
               <text
                 x={0}
                 y={y + 3}
-                className="fill-[#64748B] font-mono text-[9px] dark:fill-[#8A8A93]"
+                className="font-mono-tabular fill-[#64748B] text-[9px] font-medium dark:fill-[#8A8A93]"
               >
                 {tick}
               </text>

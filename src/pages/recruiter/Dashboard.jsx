@@ -190,7 +190,7 @@ export default function Dashboard() {
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[13px]">
-              <thead className="border-b border-[#C8CDD5] bg-[#F1F3F5] font-mono text-[11px] font-medium text-[#3F3F46] dark:border-[#2C2C34] dark:bg-[#121217] dark:text-[#A1A1AA]">
+              <thead className="border-b border-[#C8CDD5] bg-[#F1F3F5] font-mono-tabular text-[11px] font-semibold text-[#3F3F46] dark:border-[#2C2C34] dark:bg-[#121217] dark:text-[#A1A1AA]">
                 <tr>
                   <th className="px-5 py-3">Rank</th>
                   <th className="px-5 py-3">Blind ID</th>
