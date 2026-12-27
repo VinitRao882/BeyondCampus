@@ -100,35 +100,40 @@ export default function Landing() {
       label: chips.pii,
       Icon: ShieldCheck,
       dot: 'bg-[#059669] dark:bg-[#10B981]',
-      pos: 'left-[4%] top-[14%]',
+      pos: 'left-[3.5%] top-[12%]',
+      anim: 'bc-float-a',
       delay: '0s',
     },
     {
       label: chips.sync,
       Icon: Database,
       dot: 'bg-[#0284C7] dark:bg-[#38BDF8]',
-      pos: 'right-[4%] top-[16%]',
+      pos: 'right-[3.5%] top-[13%]',
+      anim: 'bc-float-b',
       delay: '1.1s',
     },
     {
       label: chips.jws,
       Icon: KeyRound,
       dot: 'bg-[#D97706] dark:bg-[#F59E0B]',
-      pos: 'left-[2.5%] top-[46%]',
+      pos: 'left-[2%] top-[53%]',
+      anim: 'bc-float-c',
       delay: '0.6s',
     },
     {
       label: chips.viva,
       Icon: Mic,
       dot: 'bg-[#059669] dark:bg-[#10B981]',
-      pos: 'right-[3%] top-[48%]',
+      pos: 'right-[2%] top-[52%]',
+      anim: 'bc-float-a',
       delay: '1.7s',
     },
     {
       label: chips.sandbox,
       Icon: Terminal,
       dot: 'bg-[#64748B] dark:bg-[#8A8A93]',
-      pos: 'right-[7%] bottom-[12%]',
+      pos: 'right-[5%] bottom-[8%]',
+      anim: 'bc-float-b',
       delay: '2.2s',
     },
   ];
@@ -259,14 +264,14 @@ export default function Landing() {
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-10 hidden overflow-hidden xl:block"
         >
-          {floatingChips.map(({ label, Icon, dot, pos, delay }) => (
+          {floatingChips.map(({ label, Icon, dot, pos, anim, delay }) => (
             <span
               key={label}
               style={{ animationDelay: delay }}
-              className={`bc-float absolute ${pos} inline-flex items-center gap-2 rounded-full border border-[#E4E4E7] bg-white/85 px-3 py-1.5 text-[11px] font-medium text-[#18181B] backdrop-blur-sm dark:border-[#222226] dark:bg-[#141417]/85 dark:text-[#F4F4F5]`}
+              className={`${anim} absolute ${pos} inline-flex items-center gap-2.5 rounded-full border border-[#E4E4E7] bg-white/85 px-3.5 py-2 text-xs font-medium text-[#18181B] backdrop-blur-sm dark:border-[#222226] dark:bg-[#141417]/85 dark:text-[#F4F4F5]`}
             >
-              <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dot}`} />
-              <Icon className="h-3.5 w-3.5 text-[#64748B] dark:text-[#8A8A93]" strokeWidth={1.5} />
+              <span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} />
+              <Icon className="h-4 w-4 text-[#64748B] dark:text-[#8A8A93]" strokeWidth={1.5} />
               <span className="whitespace-nowrap">{label}</span>
             </span>
           ))}

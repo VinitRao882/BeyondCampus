@@ -210,12 +210,117 @@ html.dark .bc-bg-grid-active {
     transform: translate3d(0, 0, 0);
   }
   50% {
-    transform: translate3d(0, -6px, 0);
+    transform: translate3d(0, -10px, 0);
+  }
+}
+
+@keyframes bc-float-lg-a {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(-3deg);
+  }
+  50% {
+    transform: translate3d(0, -14px, 0) rotate(2deg);
+  }
+}
+
+@keyframes bc-float-lg-b {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(3deg);
+  }
+  50% {
+    transform: translate3d(0, -16px, 0) rotate(-2.5deg);
+  }
+}
+
+@keyframes bc-float-lg-c {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(6px, -12px, 0) rotate(4deg);
+  }
+}
+
+@keyframes bc-orbit-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes bc-orbit-rev {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes bc-ring-expand {
+  0% {
+    transform: scale(0.76);
+    opacity: 0.45;
+  }
+  100% {
+    transform: scale(1.22);
+    opacity: 0;
+  }
+}
+
+@keyframes bc-wave-idle {
+  0%, 100% {
+    transform: scaleY(0.4);
+  }
+  50% {
+    transform: scaleY(1);
   }
 }
 
 .bc-float {
-  animation: bc-float 6s ease-in-out infinite;
+  animation: bc-float 5.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+.bc-float-a {
+  animation: bc-float-lg-a 7s ease-in-out infinite;
+  will-change: transform;
+}
+
+.bc-float-b {
+  animation: bc-float-lg-b 8.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.bc-float-c {
+  animation: bc-float-lg-c 9.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.bc-orbit-slow {
+  animation: bc-orbit-slow 46s linear infinite;
+  transform-origin: center;
+  will-change: transform;
+}
+
+.bc-orbit-rev {
+  animation: bc-orbit-rev 62s linear infinite;
+  transform-origin: center;
+  will-change: transform;
+}
+
+.bc-ring-expand {
+  animation: bc-ring-expand 6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+.bc-wave-idle {
+  animation: bc-wave-idle 2.6s ease-in-out infinite;
+  transform-origin: center;
+  will-change: transform;
 }
 
 /* Subtle active audio bar oscillation */
@@ -250,7 +355,14 @@ html.dark .bc-bg-grid-active {
 @media (prefers-reduced-motion: reduce) {
   .bc-enter,
   .bc-voice-bar,
-  .bc-float {
+  .bc-float,
+  .bc-float-a,
+  .bc-float-b,
+  .bc-float-c,
+  .bc-orbit-slow,
+  .bc-orbit-rev,
+  .bc-ring-expand,
+  .bc-wave-idle {
     animation: none !important;
     transform: none !important;
     opacity: 1 !important;
