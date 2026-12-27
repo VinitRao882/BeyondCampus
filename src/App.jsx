@@ -101,9 +101,47 @@ function AppLayout() {
   const { pathname } = useLocation();
   const isLanding = pathname === '/';
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      return window.localStorage.getItem('bc_sidebar_collapsed') === 'true';
+    } catch {
+      return false;
+    }
+  });
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        'bc_sidebar_collapsed',
+        sidebarCollapsed ? 'true' : 'false'
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  }, [sidebarCollapsed]);
+
+  const handleToggleSidebar = () => {
+    if (window.matchMedia('(min-width: 1024px)').matches) {
+      setSidebarCollapsed((prev) => !prev);
+    } else {
+      setSidebarOpen((prev) => !prev);
+    }
+  };
+
+  useEffect(() => {
+    if (isLanding) return undefined;
+    const onKeyDown = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        handleToggleSidebar();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isLanding]);
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
@@ -132,12 +170,15 @@ function AppLayout() {
     <div className="flex min-h-screen bg-[#F6F6F7] text-[#18181B] dark:bg-[#0A0A0B] dark:text-[#F4F4F5]">
       <Sidebar
         open={sidebarOpen}
+        collapsed={sidebarCollapsed}
         onClose={() => setSidebarOpen(false)}
         isOnline={isOnline}
       />
       <div className="flex min-w-0 flex-1 flex-col">
         <Navbar
-          onOpenSidebar={() => setSidebarOpen(true)}
+          sidebarOpen={sidebarOpen}
+          sidebarCollapsed={sidebarCollapsed}
+          onToggleSidebar={handleToggleSidebar}
           isOnline={isOnline}
         />
         <OfflineBanner isOnline={isOnline} />

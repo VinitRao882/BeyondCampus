@@ -1,5 +1,5 @@
 import { useLocation } from 'react-router-dom';
-import { Menu, PanelLeft } from 'lucide-react';
+import { Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useI18n } from '../hooks/useI18n';
 import ThemeToggle from './ThemeToggle';
 import { BrandMark } from './BrandLogo';
@@ -8,31 +8,52 @@ import { ROUTE_TITLES } from './Sidebar';
 /**
  * Minimal top bar matching the quiet hairline chrome of the bottom-right reference.
  */
-export default function Navbar({ onOpenSidebar, isOnline }) {
+export default function Navbar({
+  sidebarOpen,
+  sidebarCollapsed,
+  onToggleSidebar,
+  isOnline,
+}) {
   const { lang, setLang, t } = useI18n();
   const { pathname } = useLocation();
   const pageTitle = ROUTE_TITLES[pathname] || 'Overview';
+  const toggleLabel = sidebarCollapsed ? 'Expand sidebar (Ctrl+B)' : 'Collapse sidebar (Ctrl+B)';
 
   return (
     <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-4 border-b border-[#E4E4E7] bg-[#F6F6F7]/90 px-4 backdrop-blur-sm sm:px-6 dark:border-[#222226] dark:bg-[#0A0A0B]/90">
-      {/* Left: Mobile drawer button + current view title */}
+      {/* Left: Working sidebar toggle (mobile drawer + desktop collapse) + title */}
       <div className="flex min-w-0 items-center gap-2.5">
         <button
           type="button"
-          onClick={onOpenSidebar}
-          aria-label="Open navigation menu"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E4E4E7] bg-white text-[#64748B] transition-colors hover:text-[#18181B] lg:hidden dark:border-[#222226] dark:bg-[#141417] dark:text-[#8A8A93] dark:hover:text-[#F4F4F5]"
+          onClick={onToggleSidebar}
+          aria-controls="bc-sidebar"
+          aria-expanded={!sidebarCollapsed}
+          aria-label={toggleLabel}
+          title={toggleLabel}
+          className="hidden h-8 w-8 items-center justify-center rounded-lg border border-transparent text-[#64748B] transition-colors hover:border-[#E4E4E7] hover:bg-white hover:text-[#18181B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]/40 lg:inline-flex dark:text-[#8A8A93] dark:hover:border-[#222226] dark:hover:bg-[#141417] dark:hover:text-[#F4F4F5]"
         >
-          <Menu className="h-4 w-4" strokeWidth={1.5} />
+          {sidebarCollapsed ? (
+            <PanelLeftOpen className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+          ) : (
+            <PanelLeftClose className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+          )}
         </button>
 
-        <BrandMark className="h-5 w-auto lg:hidden" />
+        <button
+          type="button"
+          onClick={onToggleSidebar}
+          aria-controls="bc-sidebar-mobile"
+          aria-expanded={Boolean(sidebarOpen)}
+          aria-label="Toggle navigation menu"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E4E4E7] bg-white text-[#64748B] transition-colors hover:text-[#18181B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]/40 lg:hidden dark:border-[#222226] dark:bg-[#141417] dark:text-[#8A8A93] dark:hover:text-[#F4F4F5]"
+        >
+          <Menu className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+        </button>
 
-        <PanelLeft
-          className="hidden h-4 w-4 shrink-0 text-[#64748B] lg:block dark:text-[#8A8A93]"
-          strokeWidth={1.5}
-          aria-hidden="true"
+        <BrandMark
+          className={`h-5 w-auto ${sidebarCollapsed ? '' : 'lg:hidden'}`}
         />
+
         <span className="truncate text-[13px] font-medium text-[#18181B] dark:text-[#F4F4F5]">
           {pageTitle}
         </span>

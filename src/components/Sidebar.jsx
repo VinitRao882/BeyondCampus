@@ -52,7 +52,7 @@ export const ROUTE_TITLES = {
   '/recruiter/reveal': 'Reveal Gate',
 };
 
-export default function Sidebar({ open, onClose, isOnline }) {
+export default function Sidebar({ open, collapsed = false, onClose, isOnline }) {
   const { t } = useI18n();
   const { pathname } = useLocation();
   const [query, setQuery] = useState('');
@@ -219,14 +219,24 @@ export default function Sidebar({ open, onClose, isOnline }) {
 
   return (
     <>
-      {/* Desktop persistent slim sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 border-r border-[#E4E4E7] lg:block dark:border-[#222226]">
-        {sidebarBody}
+      {/* Desktop persistent collapsible sidebar */}
+      <aside
+        id="bc-sidebar"
+        aria-hidden={collapsed}
+        style={{ visibility: collapsed ? 'hidden' : 'visible' }}
+        className={`sticky top-0 hidden h-screen shrink-0 overflow-hidden transition-[width,visibility] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] lg:block ${
+          collapsed
+            ? 'w-0 border-r-0'
+            : 'w-60 border-r border-[#E4E4E7] dark:border-[#222226]'
+        }`}
+      >
+        <div className="h-full w-60">{sidebarBody}</div>
       </aside>
 
       {/* Mobile collapsible drawer */}
       {open && (
         <div
+          id="bc-sidebar-mobile"
           className="fixed inset-0 z-50 flex lg:hidden"
           role="dialog"
           aria-modal="true"
