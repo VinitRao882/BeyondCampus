@@ -1,27 +1,243 @@
-// Thin async API layer backed by mockData.js
-// Swap the bodies below with fetch() calls to your FastAPI backend when ready.
+// Async API layer for BeyondCampus.
+// Calls the FastAPI backend (Judge0 + Gemini AI + Signals Engine) when running,
+// and gracefully falls back to matching local computation when offline.
 
 import { CANDIDATES, SHORTLIST_CUTOFF, TASK_BRIEF, VIVA_QUESTIONS } from './mockData';
 
-// const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
+export const API_BASE_URL = (
+  import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1'
+).replace(/\/+$/, '');
+
+const SESSION_KEY = 'bc_assessment_session_v1';
+
+const TEST_WEIGHTS = {
+  t1: 25,
+  t2: 25,
+  t3: 20,
+  t4: 15,
+  t5: 15,
+};
 
 const delay = (ms = 120) => new Promise((resolve) => setTimeout(resolve, ms));
 
+function computeLocalCodingScore(results = []) {
+  let earned = 0;
+  let possible = 0;
+  const breakdown = results.map((item) => {
+    const weight = TEST_WEIGHTS[item.id] ?? 0;
+    const pts = item.passed ? weight : 0;
+    earned += pts;
+    possible += weight;
+    return {
+      id: item.id,
+      name: item.name,
+      weight,
+      earned: pts,
+      passed: Boolean(item.passed),
+    };
+  });
+  const codingScore =
+    possible > 0
+      ? Math.round((earned / possible) * 100)
+      : results.length
+      ? Math.round((results.filter((r) => r.passed).length / results.length) * 100)
+      : 0;
+  return { codingScore, breakdown };
+}
+
+function analyzeLocalTelemetry(telemetryLogs = {}, codingScore = 0) {
+  const totalEdits = Math.max(0, Number(telemetryLogs.totalEdits) || 0);
+  const editsInWindow = Math.max(0, Number(telemetryLogs.editsInWindow) || 0);
+  const tabSwitches = Math.max(0, Number(telemetryLogs.tabSwitches) || 0);
+  const activeBuckets = (telemetryLogs.windowHistory || [])
+    .map((w) => Number(w?.count) || 0)
+    .filter((c) => c > 0);
+  if (editsInWindow > 0) activeBuckets.push(editsInWindow);
+
+  const avgEditsPerWindow = activeBuckets.length
+    ? Math.round((activeBuckets.reduce((a, b) => a + b, 0) / activeBuckets.length) * 10) / 10
+    : totalEdits;
+  const peakEditsPerWindow = activeBuckets.length ? Math.max(...activeBuckets) : totalEdits;
+
+  const pasteEvents = telemetryLogs.pasteEvents || [];
+  const lengths = pasteEvents.map((p) => Math.max(0, Number(p?.chars) || 0));
+  const totalPasteChars = lengths.reduce((a, b) => a + b, 0);
+  const maxPasteChars = lengths.length ? Math.max(...lengths) : 0;
+  const flaggedPastes =
+    telemetryLogs.flaggedPastes ?? lengths.filter((ch) => ch > 40).length;
+
+  const tabSwitchLevel =
+    tabSwitches >= 6 ? 'high' : tabSwitches >= 3 ? 'moderate' : 'low';
+
+  const flags = [];
+  const reasons = [];
+  if (flaggedPastes >= 2) {
+    flags.push('multiple_paste_bursts');
+    reasons.push(`${flaggedPastes} paste events exceeded 40 chars (max ${maxPasteChars} chars).`);
+  } else if (flaggedPastes === 1) {
+    flags.push('paste_burst_gt_40');
+    reasons.push(`1 paste event exceeded 40 chars (${maxPasteChars} chars).`);
+  }
+  if (maxPasteChars >= 120) {
+    flags.push('large_paste_burst');
+    reasons.push(`Single paste length (${maxPasteChars} chars) is above the 120-char review marker.`);
+  }
+  if (codingScore >= 60 && totalEdits < 25) {
+    flags.push('minimal_edit_activity');
+    reasons.push(`High test score (${codingScore}/100) recorded with low edit count (${totalEdits} edits).`);
+  }
+  if (tabSwitchLevel === 'high') {
+    flags.push('frequent_tab_switches');
+    reasons.push(`${tabSwitches} tab switches recorded during the session.`);
+  } else if (tabSwitchLevel === 'moderate') {
+    reasons.push(`${tabSwitches} tab switches recorded (moderate).`);
+  }
+
+  let cadenceProfile = 'organic';
+  if (
+    flaggedPastes >= 2 ||
+    maxPasteChars >= 120 ||
+    (flags.includes('minimal_edit_activity') && flaggedPastes >= 1)
+  ) {
+    cadenceProfile = 'high-paste-risk';
+  } else if (flags.includes('minimal_edit_activity')) {
+    cadenceProfile = 'minimal-editing';
+  } else if (
+    flaggedPastes === 1 ||
+    (activeBuckets.length >= 2 && avgEditsPerWindow > 0 && peakEditsPerWindow >= avgEditsPerWindow * 2.5)
+  ) {
+    cadenceProfile = 'bursty';
+  }
+
+  if (!reasons.length) {
+    reasons.push('Steady edit cadence with no flagged paste bursts or excessive tab switches.');
+  }
+
+  return {
+    cadenceProfile,
+    totalEdits,
+    activeWindows: activeBuckets.length,
+    avgEditsPerWindow,
+    peakEditsPerWindow,
+    pasteCount: pasteEvents.length,
+    totalPasteChars,
+    maxPasteChars,
+    flaggedPastes,
+    tabSwitches,
+    tabSwitchLevel,
+    flags,
+    reasons,
+  };
+}
+
+function buildLocalSignals(results = [], cadence = {}, defenseScore = null) {
+  const byId = Object.fromEntries(results.map((r) => [r.id, Boolean(r.passed)]));
+  const lvl = (ok) => (ok ? 'strong' : 'needs-work');
+  const skillSignals = {
+    errorHandling: lvl(byId.t2),
+    dataFiltering: lvl(byId.t1 && byId.t4),
+    edgeCaseSafety: lvl(byId.t3 && byId.t4),
+    schemaPrecision: lvl(byId.t5),
+    codeExplanation:
+      defenseScore === null
+        ? 'pending'
+        : defenseScore >= 75
+        ? 'strong'
+        : defenseScore >= 50
+        ? 'moderate'
+        : 'weak',
+  };
+
+  let trustScore = 100;
+  const flags = [...(cadence.flags || [])];
+  const reasons = [...(cadence.reasons || [])];
+  if (flags.includes('multiple_paste_bursts')) trustScore -= 30;
+  else if (flags.includes('paste_burst_gt_40')) trustScore -= 18;
+  if (flags.includes('large_paste_burst')) trustScore -= 15;
+  if (flags.includes('minimal_edit_activity')) trustScore -= 20;
+  if (flags.includes('frequent_tab_switches')) trustScore -= 12;
+  else if (cadence.tabSwitchLevel === 'moderate') trustScore -= 5;
+
+  let clearedByDefense = false;
+  if (defenseScore !== null && defenseScore >= 75 && flags.length) {
+    trustScore = Math.min(100, trustScore + 20);
+    clearedByDefense = true;
+    reasons.push(
+      `Strong live defense (${defenseScore}/100) supports clearing process flag for review.`
+    );
+  }
+  trustScore = Math.max(0, Math.min(100, trustScore));
+
+  const status = clearedByDefense
+    ? 'cleared'
+    : trustScore < 80 || flags.includes('multiple_paste_bursts') || flags.includes('large_paste_burst')
+    ? 'flagged'
+    : 'verified';
+
+  const trustSignals = {
+    status,
+    trustScore,
+    cadenceProfile: cadence.cadenceProfile || 'organic',
+    flags,
+    reasons,
+    reviewRecommendation: clearedByDefense
+      ? 'Cleared after live defense'
+      : status === 'flagged'
+      ? 'Send to Reviewer Console'
+      : 'Auto-verified',
+    clearedByDefense,
+  };
+
+  return { skillSignals, trustSignals };
+}
+
+export function loadAssessmentSession() {
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveAssessmentSession(patch) {
+  try {
+    const next = { ...loadAssessmentSession(), ...patch };
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(next));
+    return next;
+  } catch {
+    return patch;
+  }
+}
+
+export async function fetchBackendHealth() {
+  try {
+    const res = await fetch(`${API_BASE_URL}/health`, {
+      signal: AbortSignal.timeout(2500),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } catch {
+    return {
+      ok: false,
+      judge0: { configured: false, mode: 'offline' },
+      ai: { configured: false, provider: 'gemini' },
+    };
+  }
+}
+
 export async function fetchTaskBrief(taskId = 'task-fastapi-001') {
-  // FastAPI placeholder: GET ${API_BASE_URL}/tasks/${taskId}
   await delay(80);
   if (taskId === TASK_BRIEF.id) return TASK_BRIEF;
   return TASK_BRIEF;
 }
 
 export async function fetchCandidates() {
-  // FastAPI placeholder: GET ${API_BASE_URL}/recruiter/blind-shortlist
   await delay(100);
   return CANDIDATES;
 }
 
 export async function fetchVivaQuestions() {
-  // FastAPI placeholder: GET ${API_BASE_URL}/viva/questions
   await delay(80);
   return VIVA_QUESTIONS;
 }
@@ -31,14 +247,10 @@ export async function fetchShortlistCutoff() {
   return SHORTLIST_CUTOFF;
 }
 
-/**
- * Simulates Judge0 hidden unit tests against the candidate's Python FastAPI code.
- * FastAPI placeholder: POST ${API_BASE_URL}/submissions/run
- */
-export async function runHiddenTests({ taskId, code, telemetryLogs }) {
-  await delay(650);
-
-  const normalized = code || '';
+function runLocalMockTests({ taskId, code, telemetryLogs, fallbackReason }) {
+  const full = code || '';
+  const fnIdx = full.indexOf('def get_invoice_summary');
+  const normalized = fnIdx !== -1 ? full.slice(fnIdx) : full;
   const has404Check =
     /HTTPException\s*\(/.test(normalized) &&
     /404/.test(normalized) &&
@@ -93,24 +305,223 @@ export async function runHiddenTests({ taskId, code, telemetryLogs }) {
     {
       id: 't5',
       name: 'Rounding precision & response schema check',
-      passed: hasSchemaKeys && /round\s*\(/.test(normalized),
+      passed: filtersPaid && hasSchemaKeys && /round\s*\(/.test(normalized),
       detail:
-        hasSchemaKeys && /round\s*\(/.test(normalized)
+        filtersPaid && hasSchemaKeys && /round\s*\(/.test(normalized)
           ? 'All 4 required keys present with 2-decimal rounding'
-          : 'Ensure all schema keys exist and currency values use round(..., 2)',
+          : 'Ensure non-paid invoices are excluded, all 4 keys exist, and round(..., 2) is used',
     },
   ];
 
   const passedCount = results.filter((t) => t.passed).length;
-  const flaggedPastes = telemetryLogs?.flaggedPastes || 0;
+  const { codingScore, breakdown } = computeLocalCodingScore(results);
+  const cadenceAnalysis = analyzeLocalTelemetry(telemetryLogs, codingScore);
+  const { skillSignals, trustSignals } = buildLocalSignals(results, cadenceAnalysis);
 
   return {
     taskId,
     submittedAt: new Date().toISOString(),
     passedCount,
     totalCount: results.length,
+    codingScore,
+    scoreBreakdown: breakdown,
     results,
-    trustSignal: flaggedPastes > 0 ? 'flagged' : 'verified',
+    cadenceAnalysis,
+    skillSignals,
+    trustSignals,
+    trustSignal: trustSignals.status,
     submissionId: `SUB-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
+    engine: 'local-simulator',
+    judge0Mode: 'mock-fallback',
+    judge0Token: null,
+    executionTime: null,
+    memoryKb: null,
+    status: 'Simulated',
+    stderr: null,
+    fallbackReason: fallbackReason || null,
   };
+}
+
+/**
+ * Runs hidden unit tests via FastAPI -> Judge0 CE + coding score + telemetry signals.
+ * Falls back to local computation if the backend is unreachable.
+ */
+export async function runHiddenTests({ taskId, code, telemetryLogs }) {
+  try {
+    const res = await fetch(`${API_BASE_URL}/submissions/run`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ taskId, code, telemetryLogs }),
+      signal: AbortSignal.timeout(25000),
+    });
+    if (!res.ok) throw new Error(`Backend HTTP ${res.status}`);
+    const report = await res.json();
+    saveAssessmentSession({ code, telemetryLogs, testReport: report });
+    return report;
+  } catch (err) {
+    await delay(400);
+    const report = runLocalMockTests({
+      taskId,
+      code,
+      telemetryLogs,
+      fallbackReason: err?.message || 'Backend unreachable',
+    });
+    saveAssessmentSession({ code, telemetryLogs, testReport: report });
+    return report;
+  }
+}
+
+/**
+ * Generates tailored "Defend Your Work" viva questions via FastAPI -> Gemini AI.
+ */
+export async function generateVivaQuestions({
+  taskId = 'task-fastapi-001',
+  code,
+  testReport,
+  telemetryLogs,
+  previousQuestions = [],
+  lang = 'en',
+}) {
+  try {
+    const res = await fetch(`${API_BASE_URL}/viva/questions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        taskId,
+        code: code || TASK_BRIEF.starterCode,
+        testResults: testReport?.results || [],
+        telemetryLogs: telemetryLogs || {},
+        previousQuestions,
+        lang,
+      }),
+      signal: AbortSignal.timeout(45000),
+    });
+    if (!res.ok) throw new Error(`Backend HTTP ${res.status}`);
+    return await res.json();
+  } catch (err) {
+    await delay(150);
+    return {
+      engine: 'local-fallback',
+      model: null,
+      questions: VIVA_QUESTIONS.map((q, idx) => ({
+        id: q.id,
+        focus: idx === 0 ? 'Error handling (HTTP 404)' : 'Edge-case filtering',
+        prompt: q.prompt[lang] || q.prompt.en,
+      })),
+      note: `Backend unreachable (${err?.message || 'offline'}) — using built-in viva questions.`,
+    };
+  }
+}
+
+/**
+ * Evaluates candidate's viva answers via FastAPI -> Gemini AI and refreshes
+ * combined rubric score + skill & trust signals.
+ */
+export async function evaluateVivaAnswers({
+  taskId = 'task-fastapi-001',
+  code,
+  testReport,
+  telemetryLogs,
+  questions,
+  answers,
+  lang = 'en',
+}) {
+  try {
+    const res = await fetch(`${API_BASE_URL}/viva/evaluate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        taskId,
+        code: code || TASK_BRIEF.starterCode,
+        questions,
+        answers,
+        testResults: testReport?.results || [],
+        telemetryLogs: telemetryLogs || {},
+        codingScore: testReport?.codingScore ?? null,
+        lang,
+      }),
+      signal: AbortSignal.timeout(45000),
+    });
+    if (!res.ok) throw new Error(`Backend HTTP ${res.status}`);
+    const result = await res.json();
+    saveAssessmentSession({ vivaResult: result });
+    return result;
+  } catch (err) {
+    await delay(300);
+    const keywords = [
+      'keyerror',
+      '404',
+      'httpexception',
+      '500',
+      'paid',
+      'status',
+      'refunded',
+      'zerodivision',
+      'empty',
+      'round',
+      'if',
+      'else',
+      '0.0',
+      'filter',
+    ];
+    const feedback = questions.map((q) => {
+      const ans = (answers[q.id] || '').trim();
+      const lower = ans.toLowerCase();
+      const hits = keywords.filter((kw) => lower.includes(kw)).length;
+      const words = ans ? ans.split(/\s+/).length : 0;
+      const score =
+        words === 0 ? 0 : Math.min(100, Math.max(35, 30 + hits * 14 + Math.min(words, 30)));
+      return {
+        id: q.id,
+        score,
+        strengths:
+          words === 0
+            ? 'No answer provided.'
+            : hits >= 2
+            ? 'Referenced concrete FastAPI / edge-case concepts.'
+            : 'Provided an explanation of the solution behavior.',
+        gaps:
+          hits < 2
+            ? 'Mention exact status codes (404 vs 500) and empty-list guards.'
+            : 'Clear reasoning; consider mentioning rounding precision too.',
+        followUp: 'How would your endpoint handle malformed invoice amounts?',
+      };
+    });
+    const defenseScore = feedback.length
+      ? Math.round(feedback.reduce((sum, f) => sum + f.score, 0) / feedback.length)
+      : 0;
+    const codingScore =
+      testReport?.codingScore ?? computeLocalCodingScore(testReport?.results || []).codingScore;
+    const combinedRubricScore = Math.round(codingScore * 0.65 + defenseScore * 0.35);
+    const cadenceAnalysis = analyzeLocalTelemetry(telemetryLogs, codingScore);
+    const { skillSignals, trustSignals } = buildLocalSignals(
+      testReport?.results || [],
+      cadenceAnalysis,
+      defenseScore
+    );
+
+    const result = {
+      engine: 'local-fallback',
+      model: null,
+      codingScore,
+      defenseScore,
+      defenseRating:
+        defenseScore >= 80
+          ? 'Strong defense'
+          : defenseScore >= 60
+          ? 'Solid defense'
+          : defenseScore >= 40
+          ? 'Partial defense'
+          : 'Needs follow-up',
+      combinedRubricScore,
+      vivaSummary: `Candidate scored ${defenseScore}/100 on the written defense and ${codingScore}/100 on weighted coding tests (backend offline — local rubric fallback).`,
+      feedback,
+      cadenceAnalysis,
+      skillSignals,
+      trustSignals,
+      fallbackReason: err?.message || 'Backend unreachable',
+    };
+    saveAssessmentSession({ vivaResult: result });
+    return result;
+  }
 }
