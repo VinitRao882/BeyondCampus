@@ -43,29 +43,349 @@
   font-family: var(--font-serif-note);
 }
 
-/* High-contrast modular dashboard surface tokens */
+/* ============================================================
+   Apple Liquid Glass Material System (Light & Dark parity)
+   Modeled on frosted capsule pills with specular top/bottom rims
+   ============================================================ */
+
+/* Subtle ambient light pools behind glass so backdrop blur refracts depth */
+.lg-backdrop {
+  background-color: #e9edf2;
+  background-image:
+    radial-gradient(ellipse 56% 44% at 18% 8%, rgba(16, 185, 129, 0.14), transparent 65%),
+    radial-gradient(ellipse 48% 40% at 86% 16%, rgba(56, 189, 248, 0.12), transparent 65%),
+    radial-gradient(ellipse 52% 44% at 72% 88%, rgba(245, 158, 11, 0.1), transparent 65%),
+    radial-gradient(ellipse 46% 36% at 14% 86%, rgba(255, 255, 255, 0.72), transparent 62%);
+}
+
+html.dark .lg-backdrop {
+  background-color: #08090c;
+  background-image:
+    radial-gradient(ellipse 54% 42% at 16% 6%, rgba(16, 185, 129, 0.16), transparent 64%),
+    radial-gradient(ellipse 46% 40% at 86% 18%, rgba(56, 189, 248, 0.12), transparent 62%),
+    radial-gradient(ellipse 48% 42% at 68% 92%, rgba(245, 158, 11, 0.09), transparent 64%),
+    radial-gradient(ellipse 56% 36% at 50% 42%, rgba(255, 255, 255, 0.035), transparent 70%);
+}
+
+/* Frosted Liquid Glass header / sidebar / footer chrome */
+.lg-chrome {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(244, 246, 249, 0.62) 100%
+  );
+  backdrop-filter: blur(24px) saturate(170%);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  border-color: rgba(15, 23, 42, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+html.dark .lg-chrome {
+  background: linear-gradient(
+    180deg,
+    rgba(26, 27, 32, 0.68) 0%,
+    rgba(16, 17, 21, 0.62) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* Translucent Liquid Glass pill button (reference capsule aesthetic) */
+.lg-pill {
+  border-radius: 9999px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.82) 0%,
+    rgba(241, 245, 249, 0.62) 100%
+  );
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  color: #0f172a;
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.06),
+    0 2px 8px -2px rgba(15, 23, 42, 0.08);
+  transition:
+    background 160ms var(--ease-ui),
+    border-color 160ms var(--ease-ui),
+    box-shadow 160ms var(--ease-ui),
+    transform 120ms var(--ease-ui),
+    color 160ms var(--ease-ui);
+}
+
+.lg-pill:hover {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.94) 0%,
+    rgba(248, 250, 252, 0.8) 100%
+  );
+  border-color: rgba(15, 23, 42, 0.2);
+}
+
+.lg-pill:active {
+  transform: scale(0.97);
+}
+
+html.dark .lg-pill {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.07) 48%,
+    rgba(255, 255, 255, 0.05) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f4f4f5;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.05),
+    0 4px 14px -4px rgba(0, 0, 0, 0.55);
+}
+
+html.dark .lg-pill:hover {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.2) 0%,
+    rgba(255, 255, 255, 0.11) 50%,
+    rgba(255, 255, 255, 0.08) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.26);
+}
+
+/* Primary emerald Liquid Glass pill */
+.lg-pill-primary {
+  border-radius: 9999px;
+  background: linear-gradient(
+    180deg,
+    rgba(16, 185, 129, 0.96) 0%,
+    rgba(5, 150, 105, 0.94) 100%
+  );
+  border: 1px solid rgba(6, 95, 70, 0.35);
+  color: #ffffff;
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -1px 0 rgba(4, 120, 87, 0.4),
+    0 4px 14px -4px rgba(5, 150, 105, 0.42);
+  transition:
+    filter 160ms var(--ease-ui),
+    box-shadow 160ms var(--ease-ui),
+    transform 120ms var(--ease-ui);
+}
+
+.lg-pill-primary:hover {
+  filter: brightness(1.06);
+}
+
+.lg-pill-primary:active {
+  transform: scale(0.97);
+}
+
+html.dark .lg-pill-primary {
+  background: linear-gradient(
+    180deg,
+    rgba(52, 211, 153, 0.92) 0%,
+    rgba(16, 185, 129, 0.88) 100%
+  );
+  border: 1px solid rgba(167, 243, 208, 0.42);
+  color: #052e16;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.52),
+    inset 0 -1px 0 rgba(5, 150, 105, 0.4),
+    0 6px 20px -6px rgba(16, 185, 129, 0.45);
+}
+
+/* High-contrast monochrome Liquid Glass pill (e.g. Hero CTA / Demo button) */
+.lg-pill-dark {
+  border-radius: 9999px;
+  background: linear-gradient(
+    180deg,
+    rgba(39, 39, 42, 0.94) 0%,
+    rgba(9, 9, 11, 0.96) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #fafafa;
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.4),
+    0 6px 18px -6px rgba(0, 0, 0, 0.45);
+  transition:
+    filter 160ms var(--ease-ui),
+    transform 120ms var(--ease-ui);
+}
+
+.lg-pill-dark:hover {
+  filter: brightness(1.12);
+}
+
+.lg-pill-dark:active {
+  transform: scale(0.97);
+}
+
+html.dark .lg-pill-dark {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.95) 0%,
+    rgba(228, 228, 231, 0.9) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  color: #09090b;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.12),
+    0 6px 22px -6px rgba(255, 255, 255, 0.18);
+}
+
+/* Split glass capsule container (modeled on the hairline-divided reference pill) */
+.lg-group {
+  border-radius: 9999px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(235, 239, 244, 0.58) 100%
+  );
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.05),
+    0 2px 8px -2px rgba(15, 23, 42, 0.06);
+}
+
+html.dark .lg-group {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.12) 0%,
+    rgba(255, 255, 255, 0.05) 55%,
+    rgba(0, 0, 0, 0.16) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.04),
+    0 4px 12px -4px rgba(0, 0, 0, 0.5);
+}
+
+.lg-divider {
+  width: 1px;
+  align-self: stretch;
+  margin-block: 5px;
+  background-color: rgba(15, 23, 42, 0.14);
+}
+
+html.dark .lg-divider {
+  background-color: rgba(255, 255, 255, 0.18);
+}
+
+/* Liquid Glass semantic pills (Console actions & status) */
+.lg-pill-sky {
+  border-radius: 9999px;
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.22) 0%, rgba(2, 132, 199, 0.12) 100%);
+  border: 1px solid rgba(2, 132, 199, 0.35);
+  color: #0369a1;
+  backdrop-filter: blur(16px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  transition: filter 160ms var(--ease-ui), transform 120ms var(--ease-ui);
+}
+.lg-pill-sky:hover { filter: brightness(1.06); }
+.lg-pill-sky:active { transform: scale(0.97); }
+html.dark .lg-pill-sky {
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.26) 0%, rgba(56, 189, 248, 0.1) 100%);
+  border-color: rgba(125, 211, 252, 0.35);
+  color: #bae6fd;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.lg-pill-amber {
+  border-radius: 9999px;
+  background: linear-gradient(180deg, rgba(251, 191, 36, 0.24) 0%, rgba(217, 119, 6, 0.12) 100%);
+  border: 1px solid rgba(217, 119, 6, 0.35);
+  color: #b45309;
+  backdrop-filter: blur(16px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  transition: filter 160ms var(--ease-ui), transform 120ms var(--ease-ui);
+}
+.lg-pill-amber:hover { filter: brightness(1.06); }
+.lg-pill-amber:active { transform: scale(0.97); }
+html.dark .lg-pill-amber {
+  background: linear-gradient(180deg, rgba(245, 158, 11, 0.26) 0%, rgba(245, 158, 11, 0.1) 100%);
+  border-color: rgba(253, 230, 138, 0.32);
+  color: #fde68a;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+/* Liquid Glass surface card (also upgrades .bc-dash-card automatically) */
+.lg-card,
 .bc-dash-card {
-  background-color: #ffffff;
-  border: 1px solid #c8cdd5;
+  background: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.84) 0%,
+    rgba(248, 250, 252, 0.68) 100%
+  );
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  backdrop-filter: blur(22px) saturate(155%);
+  -webkit-backdrop-filter: blur(22px) saturate(155%);
   box-shadow:
-    0 1px 3px rgba(15, 23, 42, 0.08),
-    0 1px 2px rgba(15, 23, 42, 0.05);
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.05),
+    0 10px 30px -16px rgba(15, 23, 42, 0.14);
 }
 
+.lg-card:hover,
 .bc-dash-card:hover {
-  border-color: #9ca3af;
+  border-color: rgba(15, 23, 42, 0.2);
 }
 
+html.dark .lg-card,
 html.dark .bc-dash-card {
-  background-color: #17171c;
-  border: 1px solid #303038;
+  background: linear-gradient(
+    160deg,
+    rgba(38, 40, 48, 0.62) 0%,
+    rgba(20, 21, 26, 0.56) 55%,
+    rgba(16, 17, 22, 0.62) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.13);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 6px 20px -12px rgba(0, 0, 0, 0.8);
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.04),
+    0 14px 36px -18px rgba(0, 0, 0, 0.82);
 }
 
+html.dark .lg-card:hover,
 html.dark .bc-dash-card:hover {
-  border-color: #454552;
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+/* Recessed Liquid Glass well / inner tile */
+.lg-well {
+  background: rgba(241, 245, 249, 0.64);
+  border: 1px solid rgba(15, 23, 42, 0.09);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+html.dark .lg-well {
+  background: rgba(10, 11, 15, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+/* Liquid Glass text input */
+.lg-input {
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+html.dark .lg-input {
+  background: rgba(12, 13, 18, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 html[lang="hi"] .font-display,

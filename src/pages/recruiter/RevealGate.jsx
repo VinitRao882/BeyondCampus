@@ -16,7 +16,7 @@ export default function RevealGate() {
 
   return (
     <div className="mx-auto max-w-[1040px] px-4 py-6 sm:px-6 lg:px-8">
-      <section className="bc-enter rounded-xl border border-[#E4E4E7] bg-white p-6 dark:border-[#222226] dark:bg-[#141417]">
+      <section className="bc-enter lg-card rounded-2xl p-6">
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E4E4E7] pb-5 dark:border-[#222226]">
           <div>
             <h1 className="flex items-center gap-2 text-2xl font-medium tracking-[-0.02em] text-[#18181B] dark:text-[#F4F4F5]">
@@ -39,7 +39,7 @@ export default function RevealGate() {
               setRevealed((prev) => !prev);
             }}
             disabled={!revealed && !confirmedLock}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#18181B] px-4 text-xs font-medium text-white transition-colors hover:bg-[#27272A] disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[#F4F4F5] dark:text-[#0A0A0B] dark:hover:bg-white"
+            className="lg-pill-primary inline-flex h-9 items-center gap-1.5 px-5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40"
           >
             {revealed ? (
               <>

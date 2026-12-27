@@ -359,7 +359,7 @@ export default function InteractiveGridBg({ containerRef }) {
         >
           <div
             style={{ animationDelay: delay }}
-            className={`${anim} flex ${size} items-center justify-center rounded-2xl border border-[#E4E4E7] bg-white/80 backdrop-blur-sm dark:border-[#222226] dark:bg-[#141417]/80`}
+            className={`${anim} lg-card flex ${size} items-center justify-center rounded-full`}
           >
             <Icon className={`${iconSize} ${accent}`} strokeWidth={1.5} />
           </div>

@@ -103,7 +103,7 @@ export default function Console() {
 
       <div className="bc-enter bc-delay-1 mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Queue */}
-        <section className="rounded-xl border border-[#E4E4E7] bg-white p-5 lg:col-span-4 dark:border-[#222226] dark:bg-[#141417]">
+        <section className="lg-card rounded-2xl p-5 lg:col-span-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-[13px] font-medium text-[#18181B] dark:text-[#F4F4F5]">
               Review queue
@@ -146,7 +146,7 @@ export default function Console() {
 
         {/* Detail */}
         {activeCandidate && (
-          <section className="rounded-xl border border-[#E4E4E7] bg-white p-6 lg:col-span-8 dark:border-[#222226] dark:bg-[#141417]">
+          <section className="lg-card rounded-2xl p-6 lg:col-span-8">
             <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E4E4E7] pb-4 dark:border-[#222226]">
               <div className="flex items-center gap-3.5">
                 <ScoreRing
@@ -257,7 +257,7 @@ export default function Console() {
                 <button
                   type="button"
                   onClick={() => handleDecision(activeCandidate.id, 'cleared')}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#0284C7]/30 bg-[#0284C7]/10 px-3 text-xs font-medium text-[#0369A1] hover:bg-[#0284C7]/15 dark:border-[#38BDF8]/30 dark:bg-[#38BDF8]/10 dark:text-[#7DD3FC]"
+                  className="lg-pill-sky inline-flex h-8 items-center gap-1.5 px-3.5 text-xs font-semibold"
                 >
                   <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
                   <span>Clear flag</span>
@@ -265,7 +265,7 @@ export default function Console() {
                 <button
                   type="button"
                   onClick={() => handleDecision(activeCandidate.id, 'flagged')}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#D97706]/30 bg-[#D97706]/10 px-3 text-xs font-medium text-[#B45309] hover:bg-[#D97706]/15 dark:border-[#F59E0B]/30 dark:bg-[#F59E0B]/10 dark:text-[#FBBF24]"
+                  className="lg-pill-amber inline-flex h-8 items-center gap-1.5 px-3.5 text-xs font-semibold"
                 >
                   <AlertTriangle className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
                   <span>Uphold flag</span>
@@ -273,7 +273,7 @@ export default function Console() {
                 <button
                   type="button"
                   onClick={() => handleDecision(activeCandidate.id, 'verified')}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#059669] px-3 text-xs font-medium text-white hover:bg-[#047857] dark:bg-[#10B981] dark:text-[#0A0A0B]"
+                  className="lg-pill-primary inline-flex h-8 items-center gap-1.5 px-3.5 text-xs font-semibold"
                 >
                   <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
                   <span>Verify</span>

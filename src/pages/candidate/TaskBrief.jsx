@@ -48,7 +48,7 @@ export default function TaskBrief() {
     <div className="mx-auto max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8">
       <StepRail current="task" />
 
-      <section className="bc-enter rounded-xl border border-[#E4E4E7] bg-white p-6 dark:border-[#222226] dark:bg-[#141417]">
+      <section className="bc-enter lg-card rounded-2xl p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#059669]/25 bg-[#059669]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#047857] dark:border-[#10B981]/25 dark:bg-[#10B981]/10 dark:text-[#34D399]">
@@ -112,8 +112,8 @@ export default function TaskBrief() {
       </section>
 
       <div className="bc-enter bc-delay-1 mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-        <section className="rounded-xl border border-[#E4E4E7] bg-white p-5 dark:border-[#222226] dark:bg-[#141417]">
-          <h2 className="text-[13px] font-medium text-[#18181B] dark:text-[#F4F4F5]">
+        <section className="lg-card rounded-2xl p-5">
+          <h2 className="font-display text-[14px] font-semibold text-[#09090B] dark:text-[#FAFAFA]">
             {t.task.requirementsTitle}
           </h2>
           <ul className="mt-4 space-y-3">
@@ -133,8 +133,8 @@ export default function TaskBrief() {
           </ul>
         </section>
 
-        <section className="rounded-xl border border-[#E4E4E7] bg-white p-5 dark:border-[#222226] dark:bg-[#141417]">
-          <h2 className="text-[13px] font-medium text-[#18181B] dark:text-[#F4F4F5]">
+        <section className="lg-card rounded-2xl p-5">
+          <h2 className="font-display text-[14px] font-semibold text-[#09090B] dark:text-[#FAFAFA]">
             {t.task.hiddenTestsTitle}
           </h2>
           <ul className="mt-4 space-y-2">
@@ -153,14 +153,14 @@ export default function TaskBrief() {
         </section>
       </div>
 
-      <div className="bc-enter bc-delay-2 mt-4 flex flex-col items-start justify-between gap-4 rounded-xl border border-[#E4E4E7] bg-white p-5 sm:flex-row sm:items-center dark:border-[#222226] dark:bg-[#141417]">
-        <p className="flex items-start gap-2.5 text-[13px] text-[#64748B] dark:text-[#8A8A93]">
+      <div className="bc-enter bc-delay-2 lg-card mt-4 flex flex-col items-start justify-between gap-4 rounded-2xl p-5 sm:flex-row sm:items-center">
+        <p className="flex items-start gap-2.5 text-[13px] text-[#3F3F46] dark:text-[#C4C4CE]">
           <Database className="mt-0.5 h-4 w-4 shrink-0 text-[#059669] dark:text-[#10B981]" strokeWidth={1.5} aria-hidden="true" />
           <span>{t.task.offlineNote}</span>
         </p>
         <Link
           to="/candidate/workspace"
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#18181B] px-5 text-xs font-medium text-white transition-colors hover:bg-[#27272A] dark:bg-[#F4F4F5] dark:text-[#0A0A0B] dark:hover:bg-white"
+          className="lg-pill-primary inline-flex h-9 shrink-0 items-center gap-1.5 px-5 text-xs font-semibold"
         >
           <span>{t.task.openWorkspace}</span>
           <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />

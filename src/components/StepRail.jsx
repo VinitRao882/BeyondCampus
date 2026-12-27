@@ -18,7 +18,7 @@ export default function StepRail({ current }) {
   return (
     <nav
       aria-label="Candidate assessment progress"
-      className="mb-5 rounded-xl border border-[#E4E4E7] bg-white px-5 py-3.5 dark:border-[#222226] dark:bg-[#141417]"
+      className="lg-card mb-5 rounded-2xl px-5 py-3.5"
     >
       <div className="relative flex items-center justify-between gap-2">
         <div

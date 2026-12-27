@@ -29,7 +29,7 @@ export default function Comparison() {
 
         <Link
           to="/recruiter/reveal"
-          className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#18181B] px-4 text-xs font-medium text-white hover:bg-[#27272A] dark:bg-[#F4F4F5] dark:text-[#0A0A0B] dark:hover:bg-white"
+          className="lg-pill-dark inline-flex h-9 items-center gap-1.5 px-4 text-xs font-semibold"
         >
           <Lock className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
           <span>Open Reveal Gate</span>
@@ -147,7 +147,7 @@ export default function Comparison() {
       </section>
 
       {/* Hairline Comparison Matrix */}
-      <section className="bc-enter bc-delay-1 mt-4 overflow-hidden rounded-xl border border-[#E4E4E7] bg-white dark:border-[#222226] dark:bg-[#141417]">
+      <section className="bc-enter bc-delay-1 lg-card mt-4 overflow-hidden rounded-2xl">
         <div className="border-b border-[#E4E4E7] px-5 py-3.5 dark:border-[#222226]">
           <h2 className="text-[13px] font-medium text-[#18181B] dark:text-[#F4F4F5]">
             Comparison matrix

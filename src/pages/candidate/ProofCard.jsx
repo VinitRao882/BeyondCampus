@@ -170,7 +170,7 @@ export default function ProofCard() {
 
       <StepRail current="proof" />
 
-      <article className="bc-enter overflow-hidden rounded-xl border border-[#E4E4E7] bg-white dark:border-[#222226] dark:bg-[#141417]">
+      <article className="bc-enter lg-card overflow-hidden rounded-[22px]">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E4E7] bg-[#F6F6F7] px-6 py-3.5 dark:border-[#222226] dark:bg-[#111113]">
           <div className="flex items-center gap-2.5 text-xs font-medium text-[#18181B] dark:text-[#F4F4F5]">
             <BrandLogo size="sm" showDivider />
@@ -249,7 +249,7 @@ export default function ProofCard() {
               <button
                 type="button"
                 onClick={handleVerify}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#059669] px-4 text-xs font-medium text-white transition-colors hover:bg-[#047857] dark:bg-[#10B981] dark:text-[#0A0A0B] dark:hover:bg-[#34D399]"
+                className="lg-pill-primary inline-flex h-9 items-center gap-1.5 px-4 text-xs font-semibold"
               >
                 <Fingerprint className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
                 <span>
@@ -259,7 +259,7 @@ export default function ProofCard() {
               <button
                 type="button"
                 onClick={handleCopy}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#E4E4E7] bg-white px-4 text-xs font-medium text-[#18181B] transition-colors hover:bg-[#F6F6F7] dark:border-[#222226] dark:bg-[#1A1A1F] dark:text-[#F4F4F5] dark:hover:bg-[#222226]"
+                className="lg-pill inline-flex h-9 items-center gap-1.5 px-4 text-xs font-medium"
               >
                 {copied ? (
                   <>

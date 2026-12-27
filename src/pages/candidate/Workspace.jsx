@@ -246,7 +246,7 @@ export default function Workspace() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Left: Code Editor & Test Results */}
         <section className="flex flex-col gap-4 lg:col-span-8">
-          <div className="overflow-hidden rounded-xl border border-[#E4E4E7] bg-white dark:border-[#222226] dark:bg-[#141417]">
+          <div className="lg-card overflow-hidden rounded-2xl">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E4E7] bg-[#F6F6F7] px-4 py-2.5 dark:border-[#222226] dark:bg-[#111113]">
               <div className="flex items-center gap-2">
                 <span className="font-mono-tabular text-xs font-medium text-[#18181B] dark:text-[#F4F4F5]">
@@ -261,15 +261,15 @@ export default function Workspace() {
                 <button
                   type="button"
                   onClick={() => setShowHint((prev) => !prev)}
-                  className="inline-flex h-7 items-center gap-1.5 rounded-md border border-[#E4E4E7] bg-white px-2.5 text-[11px] font-medium text-[#64748B] transition-colors hover:text-[#18181B] dark:border-[#222226] dark:bg-[#141417] dark:text-[#8A8A93] dark:hover:text-[#F4F4F5]"
+                  className="lg-pill inline-flex h-7 items-center gap-1.5 px-3 text-[11px] font-medium"
                 >
-                  <Lightbulb className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
+                  <Lightbulb className="h-3 w-3" strokeWidth={1.6} aria-hidden="true" />
                   <span>{showHint ? t.workspace.hideHint : t.workspace.hintToggle}</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleReset}
-                  className="inline-flex h-7 items-center gap-1.5 rounded-md border border-[#E4E4E7] bg-white px-2.5 text-[11px] font-medium text-[#64748B] transition-colors hover:text-[#18181B] dark:border-[#222226] dark:bg-[#141417] dark:text-[#8A8A93] dark:hover:text-[#F4F4F5]"
+                  className="lg-pill inline-flex h-7 items-center gap-1.5 px-3 text-[11px] font-medium"
                 >
                   <RotateCcw className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
                   <span>{t.workspace.resetCode}</span>
@@ -347,7 +347,7 @@ export default function Workspace() {
                 type="button"
                 onClick={handleRunAndSubmit}
                 disabled={running}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#059669] px-4 text-xs font-medium text-white transition-colors hover:bg-[#047857] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#10B981] dark:text-[#0A0A0B] dark:hover:bg-[#34D399]"
+                className="lg-pill-primary inline-flex h-8 items-center gap-1.5 px-4 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {running ? (
                   <>
@@ -463,7 +463,7 @@ export default function Workspace() {
                     <div className="flex justify-end">
                       <Link
                         to="/candidate/viva"
-                        className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#18181B] px-4 text-xs font-medium text-white hover:bg-[#27272A] dark:bg-[#F4F4F5] dark:text-[#0A0A0B] dark:hover:bg-white"
+                        className="lg-pill-dark inline-flex h-8 items-center gap-1.5 px-4 text-xs font-semibold"
                       >
                         <span>{t.workspace.nextViva}</span>
                         <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
@@ -478,9 +478,9 @@ export default function Workspace() {
 
         {/* Right: Modular Proof-of-Process Telemetry Cards */}
         <aside className="flex flex-col gap-4 lg:col-span-4">
-          <div className="rounded-xl border border-[#E4E4E7] bg-white p-5 dark:border-[#222226] dark:bg-[#141417]">
+          <div className="lg-card rounded-2xl p-5">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-xs text-[#64748B] dark:text-[#8A8A93]">
+              <p className="text-xs text-[#64748B] dark:text-[#A1A1AA]">
                 {t.workspace.keystrokesLabel}
               </p>
               <span className="h-1.5 w-1.5 rounded-full bg-[#059669] dark:bg-[#10B981]" aria-hidden="true" />
@@ -504,8 +504,8 @@ export default function Workspace() {
           </div>
 
           <div className="grid grid-cols-2 gap-4">
-            <div className="rounded-xl border border-[#E4E4E7] bg-white p-4 dark:border-[#222226] dark:bg-[#141417]">
-              <p className="text-xs text-[#64748B] dark:text-[#8A8A93]">
+            <div className="lg-card rounded-2xl p-4">
+              <p className="text-xs text-[#64748B] dark:text-[#A1A1AA]">
                 Paste bursts
               </p>
               <p className="font-mono-tabular mt-2 text-[24px] font-medium leading-none text-[#18181B] dark:text-[#F4F4F5]">
@@ -530,8 +530,8 @@ export default function Workspace() {
               </p>
             </div>
 
-            <div className="rounded-xl border border-[#E4E4E7] bg-white p-4 dark:border-[#222226] dark:bg-[#141417]">
-              <p className="text-xs text-[#64748B] dark:text-[#8A8A93]">
+            <div className="lg-card rounded-2xl p-4">
+              <p className="text-xs text-[#64748B] dark:text-[#A1A1AA]">
                 {t.workspace.tabSwitchLabel}
               </p>
               <p className="font-mono-tabular mt-2 text-[24px] font-medium leading-none text-[#18181B] dark:text-[#F4F4F5]">
@@ -553,7 +553,7 @@ export default function Workspace() {
             </div>
           </div>
 
-          <div className="rounded-xl border border-[#E4E4E7] bg-white p-5 dark:border-[#222226] dark:bg-[#141417]">
+          <div className="lg-card rounded-2xl p-5">
             <div className="flex items-center justify-between">
               <h2 className="text-xs font-medium text-[#18181B] dark:text-[#F4F4F5]">
                 Cadence history (30s)

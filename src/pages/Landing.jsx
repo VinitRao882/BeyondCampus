@@ -269,8 +269,8 @@ export default function Landing() {
   };
 
   return (
-    <div className="flex min-h-[calc(100vh-4rem)] flex-col bg-[#F6F6F7] dark:bg-[#0A0A0B]">
-      {/* Hero + Fanned 3-Card Deck with Hairline Grid & Floating Proof Chips */}
+    <div className="flex min-h-[calc(100vh-4rem)] flex-col">
+      {/* Hero + Fanned 3-Card Deck with Hairline Grid & Floating Liquid Glass Proof Chips */}
       <div ref={heroRef} className="relative overflow-x-clip">
         <InteractiveGridBg containerRef={heroRef} />
 
@@ -283,10 +283,10 @@ export default function Landing() {
             <span
               key={label}
               style={{ animationDelay: delay }}
-              className={`${anim} absolute ${pos} inline-flex items-center gap-2.5 rounded-full border border-[#E4E4E7] bg-white/85 px-3.5 py-2 text-xs font-medium text-[#18181B] backdrop-blur-sm dark:border-[#222226] dark:bg-[#141417]/85 dark:text-[#F4F4F5]`}
+              className={`${anim} lg-pill absolute ${pos} inline-flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium`}
             >
               <span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} />
-              <Icon className="h-4 w-4 text-[#64748B] dark:text-[#8A8A93]" strokeWidth={1.5} />
+              <Icon className="h-4 w-4 opacity-75" strokeWidth={1.6} />
               <span className="whitespace-nowrap">{label}</span>
             </span>
           ))}
@@ -299,26 +299,27 @@ export default function Landing() {
             fallback={t.landing.headline}
           />
 
-          <p className="bc-enter bc-delay-1 mx-auto mt-5 max-w-2xl text-[16px] leading-[1.6] text-[#64748B] sm:text-[18px] dark:text-[#8A8A93]">
+          <p className="bc-enter bc-delay-1 mx-auto mt-5 max-w-2xl text-[16px] leading-[1.6] text-[#3F3F46] sm:text-[18px] dark:text-[#C4C4CE]">
             {t.landing.subhead}
           </p>
 
-          <div className="bc-enter bc-delay-2 mt-8 flex flex-col items-center justify-center gap-4">
+          <div className="bc-enter bc-delay-2 mt-8 flex flex-col items-center justify-center gap-3.5 sm:flex-row">
             <Link
               to="/candidate/task"
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#18181B] px-7 text-sm font-medium text-white transition-[background-color,transform] duration-150 hover:bg-[#27272A] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]/40 focus-visible:ring-offset-2 dark:bg-[#F4F4F5] dark:text-[#0A0A0B] dark:hover:bg-white dark:focus-visible:ring-[#10B981]/50 dark:focus-visible:ring-offset-[#0A0A0B]"
+              className="lg-pill-primary inline-flex h-11 items-center justify-center gap-2 px-7 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]/40"
             >
               <span>{t.landing.ctaStart}</span>
+              <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             </Link>
 
             <Link
               to="/recruiter/comparison"
-              className="group inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-sm font-medium text-[#64748B] transition-colors duration-150 hover:text-[#18181B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]/40 dark:text-[#8A8A93] dark:hover:text-[#F4F4F5]"
+              className="lg-pill group inline-flex h-11 items-center gap-1.5 px-6 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]/40"
             >
               <span>{t.landing.ctaCompare}</span>
               <ArrowRight
                 className="h-4 w-4 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1"
-                strokeWidth={1.5}
+                strokeWidth={1.6}
                 aria-hidden="true"
               />
             </Link>
@@ -452,17 +453,17 @@ export default function Landing() {
         </section>
       </div>
 
-      {/* Section 1: How BeyondCampus Works (4-Step Modular Flow Strip) */}
-      <section className="border-t border-[#E4E4E7] bg-white/50 py-16 sm:py-20 dark:border-[#222226] dark:bg-[#111113]/50">
+      {/* Section 1: How BeyondCampus Works (4-Step Liquid Glass Strip) */}
+      <section className="border-t border-black/[0.08] py-16 sm:py-20 dark:border-white/[0.08]">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="max-w-2xl">
-            <p className="text-xs font-medium text-[#059669] dark:text-[#10B981]">
+            <p className="font-mono-tabular text-xs font-semibold text-[#059669] dark:text-[#34D399]">
               {howItWorks.eyebrow}
             </p>
-            <h2 className="mt-2 text-2xl font-medium tracking-[-0.02em] text-[#18181B] sm:text-3xl dark:text-[#F4F4F5]">
+            <h2 className="font-display mt-2 text-2xl font-semibold tracking-[-0.025em] text-[#09090B] sm:text-3xl dark:text-[#FAFAFA]">
               {howItWorks.title}
             </h2>
-            <p className="mt-2 text-sm leading-relaxed text-[#64748B] dark:text-[#8A8A93]">
+            <p className="font-serif-note mt-2 text-[15px] leading-relaxed text-[#3F3F46] dark:text-[#C4C4CE]">
               {howItWorks.subhead}
             </p>
           </div>
@@ -471,24 +472,24 @@ export default function Landing() {
             {howItWorks.steps.map((step, idx) => (
               <div
                 key={step.num}
-                className="group relative flex flex-col rounded-xl border border-[#E4E4E7] bg-white p-5 transition-[border-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-[#D4D4D8] dark:border-[#222226] dark:bg-[#141417] dark:hover:border-[#32323A]"
+                className="lg-card group relative flex flex-col rounded-2xl p-5 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono-tabular inline-flex h-6 items-center rounded border border-[#E4E4E7] bg-[#F6F6F7] px-2 text-[11px] font-medium text-[#18181B] dark:border-[#26262C] dark:bg-[#1A1A1F] dark:text-[#F4F4F5]">
+                  <span className="lg-well font-mono-tabular inline-flex h-6 items-center rounded-full px-2.5 text-[11px] font-semibold text-[#09090B] dark:text-[#FAFAFA]">
                     {step.num}
                   </span>
                   {idx < howItWorks.steps.length - 1 && (
                     <ArrowRight
-                      className="hidden h-3.5 w-3.5 text-[#64748B]/50 lg:block dark:text-[#8A8A93]/50"
-                      strokeWidth={1.5}
+                      className="hidden h-3.5 w-3.5 text-[#64748B]/60 lg:block dark:text-[#A1A1AA]/60"
+                      strokeWidth={1.6}
                       aria-hidden="true"
                     />
                   )}
                 </div>
-                <h3 className="mt-4 text-[15px] font-medium text-[#18181B] dark:text-[#F4F4F5]">
+                <h3 className="font-display mt-4 text-[15px] font-semibold text-[#09090B] dark:text-[#FAFAFA]">
                   {step.title}
                 </h3>
-                <p className="mt-2 text-[13px] leading-relaxed text-[#64748B] dark:text-[#8A8A93]">
+                <p className="mt-2 text-[13px] leading-relaxed text-[#3F3F46] dark:text-[#C4C4CE]">
                   {step.desc}
                 </p>
               </div>
@@ -498,25 +499,25 @@ export default function Landing() {
       </section>
 
       {/* Section 2: Must-Show Demo Preview (Blind vs. Résumé Teaser) */}
-      <section className="border-t border-[#E4E4E7] py-16 sm:py-20 dark:border-[#222226]">
+      <section className="border-t border-black/[0.08] py-16 sm:py-20 dark:border-white/[0.08]">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="overflow-hidden rounded-2xl border border-[#E4E4E7] bg-white dark:border-[#222226] dark:bg-[#141417]">
-            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E4E4E7] bg-[#F6F6F7] px-6 py-5 dark:border-[#222226] dark:bg-[#111113]">
+          <div className="lg-card overflow-hidden rounded-[22px]">
+            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-black/[0.08] px-6 py-5 dark:border-white/[0.1]">
               <div>
-                <p className="text-xs font-medium text-[#0284C7] dark:text-[#38BDF8]">
+                <p className="font-mono-tabular text-xs font-semibold text-[#0284C7] dark:text-[#38BDF8]">
                   {demoPreview.eyebrow}
                 </p>
-                <h2 className="mt-1.5 text-xl font-medium tracking-[-0.02em] text-[#18181B] sm:text-2xl dark:text-[#F4F4F5]">
+                <h2 className="font-display mt-1.5 text-xl font-semibold tracking-[-0.02em] text-[#09090B] sm:text-2xl dark:text-[#FAFAFA]">
                   {demoPreview.title}
                 </h2>
-                <p className="mt-1 text-xs text-[#64748B] dark:text-[#8A8A93]">
+                <p className="mt-1 text-xs text-[#52525B] dark:text-[#A1A1AA]">
                   {demoPreview.role}
                 </p>
               </div>
 
               <Link
                 to="/recruiter/comparison"
-                className="group inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#18181B] px-5 text-xs font-medium text-white transition-colors hover:bg-[#27272A] dark:bg-[#F4F4F5] dark:text-[#0A0A0B] dark:hover:bg-white"
+                className="lg-pill-dark group inline-flex h-9 shrink-0 items-center gap-1.5 px-5 text-xs font-semibold"
               >
                 <span>{demoPreview.cta}</span>
                 <ArrowRight
@@ -527,27 +528,27 @@ export default function Landing() {
               </Link>
             </div>
 
-            <div className="divide-y divide-[#E4E4E7] dark:divide-[#222226]">
+            <div className="divide-y divide-black/[0.07] dark:divide-white/[0.08]">
               {demoPreview.rows.map((row) => (
                 <div
                   key={row.id}
-                  className="flex flex-col justify-between gap-3 px-6 py-4 transition-colors hover:bg-[#F6F6F7]/70 sm:flex-row sm:items-center dark:hover:bg-[#1A1A1F]/40"
+                  className="flex flex-col justify-between gap-3 px-6 py-4 transition-colors hover:bg-white/40 sm:flex-row sm:items-center dark:hover:bg-white/[0.04]"
                 >
                   <div className="flex flex-wrap items-center gap-3">
-                    <span className="font-mono-tabular inline-flex h-7 items-center rounded-md border border-[#E4E4E7] bg-[#F6F6F7] px-2.5 text-xs font-medium text-[#18181B] dark:border-[#26262C] dark:bg-[#1A1A1F] dark:text-[#F4F4F5]">
+                    <span className="lg-well font-mono-tabular inline-flex h-7 items-center rounded-full px-3 text-xs font-semibold text-[#09090B] dark:text-[#FAFAFA]">
                       {row.id}
                     </span>
-                    <span className="text-[13px] text-[#64748B] dark:text-[#8A8A93]">
+                    <span className="text-[13px] text-[#3F3F46] dark:text-[#C4C4CE]">
                       {row.college}
                     </span>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-3 sm:gap-4">
-                    <span className="font-mono-tabular text-xs text-[#18181B] dark:text-[#F4F4F5]">
+                    <span className="font-mono-tabular text-xs font-medium text-[#09090B] dark:text-[#FAFAFA]">
                       {row.meta}
                     </span>
                     <span
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap ${PREVIEW_BADGE_STYLES[row.tone]}`}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap backdrop-blur-md ${PREVIEW_BADGE_STYLES[row.tone]}`}
                     >
                       <span
                         className={`h-1.5 w-1.5 shrink-0 rounded-full ${PREVIEW_DOT_STYLES[row.tone]}`}
@@ -563,35 +564,35 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* Section 3: Built for Real Constraints (3-Column Trust Strip) */}
-      <section className="border-t border-[#E4E4E7] bg-white/50 py-16 sm:py-20 dark:border-[#222226] dark:bg-[#111113]/50">
+      {/* Section 3: Built for Real Constraints (3-Column Liquid Glass Trust Strip) */}
+      <section className="border-t border-black/[0.08] py-16 sm:py-20 dark:border-white/[0.08]">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="mb-8">
-            <p className="text-xs font-medium text-[#64748B] dark:text-[#8A8A93]">
+            <p className="font-mono-tabular text-xs font-semibold text-[#52525B] dark:text-[#A1A1AA]">
               {constraints.eyebrow}
             </p>
-            <h2 className="mt-1.5 text-2xl font-medium tracking-[-0.02em] text-[#18181B] dark:text-[#F4F4F5]">
+            <h2 className="font-display mt-1.5 text-2xl font-semibold tracking-[-0.025em] text-[#09090B] dark:text-[#FAFAFA]">
               {constraints.title}
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 divide-y divide-[#E4E4E7] overflow-hidden rounded-2xl border border-[#E4E4E7] bg-white md:grid-cols-3 md:divide-x md:divide-y-0 dark:divide-[#222226] dark:border-[#222226] dark:bg-[#141417]">
+          <div className="lg-card grid grid-cols-1 divide-y divide-black/[0.07] overflow-hidden rounded-[22px] md:grid-cols-3 md:divide-x md:divide-y-0 dark:divide-white/[0.08]">
             {constraints.items.map((item, idx) => {
               const Icon = constraintIcons[idx] || ShieldCheck;
               return (
                 <div key={item.title} className="flex flex-col p-6">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E4E4E7] bg-[#F6F6F7] text-[#18181B] dark:border-[#26262C] dark:bg-[#1A1A1F] dark:text-[#F4F4F5]">
-                      <Icon className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                    <span className="lg-pill inline-flex h-9 w-9 items-center justify-center">
+                      <Icon className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
                     </span>
-                    <span className="font-mono-tabular text-[11px] text-[#64748B] dark:text-[#8A8A93]">
+                    <span className="lg-well font-mono-tabular rounded-full px-2.5 py-0.5 text-[11px] font-medium text-[#3F3F46] dark:text-[#C4C4CE]">
                       {item.stat}
                     </span>
                   </div>
-                  <h3 className="mt-4 text-[15px] font-medium text-[#18181B] dark:text-[#F4F4F5]">
+                  <h3 className="font-display mt-4 text-[15px] font-semibold text-[#09090B] dark:text-[#FAFAFA]">
                     {item.title}
                   </h3>
-                  <p className="mt-2 text-[13px] leading-relaxed text-[#64748B] dark:text-[#8A8A93]">
+                  <p className="mt-2 text-[13px] leading-relaxed text-[#3F3F46] dark:text-[#C4C4CE]">
                     {item.desc}
                   </p>
                 </div>

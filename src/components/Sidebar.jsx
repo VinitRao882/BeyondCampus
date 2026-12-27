@@ -90,14 +90,14 @@ export default function Sidebar({ open, collapsed = false, onClose, isOnline }) 
   }, [query]);
 
   const linkClass = ({ isActive }) =>
-    `group flex h-8 items-center justify-between gap-2 rounded-lg px-2.5 text-[13px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]/40 dark:focus-visible:ring-[#10B981]/40 ${
+    `group flex h-8 items-center justify-between gap-2 rounded-full px-3 text-[13px] transition-[background,border-color,color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]/40 dark:focus-visible:ring-[#10B981]/40 ${
       isActive
-        ? 'bg-white font-medium text-[#18181B] shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-[#E4E4E7] dark:bg-[#1A1A1F] dark:text-[#F4F4F5] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] dark:ring-[#26262C]'
-        : 'font-normal text-[#64748B] hover:bg-black/[0.03] hover:text-[#18181B] dark:text-[#8A8A93] dark:hover:bg-white/[0.03] dark:hover:text-[#F4F4F5]'
+        ? 'bg-gradient-to-b from-white/95 to-white/75 font-medium text-[#09090B] ring-1 ring-slate-900/10 shadow-[inset_0_1px_0_rgba(255,255,255,1),0_2px_6px_rgba(15,23,42,0.06)] dark:from-white/18 dark:to-white/8 dark:text-[#FAFAFA] dark:ring-white/18 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_2px_8px_rgba(0,0,0,0.35)]'
+        : 'font-normal text-[#52525B] hover:bg-black/[0.04] hover:text-[#09090B] dark:text-[#A1A1AA] dark:hover:bg-white/[0.06] dark:hover:text-[#FAFAFA]'
     }`;
 
   const sidebarBody = (
-    <div className="flex h-full flex-col bg-[#EFEFF1] dark:bg-[#111113]">
+    <div className="lg-chrome flex h-full flex-col border-r-0">
       {/* Brand Row */}
       <div className="flex h-14 shrink-0 items-center justify-between border-b border-[#E4E4E7] px-4 dark:border-[#222226]">
         <Link
@@ -133,7 +133,7 @@ export default function Sidebar({ open, collapsed = false, onClose, isOnline }) 
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search"
             aria-label="Filter navigation"
-            className="h-8 w-full rounded-lg border border-[#E4E4E7] bg-white pl-8 pr-11 text-[13px] text-[#18181B] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#059669]/30 dark:border-[#222226] dark:bg-[#141417] dark:text-[#F4F4F5] dark:placeholder:text-[#8A8A93] dark:focus:ring-[#10B981]/30"
+            className="lg-input h-8 w-full rounded-full pl-8 pr-11 text-[13px] text-[#09090B] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#059669]/35 dark:text-[#FAFAFA] dark:placeholder:text-[#8A8A93] dark:focus:ring-[#10B981]/35"
           />
           <kbd className="font-mono-tabular pointer-events-none absolute right-2 hidden rounded border border-[#E4E4E7] bg-[#F6F6F7] px-1 py-0.5 text-[10px] text-[#64748B] sm:inline-block dark:border-[#2A2A30] dark:bg-[#1A1A1F] dark:text-[#8A8A93]">
             ⌘K
@@ -215,22 +215,22 @@ export default function Sidebar({ open, collapsed = false, onClose, isOnline }) 
               onClick={signOut}
               title="Sign out"
               aria-label="Sign out"
-              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#E4E4E7] text-[#64748B] transition-colors hover:bg-[#EFEFF1] hover:text-[#18181B] dark:border-[#26262C] dark:text-[#8A8A93] dark:hover:bg-[#1A1A1F] dark:hover:text-[#F4F4F5]"
+              className="lg-pill inline-flex h-7 w-7 shrink-0 items-center justify-center"
             >
-              <LogOut className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+              <LogOut className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
             </button>
           </div>
         ) : (
           <Link
             to="/signup"
-            className="flex h-8 w-full items-center justify-center gap-1.5 rounded-lg bg-[#059669] px-3 text-xs font-medium text-white transition-colors hover:bg-[#047857] dark:bg-[#10B981] dark:text-[#0A0A0B] dark:hover:bg-[#34D399]"
+            className="lg-pill-primary flex h-9 w-full items-center justify-center gap-1.5 px-3 text-xs font-semibold"
           >
-            <UserPlus className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
+            <UserPlus className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
             <span>Sign up / Sign in</span>
           </Link>
         )}
 
-        <div className="flex items-center justify-between gap-2 rounded-lg border border-[#E4E4E7] bg-white px-3 py-1.5 dark:border-[#222226] dark:bg-[#141417]">
+        <div className="lg-well flex items-center justify-between gap-2 rounded-full px-3 py-1.5">
           <div className="flex min-w-0 items-center gap-1.5">
             <span
               className={`h-1.5 w-1.5 shrink-0 rounded-full ${

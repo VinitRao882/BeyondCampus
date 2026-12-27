@@ -24,7 +24,7 @@ function LandingTopBar({ isOnline }) {
   const { session } = useAuth();
 
   return (
-    <header className="sticky top-0 z-40 border-b border-transparent bg-[#F6F6F7]/85 backdrop-blur-md dark:bg-[#0A0A0B]/85">
+    <header className="lg-chrome sticky top-0 z-40 border-b">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
         <Link
           to="/"
@@ -38,48 +38,48 @@ function LandingTopBar({ isOnline }) {
           <span
             title={isOnline ? t.status.online : t.status.offline}
             aria-live="polite"
-            className={`hidden h-7 items-center gap-2 rounded-full border px-2.5 text-xs font-medium whitespace-nowrap sm:inline-flex ${
-              isOnline
-                ? 'border-[#E4E4E7] bg-white text-[#64748B] dark:border-[#222226] dark:bg-[#141417] dark:text-[#8A8A93]'
-                : 'border-[#D97706]/40 bg-[#D97706]/10 text-[#92400E] dark:border-[#F59E0B]/30 dark:bg-[#F59E0B]/10 dark:text-[#FCD34D]'
+            className={`hidden h-8 items-center gap-2 px-3 text-xs font-medium whitespace-nowrap sm:inline-flex ${
+              isOnline ? 'lg-pill' : 'lg-pill-amber'
             }`}
           >
             <span
               className={`h-1.5 w-1.5 rounded-full ${
                 isOnline
-                  ? 'bg-[#059669] dark:bg-[#10B981]'
-                  : 'bg-[#D97706] dark:bg-[#F59E0B]'
+                  ? 'bg-[#059669] dark:bg-[#34D399]'
+                  : 'bg-[#D97706] dark:bg-[#FBBF24]'
               }`}
               aria-hidden="true"
             />
             <span>{isOnline ? t.status.online : t.status.savedLocal}</span>
           </span>
 
+          {/* Split Liquid Glass EN | हिं Pill (matching reference divider pill) */}
           <div
             role="group"
             aria-label="Language"
-            className="inline-flex h-7 items-center rounded-md border border-[#E4E4E7] bg-white p-0.5 dark:border-[#222226] dark:bg-[#141417]"
+            className="lg-group inline-flex h-8 items-center p-0.5"
           >
             <button
               type="button"
               onClick={() => setLang('en')}
               aria-pressed={lang === 'en'}
-              className={`inline-flex h-full items-center rounded px-2 text-[11px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]/40 ${
+              className={`inline-flex h-full items-center rounded-full px-2.5 text-[11px] font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]/40 ${
                 lang === 'en'
-                  ? 'bg-[#18181B] text-white dark:bg-[#F4F4F5] dark:text-[#0A0A0B]'
-                  : 'text-[#64748B] hover:text-[#18181B] dark:text-[#8A8A93] dark:hover:text-[#F4F4F5]'
+                  ? 'bg-[#18181B] text-white shadow-xs dark:bg-white/22 dark:text-[#FAFAFA]'
+                  : 'text-[#52525B] hover:text-[#09090B] dark:text-[#A1A1AA] dark:hover:text-[#FAFAFA]'
               }`}
             >
               EN
             </button>
+            <span className="lg-divider" aria-hidden="true" />
             <button
               type="button"
               onClick={() => setLang('hi')}
               aria-pressed={lang === 'hi'}
-              className={`inline-flex h-full items-center rounded px-2 text-[11px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]/40 ${
+              className={`inline-flex h-full items-center rounded-full px-2.5 text-[11px] font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]/40 ${
                 lang === 'hi'
-                  ? 'bg-[#18181B] text-white dark:bg-[#F4F4F5] dark:text-[#0A0A0B]'
-                  : 'text-[#64748B] hover:text-[#18181B] dark:text-[#8A8A93] dark:hover:text-[#F4F4F5]'
+                  ? 'bg-[#18181B] text-white shadow-xs dark:bg-white/22 dark:text-[#FAFAFA]'
+                  : 'text-[#52525B] hover:text-[#09090B] dark:text-[#A1A1AA] dark:hover:text-[#FAFAFA]'
               }`}
             >
               हिं
@@ -97,25 +97,26 @@ function LandingTopBar({ isOnline }) {
                   ? '/recruiter/dashboard'
                   : '/candidate/task'
               }
-              className="hidden h-7 items-center gap-1.5 rounded-full border border-[#059669]/30 bg-[#059669]/10 px-3 text-xs font-medium text-[#047857] whitespace-nowrap sm:inline-flex dark:border-[#10B981]/30 dark:bg-[#10B981]/10 dark:text-[#34D399]"
+              className="lg-pill hidden h-8 items-center gap-1.5 px-3.5 text-xs font-semibold text-[#047857] whitespace-nowrap sm:inline-flex dark:text-[#6EE7B7]"
             >
+              <span className="h-1.5 w-1.5 rounded-full bg-[#059669] dark:bg-[#34D399]" aria-hidden="true" />
               <span className="font-mono-tabular">{session.id}</span>
             </Link>
           ) : (
-            <>
+            <div className="flex items-center gap-2">
               <Link
                 to="/login"
-                className="hidden h-7 items-center rounded-md px-2.5 text-xs font-medium text-[#52525B] whitespace-nowrap transition-colors hover:text-[#09090B] md:inline-flex dark:text-[#A1A1AA] dark:hover:text-[#FAFAFA]"
+                className="lg-pill hidden h-8 items-center px-3.5 text-xs font-medium whitespace-nowrap md:inline-flex"
               >
                 Sign in
               </Link>
               <Link
                 to="/signup"
-                className="inline-flex h-7 items-center rounded-full bg-[#059669] px-3.5 text-xs font-medium text-white whitespace-nowrap transition-colors hover:bg-[#047857] dark:bg-[#10B981] dark:text-[#0A0A0B] dark:hover:bg-[#34D399]"
+                className="lg-pill-primary inline-flex h-8 items-center px-4 text-xs font-semibold whitespace-nowrap"
               >
                 Sign up
               </Link>
-            </>
+            </div>
           )}
         </div>
       </div>
@@ -184,7 +185,7 @@ function AppLayout() {
 
   if (isLanding || isAuthPage) {
     return (
-      <div className="flex min-h-screen flex-col bg-[#F6F6F7] text-[#18181B] dark:bg-[#0A0A0B] dark:text-[#F4F4F5]">
+      <div className="lg-backdrop flex min-h-screen flex-col text-[#09090B] dark:text-[#FAFAFA]">
         <LandingTopBar isOnline={isOnline} />
         <OfflineBanner isOnline={isOnline} />
         <main className="flex-1">
@@ -199,7 +200,7 @@ function AppLayout() {
   }
 
   return (
-    <div className="flex min-h-screen bg-[#EAECEF] text-[#09090B] dark:bg-[#070709] dark:text-[#FAFAFA]">
+    <div className="lg-backdrop flex min-h-screen text-[#09090B] dark:text-[#FAFAFA]">
       <Sidebar
         open={sidebarOpen}
         collapsed={sidebarCollapsed}

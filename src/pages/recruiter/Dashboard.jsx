@@ -98,14 +98,14 @@ export default function Dashboard() {
         <div className="flex flex-wrap items-center gap-2">
           <Link
             to="/recruiter/comparison"
-            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#09090B] px-4 text-xs font-medium text-white transition-colors hover:bg-[#27272A] dark:bg-[#FAFAFA] dark:text-[#09090B] dark:hover:bg-white"
+            className="lg-pill-primary inline-flex h-9 items-center gap-1.5 px-4 text-xs font-semibold"
           >
             <span>3-Candidate Demo</span>
             <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
           </Link>
           <Link
             to="/recruiter/reveal"
-            className="bc-dash-card inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-medium text-[#09090B] transition-colors hover:bg-[#F3F4F6] dark:text-[#FAFAFA] dark:hover:bg-[#202028]"
+            className="lg-pill inline-flex h-9 items-center gap-1.5 px-4 text-xs font-medium"
           >
             <Lock className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
             <span>Reveal Gate</span>
@@ -169,15 +169,15 @@ export default function Dashboard() {
                 />
               </div>
 
-              <div className="inline-flex h-8 items-center rounded-md border border-[#C8CDD5] bg-[#EAECEF] p-0.5 dark:border-[#303038] dark:bg-[#0D0D11]">
+              <div className="lg-group inline-flex h-8 items-center p-0.5">
                 {['all', 'shortlisted', 'verified', 'cleared'].map((opt) => (
                   <button
                     key={opt}
                     type="button"
                     onClick={() => setFilter(opt)}
-                    className={`h-full rounded px-2.5 text-[11px] font-medium capitalize transition-colors ${
+                    className={`h-full rounded-full px-3 text-[11px] font-semibold capitalize transition-colors ${
                       filter === opt
-                        ? 'bg-white text-[#09090B] shadow-xs dark:bg-[#22222A] dark:text-[#FAFAFA]'
+                        ? 'bg-[#18181B] text-white shadow-xs dark:bg-white/22 dark:text-[#FAFAFA]'
                         : 'text-[#52525B] hover:text-[#09090B] dark:text-[#A1A1AA] dark:hover:text-[#FAFAFA]'
                     }`}
                   >

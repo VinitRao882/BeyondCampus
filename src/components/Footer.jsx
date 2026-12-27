@@ -24,7 +24,7 @@ export default function Footer() {
   ];
 
   return (
-    <footer className="relative z-10 border-t border-[#E4E4E7] bg-white dark:border-[#222226] dark:bg-[#111113]">
+    <footer className="lg-chrome relative z-10 border-t">
       <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
         <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-12">
           {/* Left Column: Brand */}
@@ -96,9 +96,9 @@ export default function Footer() {
               <button
                 type="button"
                 onClick={toggleLang}
-                className="inline-flex items-center gap-2 rounded-lg border border-[#E4E4E7] bg-[#F6F6F7] px-3 py-1.5 text-xs font-medium text-[#18181B] transition-colors hover:bg-[#EFEFF1] dark:border-[#222226] dark:bg-[#141417] dark:text-[#F4F4F5] dark:hover:bg-[#1A1A1F]"
+                className="lg-pill inline-flex h-8 items-center gap-2 px-3.5 text-xs font-medium"
               >
-                <Globe className="h-3.5 w-3.5 text-[#64748B] dark:text-[#8A8A93]" strokeWidth={1.5} aria-hidden="true" />
+                <Globe className="h-3.5 w-3.5 opacity-75" strokeWidth={1.6} aria-hidden="true" />
                 <span>
                   {f.langLabel}: {lang === 'en' ? 'EN / हिं' : 'हिं / EN'}
                 </span>
@@ -107,7 +107,7 @@ export default function Footer() {
               <button
                 type="button"
                 onClick={toggleTheme}
-                className="inline-flex items-center gap-2 text-xs text-[#64748B] transition-colors hover:text-[#18181B] dark:text-[#8A8A93] dark:hover:text-[#F4F4F5]"
+                className="lg-pill inline-flex h-8 items-center gap-2 px-3.5 text-xs font-medium"
               >
                 {isDark ? (
                   <Moon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />

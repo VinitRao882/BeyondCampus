@@ -56,7 +56,7 @@ export default function LiveViva() {
       <StepRail current="viva" />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <section className="bc-enter rounded-xl border border-[#E4E4E7] bg-white p-6 lg:col-span-8 dark:border-[#222226] dark:bg-[#141417]">
+        <section className="bc-enter lg-card rounded-2xl p-6 lg:col-span-8">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E4E7] pb-4 dark:border-[#222226]">
             <div className="flex flex-wrap gap-1.5">
               {questions.map((q, idx) => {
@@ -72,10 +72,8 @@ export default function LiveViva() {
                       setRecording(false);
                       setPlayingPrompt(false);
                     }}
-                    className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors ${
-                      isSelected
-                        ? 'border-[#18181B] bg-[#18181B] text-white dark:border-[#F4F4F5] dark:bg-[#F4F4F5] dark:text-[#0A0A0B]'
-                        : 'border-[#E4E4E7] bg-[#F6F6F7] text-[#64748B] hover:text-[#18181B] dark:border-[#222226] dark:bg-[#111113] dark:text-[#8A8A93] dark:hover:text-[#F4F4F5]'
+                    className={`inline-flex h-8 items-center gap-1.5 px-3 text-xs font-semibold transition-colors ${
+                      isSelected ? 'lg-pill-dark' : 'lg-pill'
                     }`}
                   >
                     {answered && (
@@ -134,7 +132,7 @@ export default function LiveViva() {
                       setRecording(false);
                       setPlayingPrompt((p) => !p);
                     }}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#E4E4E7] bg-white px-3 text-xs font-medium text-[#18181B] hover:bg-[#EFEFF1] dark:border-[#222226] dark:bg-[#141417] dark:text-[#F4F4F5] dark:hover:bg-[#1A1A1F]"
+                    className="lg-pill inline-flex h-8 items-center gap-1.5 px-3.5 text-xs font-medium"
                   >
                     {playingPrompt ? (
                       <>
@@ -155,10 +153,10 @@ export default function LiveViva() {
                       setPlayingPrompt(false);
                       setRecording((r) => !r);
                     }}
-                    className={`inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors ${
+                    className={`inline-flex h-8 items-center gap-1.5 px-3.5 text-xs font-semibold ${
                       recording
-                        ? 'bg-[#E11D48] text-white dark:bg-[#F43F5E]'
-                        : 'bg-[#059669] text-white hover:bg-[#047857] dark:bg-[#10B981] dark:text-[#0A0A0B] dark:hover:bg-[#34D399]'
+                        ? 'rounded-full bg-[#E11D48] text-white dark:bg-[#F43F5E]'
+                        : 'lg-pill-primary'
                     }`}
                   >
                     {recording ? (
@@ -217,14 +215,14 @@ export default function LiveViva() {
           <div className="mt-6 flex items-center justify-between gap-2 border-t border-[#E4E4E7] pt-4 dark:border-[#222226]">
             <Link
               to="/candidate/workspace"
-              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#E4E4E7] bg-white px-4 text-xs font-medium text-[#18181B] hover:bg-[#F6F6F7] dark:border-[#222226] dark:bg-[#141417] dark:text-[#F4F4F5] dark:hover:bg-[#1A1A1F]"
+              className="lg-pill inline-flex h-8 items-center gap-1.5 px-4 text-xs font-medium"
             >
               <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
               <span>Workspace</span>
             </Link>
             <Link
               to="/candidate/proof-card"
-              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#18181B] px-4 text-xs font-medium text-white hover:bg-[#27272A] dark:bg-[#F4F4F5] dark:text-[#0A0A0B] dark:hover:bg-white"
+              className="lg-pill-primary inline-flex h-8 items-center gap-1.5 px-4 text-xs font-semibold"
             >
               <span>View Proof Card</span>
               <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
@@ -232,7 +230,7 @@ export default function LiveViva() {
           </div>
         </section>
 
-        <aside className="rounded-xl border border-[#E4E4E7] bg-white p-5 lg:col-span-4 dark:border-[#222226] dark:bg-[#141417]">
+        <aside className="lg-card rounded-2xl p-5 lg:col-span-4">
           <div className="flex items-center gap-2 text-[13px] font-medium text-[#18181B] dark:text-[#F4F4F5]">
             <EyeOff className="h-4 w-4 text-[#64748B] dark:text-[#8A8A93]" strokeWidth={1.5} aria-hidden="true" />
             <span>Redacted transcript</span>

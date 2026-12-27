@@ -140,7 +140,7 @@ export default function Auth({ defaultMode = 'signup' }) {
   };
 
   const inputClass =
-    'mt-1.5 h-10 w-full rounded-lg border border-[#C8CDD5] bg-white px-3 text-sm text-[#09090B] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#059669]/35 dark:border-[#303038] dark:bg-[#0D0D11] dark:text-[#FAFAFA] dark:placeholder:text-[#71717A] dark:focus:ring-[#10B981]/35';
+    'lg-input mt-1.5 h-10 w-full rounded-xl px-3.5 text-sm text-[#09090B] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#059669]/35 dark:text-[#FAFAFA] dark:placeholder:text-[#8A8A93] dark:focus:ring-[#10B981]/35';
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:py-14">
@@ -152,7 +152,7 @@ export default function Auth({ defaultMode = 'signup' }) {
             <div
               role="tablist"
               aria-label="Authentication mode"
-              className="inline-flex h-8 items-center rounded-lg border border-[#C8CDD5] bg-[#EAECEF] p-0.5 dark:border-[#303038] dark:bg-[#0D0D11]"
+              className="lg-group inline-flex h-8 items-center p-0.5"
             >
               <button
                 type="button"
@@ -162,14 +162,15 @@ export default function Auth({ defaultMode = 'signup' }) {
                   setMode('signup');
                   setError('');
                 }}
-                className={`h-full rounded-md px-3 text-xs font-medium transition-colors ${
+                className={`h-full rounded-full px-3.5 text-xs font-semibold transition-colors ${
                   mode === 'signup'
-                    ? 'bg-white text-[#09090B] shadow-xs dark:bg-[#22222A] dark:text-[#FAFAFA]'
+                    ? 'bg-[#18181B] text-white shadow-xs dark:bg-white/22 dark:text-[#FAFAFA]'
                     : 'text-[#52525B] hover:text-[#09090B] dark:text-[#A1A1AA] dark:hover:text-[#FAFAFA]'
                 }`}
               >
                 Create account
               </button>
+              <span className="lg-divider" aria-hidden="true" />
               <button
                 type="button"
                 role="tab"
@@ -178,9 +179,9 @@ export default function Auth({ defaultMode = 'signup' }) {
                   setMode('signin');
                   setError('');
                 }}
-                className={`h-full rounded-md px-3 text-xs font-medium transition-colors ${
+                className={`h-full rounded-full px-3.5 text-xs font-semibold transition-colors ${
                   mode === 'signin'
-                    ? 'bg-white text-[#09090B] shadow-xs dark:bg-[#22222A] dark:text-[#FAFAFA]'
+                    ? 'bg-[#18181B] text-white shadow-xs dark:bg-white/22 dark:text-[#FAFAFA]'
                     : 'text-[#52525B] hover:text-[#09090B] dark:text-[#A1A1AA] dark:hover:text-[#FAFAFA]'
                 }`}
               >
@@ -425,7 +426,7 @@ export default function Auth({ defaultMode = 'signup' }) {
 
             <button
               type="submit"
-              className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-full bg-[#059669] px-5 text-sm font-medium text-white transition-colors hover:bg-[#047857] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]/40 dark:bg-[#10B981] dark:text-[#0A0A0B] dark:hover:bg-[#34D399]"
+              className="lg-pill-primary inline-flex h-10 w-full items-center justify-center gap-2 px-5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]/40"
             >
               <span>
                 {mode === 'signup'
