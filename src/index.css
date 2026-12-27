@@ -204,6 +204,20 @@ html.dark .bc-bg-grid-active {
   animation-delay: 90ms;
 }
 
+/* Gentle vertical drift for compact outer-margin proof chips */
+@keyframes bc-float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+.bc-float {
+  animation: bc-float 6s ease-in-out infinite;
+}
+
 /* Subtle active audio bar oscillation */
 @keyframes bc-voice-bar {
   0%, 100% {
@@ -235,7 +249,8 @@ html.dark .bc-bg-grid-active {
 
 @media (prefers-reduced-motion: reduce) {
   .bc-enter,
-  .bc-voice-bar {
+  .bc-voice-bar,
+  .bc-float {
     animation: none !important;
     transform: none !important;
     opacity: 1 !important;
