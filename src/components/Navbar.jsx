@@ -1,6 +1,7 @@
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useI18n } from '../hooks/useI18n';
+import { useAuth } from '../context/AuthContext';
 import ThemeToggle from './ThemeToggle';
 import { BrandMark } from './BrandLogo';
 import { ROUTE_TITLES } from './Sidebar';
@@ -15,6 +16,7 @@ export default function Navbar({
   isOnline,
 }) {
   const { lang, setLang, t } = useI18n();
+  const { session } = useAuth();
   const { pathname } = useLocation();
   const pageTitle = ROUTE_TITLES[pathname] || 'Overview';
   const toggleLabel = sidebarCollapsed ? 'Expand sidebar (Ctrl+B)' : 'Collapse sidebar (Ctrl+B)';
@@ -113,6 +115,15 @@ export default function Navbar({
         </div>
 
         <ThemeToggle />
+
+        {!session && (
+          <Link
+            to="/signup"
+            className="hidden h-7 items-center rounded-full bg-[#059669] px-3 text-[11px] font-medium text-white whitespace-nowrap transition-colors hover:bg-[#047857] sm:inline-flex dark:bg-[#10B981] dark:text-[#0A0A0B] dark:hover:bg-[#34D399]"
+          >
+            Sign up
+          </Link>
+        )}
       </div>
     </header>
   );

@@ -12,8 +12,11 @@ import {
   Lock,
   Search,
   X,
+  UserPlus,
+  LogOut,
 } from 'lucide-react';
 import { useI18n } from '../hooks/useI18n';
+import { useAuth } from '../context/AuthContext';
 import BrandLogo from './BrandLogo';
 
 const NAV_GROUPS = [
@@ -54,6 +57,7 @@ export const ROUTE_TITLES = {
 
 export default function Sidebar({ open, collapsed = false, onClose, isOnline }) {
   const { t } = useI18n();
+  const { session, signOut } = useAuth();
   const { pathname } = useLocation();
   const [query, setQuery] = useState('');
   const searchRef = useRef(null);
@@ -99,7 +103,7 @@ export default function Sidebar({ open, collapsed = false, onClose, isOnline }) 
         <Link
           to="/"
           aria-label="BeyondCampus Home"
-          className="inline-flex items-center rounded-md py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F96302]/40"
+          className="inline-flex items-center rounded-md py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]/40 dark:focus-visible:ring-[#10B981]/40"
         >
           <BrandLogo size="sm" showDivider />
         </Link>
@@ -188,29 +192,60 @@ export default function Sidebar({ open, collapsed = false, onClose, isOnline }) 
         )}
       </nav>
 
-      {/* Compact Status Footer */}
-      <div className="shrink-0 border-t border-[#E4E4E7] p-3 dark:border-[#222226]">
-        <div className="flex items-center justify-between gap-2 rounded-lg border border-[#E4E4E7] bg-white px-3 py-2 dark:border-[#222226] dark:bg-[#141417]">
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span
-                className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                  isOnline
-                    ? 'bg-[#059669] dark:bg-[#10B981]'
-                    : 'bg-[#D97706] dark:bg-[#F59E0B]'
-                }`}
-                aria-hidden="true"
-              />
-              <span className="truncate text-xs font-medium text-[#18181B] dark:text-[#F4F4F5]">
-                IndexedDB {isOnline ? t.status.online : t.status.savedLocal}
-              </span>
+      {/* Compact Status + Account Footer */}
+      <div className="shrink-0 space-y-2 border-t border-[#E4E4E7] p-3 dark:border-[#222226]">
+        {session ? (
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-[#E4E4E7] bg-white px-3 py-2 dark:border-[#222226] dark:bg-[#141417]">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span
+                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#059669] dark:bg-[#10B981]"
+                  aria-hidden="true"
+                />
+                <span className="truncate text-xs font-medium capitalize text-[#18181B] dark:text-[#F4F4F5]">
+                  {session.role}
+                </span>
+              </div>
+              <p className="font-mono-tabular mt-0.5 truncate text-[11px] text-[#64748B] dark:text-[#8A8A93]">
+                {session.id}
+              </p>
             </div>
-            <p className="mt-0.5 truncate text-[11px] text-[#64748B] dark:text-[#8A8A93]">
-              Blind session active
-            </p>
+            <button
+              type="button"
+              onClick={signOut}
+              title="Sign out"
+              aria-label="Sign out"
+              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#E4E4E7] text-[#64748B] transition-colors hover:bg-[#EFEFF1] hover:text-[#18181B] dark:border-[#26262C] dark:text-[#8A8A93] dark:hover:bg-[#1A1A1F] dark:hover:text-[#F4F4F5]"
+            >
+              <LogOut className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+            </button>
           </div>
-          <span className="font-mono-tabular shrink-0 rounded border border-[#E4E4E7] bg-[#F6F6F7] px-1.5 py-0.5 text-[11px] font-medium text-[#18181B] dark:border-[#26262C] dark:bg-[#1A1A1F] dark:text-[#F4F4F5]">
-            BC-101
+        ) : (
+          <Link
+            to="/signup"
+            className="flex h-8 w-full items-center justify-center gap-1.5 rounded-lg bg-[#059669] px-3 text-xs font-medium text-white transition-colors hover:bg-[#047857] dark:bg-[#10B981] dark:text-[#0A0A0B] dark:hover:bg-[#34D399]"
+          >
+            <UserPlus className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
+            <span>Sign up / Sign in</span>
+          </Link>
+        )}
+
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-[#E4E4E7] bg-white px-3 py-1.5 dark:border-[#222226] dark:bg-[#141417]">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span
+              className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                isOnline
+                  ? 'bg-[#059669] dark:bg-[#10B981]'
+                  : 'bg-[#D97706] dark:bg-[#F59E0B]'
+              }`}
+              aria-hidden="true"
+            />
+            <span className="truncate text-[11px] font-medium text-[#64748B] dark:text-[#8A8A93]">
+              IndexedDB {isOnline ? t.status.online : t.status.savedLocal}
+            </span>
+          </div>
+          <span className="font-mono-tabular shrink-0 text-[10px] text-[#64748B] dark:text-[#8A8A93]">
+            {session?.id || 'BC-101'}
           </span>
         </div>
       </div>

@@ -20,6 +20,7 @@ export default function Footer() {
     { to: '/recruiter/dashboard', label: f.links.shortlist },
     { to: '/recruiter/comparison', label: f.links.demo },
     { to: '/recruiter/reveal', label: f.links.reveal },
+    { to: '/signup', label: 'Sign up (All roles)' },
   ];
 
   return (
@@ -31,7 +32,7 @@ export default function Footer() {
             <Link
               to="/"
               aria-label="BeyondCampus Home"
-              className="inline-flex items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F96302]/40"
+              className="inline-flex items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]/40 dark:focus-visible:ring-[#10B981]/40"
             >
               <BrandLogo size="lg" showDivider showTagline />
             </Link>

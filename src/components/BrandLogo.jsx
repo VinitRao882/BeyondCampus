@@ -2,9 +2,9 @@ import { useId } from 'react';
 import { useI18n } from '../hooks/useI18n';
 
 /**
- * Transparent, theme-aware vector recreation of the BeyondCampus binoculars logo.
- * Adapts cleanly to Light Mode (navy #0B1F3A + orange #F96302)
- * and Dark Mode (off-white #F4F4F5 + orange #FF7A1A).
+ * Transparent, theme-matched vector recreation of the BeyondCampus binoculars logo.
+ * Light mode: obsidian #09090B + emerald #059669
+ * Dark mode: off-white #FAFAFA + emerald #10B981
  */
 export function BrandMark({ className = 'h-7 w-auto' }) {
   const uid = useId().replace(/:/g, '');
@@ -30,7 +30,7 @@ export function BrandMark({ className = 'h-7 w-auto' }) {
       {/* Upper angled binocular barrels + center bridge */}
       <path
         d="M10 42L18.5 18C22 9 36 8 44 15L50 28.5C53 27 59 27 62 28.5L68 15C76 8 90 9 93.5 18L102 42L96 60H16L10 42Z"
-        className="fill-[#0B1F3A] dark:fill-[#F4F4F5]"
+        className="fill-[#09090B] dark:fill-[#FAFAFA]"
       />
 
       {/* Crisp lens separation arcs on upper barrels */}
@@ -52,7 +52,7 @@ export function BrandMark({ className = 'h-7 w-auto' }) {
         cx="32"
         cy="55"
         r="26"
-        className="fill-[#0B1F3A] dark:fill-[#F4F4F5]"
+        className="fill-[#09090B] dark:fill-[#FAFAFA]"
       />
       <circle
         cx="32"
@@ -61,7 +61,6 @@ export function BrandMark({ className = 'h-7 w-auto' }) {
         className="fill-white dark:fill-[#141417]"
       />
       <g clipPath={`url(#${leftClipId})`}>
-        {/* Side silhouettes */}
         <circle
           cx="20.5"
           cy="51.5"
@@ -82,52 +81,49 @@ export function BrandMark({ className = 'h-7 w-auto' }) {
           d="M36 68C36 60.5 51 60.5 51 68V76H36V68Z"
           className="fill-[#64748B] dark:fill-[#71717A]"
         />
-        {/* Foreground center silhouette with crisp separator ring */}
         <circle
           cx="32"
           cy="49"
           r="5.6"
-          className="fill-[#64748B] stroke-white dark:fill-[#A1A1AA] dark:stroke-[#141417]"
+          className="fill-[#52525B] stroke-white dark:fill-[#A1A1AA] dark:stroke-[#141417]"
           strokeWidth="1.8"
         />
         <path
           d="M21.5 72C21.5 61 42.5 61 42.5 72V77H21.5V72Z"
-          className="fill-[#64748B] stroke-white dark:fill-[#A1A1AA] dark:stroke-[#141417]"
+          className="fill-[#52525B] stroke-white dark:fill-[#A1A1AA] dark:stroke-[#141417]"
           strokeWidth="1.8"
         />
       </g>
 
-      {/* Right barrel outer ring + highlighted orange candidate */}
+      {/* Right barrel outer ring + emerald highlighted candidate */}
       <circle
         cx="80"
         cy="55"
         r="26"
-        className="fill-[#0B1F3A] dark:fill-[#F4F4F5]"
+        className="fill-[#09090B] dark:fill-[#FAFAFA]"
       />
       <circle
         cx="80"
         cy="55"
         r="19.5"
-        className="fill-[#FFF1E6] dark:fill-[#261810]"
+        className="fill-[#ECFDF5] dark:fill-[#0B221A]"
       />
       <g clipPath={`url(#${rightClipId})`}>
-        {/* Three spotlight rays */}
         <path
           d="M80 37.5V42.2M69.5 41.2L72.8 44.8M90.5 41.2L87.2 44.8"
-          className="stroke-[#F96302] dark:stroke-[#FF7A1A]"
+          className="stroke-[#059669] dark:stroke-[#10B981]"
           strokeWidth="2.9"
           strokeLinecap="round"
         />
-        {/* Highlighted candidate */}
         <circle
           cx="80"
           cy="51"
           r="5.8"
-          className="fill-[#F96302] dark:fill-[#FF7A1A]"
+          className="fill-[#059669] dark:fill-[#10B981]"
         />
         <path
           d="M67.5 73C67.5 60.5 92.5 60.5 92.5 73V77H67.5V73Z"
-          className="fill-[#F96302] dark:fill-[#FF7A1A]"
+          className="fill-[#059669] dark:fill-[#10B981]"
         />
       </g>
     </svg>
@@ -135,7 +131,7 @@ export function BrandMark({ className = 'h-7 w-auto' }) {
 }
 
 /**
- * Full BeyondCampus brand lockup (mark + optional divider + two-tone wordmark + optional tagline).
+ * Full BeyondCampus brand lockup (binoculars mark + optional divider + emerald-themed wordmark + optional tagline).
  */
 export default function BrandLogo({
   size = 'md',
@@ -183,20 +179,20 @@ export default function BrandLogo({
       {showDivider && (
         <span
           aria-hidden="true"
-          className={`${s.divider} w-[1.5px] shrink-0 rounded-full bg-[#0B1F3A] dark:bg-[#F4F4F5]/75`}
+          className={`${s.divider} w-[1.5px] shrink-0 rounded-full bg-[#09090B]/80 dark:bg-[#FAFAFA]/70`}
         />
       )}
 
       <span className="flex flex-col leading-none">
         <span
-          className={`${s.word} font-bold tracking-[-0.03em] whitespace-nowrap`}
+          className={`${s.word} font-display font-bold tracking-[-0.03em] whitespace-nowrap`}
         >
-          <span className="text-[#0B1F3A] dark:text-[#F4F4F5]">Beyond</span>
-          <span className="text-[#F96302] dark:text-[#FF7A1A]">Campus</span>
+          <span className="text-[#09090B] dark:text-[#FAFAFA]">Beyond</span>
+          <span className="text-[#059669] dark:text-[#10B981]">Campus</span>
         </span>
         {showTagline && (
           <span
-            className={`${s.tag} mt-1 font-medium tracking-[-0.005em] text-[#0B1F3A]/85 dark:text-[#A1A1AA]`}
+            className={`${s.tag} mt-1 font-medium tracking-[-0.005em] text-[#3F3F46] dark:text-[#A1A1AA]`}
           >
             {t.tagline}.
           </span>
