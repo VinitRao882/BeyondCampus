@@ -2,7 +2,9 @@ import { Moon, Sun } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 
 /**
- * Compact hairline sliding Sun/Moon toggle switch.
+ * Pixel-symmetric dual-segment sliding Sun / Moon toggle switch.
+ * Uses a CSS grid-cols-2 track with w-[calc(50%-2px)] thumb so icons and thumb
+ * remain mathematically centered at every zoom level.
  */
 export default function ThemeToggle() {
   const { isDark, toggleTheme } = useTheme();
@@ -16,31 +18,36 @@ export default function ThemeToggle() {
       aria-checked={isDark}
       aria-label={label}
       title={label}
-      className="relative inline-flex h-7 w-12 shrink-0 items-center justify-between rounded-full border border-[#E4E4E7] bg-[#EFEFF1] p-0.5 transition-colors duration-150 hover:border-[#D4D4D8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]/40 active:scale-[0.97] dark:border-[#222226] dark:bg-[#1A1A1F] dark:hover:border-[#323238] dark:focus-visible:ring-[#10B981]/40"
+      className="relative inline-grid h-8 w-16 shrink-0 grid-cols-2 items-center rounded-full border border-[#C8CDD5] bg-[#E5E7EB] p-0.5 transition-colors duration-200 hover:border-[#9CA3AF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]/40 active:scale-[0.97] dark:border-[#303038] dark:bg-[#17171C] dark:hover:border-[#454552] dark:focus-visible:ring-[#10B981]/40"
     >
+      {/* Perfectly centered sliding thumb */}
       <span
         aria-hidden="true"
-        className={`pointer-events-none absolute top-[2px] left-[2px] h-5 w-5 rounded-full transition-[transform,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)] rounded-full transition-[transform,background-color,border-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isDark
-            ? 'translate-x-5 bg-[#2A2A31]'
-            : 'translate-x-0 bg-white border border-[#E4E4E7]'
+            ? 'translate-x-full border border-[#10B981]/35 bg-[#0B221A]'
+            : 'translate-x-0 border border-[#D1D5DB] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.12)]'
         }`}
       />
-      <span className="relative z-10 inline-flex h-5 w-5 items-center justify-center">
+
+      {/* Light icon cell */}
+      <span className="relative z-10 grid h-full w-full place-items-center">
         <Sun
-          className={`h-3 w-3 transition-colors duration-150 ${
-            isDark ? 'text-[#8A8A93]' : 'text-[#D97706]'
+          className={`h-3.5 w-3.5 transition-colors duration-200 ${
+            isDark ? 'text-[#71717A]' : 'text-[#D97706]'
           }`}
-          strokeWidth={1.75}
+          strokeWidth={1.8}
           aria-hidden="true"
         />
       </span>
-      <span className="relative z-10 inline-flex h-5 w-5 items-center justify-center">
+
+      {/* Dark icon cell */}
+      <span className="relative z-10 grid h-full w-full place-items-center">
         <Moon
-          className={`h-3 w-3 transition-colors duration-150 ${
-            isDark ? 'text-[#F4F4F5]' : 'text-[#64748B]'
+          className={`h-3.5 w-3.5 transition-colors duration-200 ${
+            isDark ? 'text-[#10B981]' : 'text-[#64748B]'
           }`}
-          strokeWidth={1.75}
+          strokeWidth={1.8}
           aria-hidden="true"
         />
       </span>

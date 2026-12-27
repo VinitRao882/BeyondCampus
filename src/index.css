@@ -400,6 +400,19 @@ html.dark .bc-bg-grid-active {
   }
 }
 
+@keyframes bc-caret-blink {
+  0%, 48% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0;
+  }
+}
+
+.bc-caret {
+  animation: bc-caret-blink 950ms steps(1, end) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bc-enter,
   .bc-voice-bar,
@@ -410,7 +423,8 @@ html.dark .bc-bg-grid-active {
   .bc-orbit-slow,
   .bc-orbit-rev,
   .bc-ring-expand,
-  .bc-wave-idle {
+  .bc-wave-idle,
+  .bc-caret {
     animation: none !important;
     transform: none !important;
     opacity: 1 !important;

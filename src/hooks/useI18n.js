@@ -26,6 +26,12 @@ const DICTIONARY = {
     },
     landing: {
       headline: 'Solve. Defend. Get Shortlisted.',
+      headlinePhrases: [
+        'Solve. Defend. Get Shortlisted.',
+        'Judge the Skill, Not the College.',
+        'Blind Review. Real Proof.',
+        'Day-One Signal. Zero Bias.',
+      ],
       subhead:
         'The blind, skill-first way to prove day-one readiness: complete a practical task, defend your work, and get ranked without college bias.',
       ctaStart: 'Start Assessment',
@@ -262,6 +268,12 @@ const DICTIONARY = {
     },
     landing: {
       headline: 'हल करें। समझाएँ। शॉर्टलिस्ट हों।',
+      headlinePhrases: [
+        'हल करें। समझाएँ। शॉर्टलिस्ट हों।',
+        'कॉलेज नहीं, कौशल परखें।',
+        'ब्लाइंड समीक्षा। असली प्रमाण।',
+        'शून्य पक्षपात। सटीक मूल्यांकन।',
+      ],
       subhead:
         'डे-वन कौशल साबित करने का ब्लाइंड और निष्पक्ष तरीका: व्यावहारिक टास्क पूरा करें, अपने कोड का डिफ़ेंस करें और बिना कॉलेज पक्षपात के रैंक पाएँ।',
       ctaStart: 'असेसमेंट शुरू करें',

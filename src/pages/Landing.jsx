@@ -18,39 +18,54 @@ import { useI18n } from '../hooks/useI18n';
 import DeckCard from '../components/DeckCard';
 import InteractiveGridBg from '../components/InteractiveGridBg';
 import Footer from '../components/Footer';
+import TypewriterHeadline from '../components/TypewriterHeadline';
+
+const SLOT_ACCENTS = {
+  emerald: {
+    box: 'border-[#059669]/20 bg-[#ECFDF5]/60 dark:border-[#10B981]/25 dark:bg-[#0B221A]/80',
+    toText: 'text-[#047857] dark:text-[#34D399]',
+  },
+  sky: {
+    box: 'border-[#0284C7]/20 bg-[#F0F9FF]/70 dark:border-[#38BDF8]/25 dark:bg-[#0C2132]/80',
+    toText: 'text-[#0369A1] dark:text-[#7DD3FC]',
+  },
+  amber: {
+    box: 'border-[#D97706]/20 bg-[#FFFBEB]/70 dark:border-[#F59E0B]/25 dark:bg-[#291E0B]/80',
+    toText: 'text-[#B45309] dark:text-[#FCD34D]',
+  },
+};
 
 function ComparisonSlot({
   fromLabel,
   fromValue,
   toLabel,
   toValue,
-  accentTo = false,
+  accent = 'emerald',
 }) {
+  const styles = SLOT_ACCENTS[accent] || SLOT_ACCENTS.emerald;
   return (
-    <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-lg border border-[#E4E4E7] bg-[#F6F6F7] p-2.5 dark:border-[#222226] dark:bg-[#111113]">
+    <div
+      className={`grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-lg border p-3 ${styles.box}`}
+    >
       <div className="min-w-0">
-        <span className="block truncate text-[11px] text-[#64748B] dark:text-[#8A8A93]">
+        <span className="block truncate text-[11px] text-[#52525B] dark:text-[#A1A1AA]">
           {fromLabel}
         </span>
-        <span className="font-mono-tabular block truncate text-xs font-medium text-[#18181B] dark:text-[#F4F4F5]">
+        <span className="font-mono-tabular block truncate text-xs font-semibold text-[#09090B] dark:text-[#FAFAFA]">
           {fromValue}
         </span>
       </div>
       <ArrowRight
         className="h-3.5 w-3.5 shrink-0 text-[#64748B] dark:text-[#8A8A93]"
-        strokeWidth={1.5}
+        strokeWidth={1.6}
         aria-hidden="true"
       />
       <div className="min-w-0 text-right">
-        <span className="block truncate text-[11px] text-[#64748B] dark:text-[#8A8A93]">
+        <span className="block truncate text-[11px] text-[#52525B] dark:text-[#A1A1AA]">
           {toLabel}
         </span>
         <span
-          className={`font-mono-tabular block truncate text-xs font-medium ${
-            accentTo
-              ? 'text-[#059669] dark:text-[#10B981]'
-              : 'text-[#18181B] dark:text-[#F4F4F5]'
-          }`}
+          className={`font-mono-tabular block truncate text-xs font-semibold ${styles.toText}`}
         >
           {toValue}
         </span>
@@ -277,11 +292,12 @@ export default function Landing() {
           ))}
         </div>
 
-        {/* Centered Hero Copy */}
+        {/* Centered Hero Copy with Dynamic Typewriter H1 */}
         <section className="relative z-10 mx-auto max-w-4xl px-4 pb-8 pt-14 text-center sm:px-6 sm:pb-12 sm:pt-20">
-          <h1 className="bc-enter text-[40px] font-medium leading-[1.06] tracking-[-0.03em] text-[#18181B] sm:text-[56px] lg:text-[64px] dark:text-[#F4F4F5]">
-            {t.landing.headline}
-          </h1>
+          <TypewriterHeadline
+            phrases={t.landing.headlinePhrases}
+            fallback={t.landing.headline}
+          />
 
           <p className="bc-enter bc-delay-1 mx-auto mt-5 max-w-2xl text-[16px] leading-[1.6] text-[#64748B] sm:text-[18px] dark:text-[#8A8A93]">
             {t.landing.subhead}
@@ -316,7 +332,7 @@ export default function Landing() {
           onMouseLeave={() => setHoveredCard(null)}
         >
           <div className="flex flex-col items-stretch gap-5 md:flex-row md:items-stretch md:justify-center md:gap-0">
-            {/* Left Card — Reviewer Console */}
+            {/* Left Card — Reviewer Console (Sky Gradient) */}
             <div
               className="bc-deck-slot order-2 md:relative md:order-1 md:w-[32%] md:-mr-4"
               style={getSlotStyle('left')}
@@ -329,8 +345,7 @@ export default function Landing() {
                 Icon={ClipboardCheck}
                 moduleLabel={left.moduleLabel}
                 badgeText={left.tag}
-                dotColor="bg-[#0284C7] dark:bg-[#38BDF8]"
-                badgeClass="border-[#0284C7]/25 bg-[#0284C7]/10 text-[#0369A1] dark:border-[#38BDF8]/25 dark:bg-[#38BDF8]/10 dark:text-[#7DD3FC]"
+                accent="sky"
                 title={left.title}
                 subtitle={left.subtitle}
                 pills={left.pills}
@@ -341,12 +356,12 @@ export default function Landing() {
                   fromValue={left.fromValue}
                   toLabel={left.toLabel}
                   toValue={left.toValue}
-                  accentTo
+                  accent="sky"
                 />
               </DeckCard>
             </div>
 
-            {/* Center Card — Candidate BC-101 (Prominent) */}
+            {/* Center Card — Candidate BC-101 (Emerald Gradient) */}
             <div
               className="bc-deck-slot order-1 md:relative md:order-2 md:w-[38%]"
               style={getSlotStyle('center')}
@@ -359,8 +374,7 @@ export default function Landing() {
                 Icon={ShieldCheck}
                 moduleLabel={center.moduleLabel}
                 badgeText={center.tag}
-                dotColor="bg-[#059669] dark:bg-[#10B981]"
-                badgeClass="border-[#059669]/25 bg-[#059669]/10 text-[#047857] dark:border-[#10B981]/25 dark:bg-[#10B981]/10 dark:text-[#34D399]"
+                accent="emerald"
                 title={center.title}
                 note={center.collegeNote}
                 subtitle={center.subtitle}
@@ -368,7 +382,7 @@ export default function Landing() {
                 action={center.action}
                 featured
               >
-                <div className="rounded-lg border border-[#E4E4E7] bg-[#F6F6F7] p-3 dark:border-[#222226] dark:bg-[#111113]">
+                <div className="rounded-lg border border-[#059669]/20 bg-[#ECFDF5]/60 p-3 dark:border-[#10B981]/25 dark:bg-[#0B221A]/80">
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <div
                       className="flex items-center gap-1"
@@ -377,36 +391,36 @@ export default function Landing() {
                       {[0, 1, 2, 3, 4].map((n) => (
                         <span
                           key={n}
-                          className="inline-flex h-4 w-4 items-center justify-center rounded-[4px] bg-[#059669] text-white dark:bg-[#10B981] dark:text-[#0A0A0B]"
+                          className="inline-flex h-4 w-4 items-center justify-center rounded-[4px] bg-[#059669] text-white dark:bg-[#10B981] dark:text-[#052E16]"
                         >
                           <Check className="h-2.5 w-2.5" strokeWidth={2.5} aria-hidden="true" />
                         </span>
                       ))}
                     </div>
-                    <span className="font-mono-tabular font-medium text-[#059669] dark:text-[#10B981]">
+                    <span className="font-mono-tabular font-semibold text-[#047857] dark:text-[#34D399]">
                       {center.metaValue}
                     </span>
                   </div>
 
-                  <div className="relative mt-2.5 h-1.5 w-full overflow-visible rounded-full bg-[#E4E4E7] dark:bg-[#222226]">
+                  <div className="relative mt-2.5 h-1.5 w-full overflow-visible rounded-full bg-[#059669]/15 dark:bg-[#10B981]/20">
                     <div
-                      className="h-full rounded-full bg-[#059669] dark:bg-[#10B981]"
+                      className="h-full rounded-full bg-gradient-to-r from-[#059669] to-[#10B981]"
                       style={{ width: '92%' }}
                     />
                     <span
                       aria-hidden="true"
-                      className="absolute -top-0.5 left-3/4 h-2.5 w-px bg-[#64748B] dark:bg-[#8A8A93]"
+                      className="absolute -top-0.5 left-3/4 h-2.5 w-px bg-[#059669]/70 dark:bg-[#A7F3D0]/70"
                     />
                   </div>
-                  <div className="mt-1.5 flex items-center justify-between text-[11px] text-[#64748B] dark:text-[#8A8A93]">
+                  <div className="mt-1.5 flex items-center justify-between text-[11px] text-[#065F46]/80 dark:text-[#A7F3D0]/80">
                     <span>{center.metaLabel}</span>
-                    <span className="font-mono-tabular">{center.cutoffLabel}</span>
+                    <span className="font-mono-tabular font-medium">{center.cutoffLabel}</span>
                   </div>
                 </div>
               </DeckCard>
             </div>
 
-            {/* Right Card — Recruiter Portal */}
+            {/* Right Card — Recruiter Portal (Amber Gradient) */}
             <div
               className="bc-deck-slot order-3 md:relative md:order-3 md:w-[32%] md:-ml-4"
               style={getSlotStyle('right')}
@@ -419,8 +433,7 @@ export default function Landing() {
                 Icon={Lock}
                 moduleLabel={right.moduleLabel}
                 badgeText={right.tag}
-                dotColor="bg-[#D97706] dark:bg-[#F59E0B]"
-                badgeClass="border-[#E4E4E7] bg-white text-[#64748B] dark:border-[#26262C] dark:bg-[#1A1A1F] dark:text-[#8A8A93]"
+                accent="amber"
                 title={right.title}
                 subtitle={right.subtitle}
                 pills={right.pills}
@@ -431,7 +444,7 @@ export default function Landing() {
                   fromValue={right.fromValue}
                   toLabel={right.toLabel}
                   toValue={right.toValue}
-                  accentTo
+                  accent="amber"
                 />
               </DeckCard>
             </div>
