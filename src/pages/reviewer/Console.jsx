@@ -36,7 +36,7 @@ export default function Console() {
     <div className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#e4e4e4]">Reviewer Console</h1>
+          <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#e4e4e4]">Admin &amp; Reviewer Console</h1>
           <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">Audit edit/paste telemetry and redacted viva summaries before issuing clearance decisions</p>
         </div>
         <div className="flex items-center gap-2">

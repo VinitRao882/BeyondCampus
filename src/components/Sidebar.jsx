@@ -35,8 +35,8 @@ const NAV_GROUPS = [
     id: 'evaluation',
     label: 'Evaluation',
     items: [
-      { to: '/reviewer/console', label: 'Reviewer Console', Icon: ClipboardCheck, dot: 'bg-[#6a655e] dark:bg-[#ccc5b9]' },
-      { to: '/recruiter/dashboard', label: 'Blind Shortlist', Icon: Users, meta: '03' },
+      { to: '/reviewer/console', label: 'Admin / Reviewer', Icon: ClipboardCheck, dot: 'bg-[#6a655e] dark:bg-[#ccc5b9]' },
+      { to: '/recruiter/dashboard', label: 'Recruiter Shortlist', Icon: Users, meta: '03' },
       { to: '/recruiter/comparison', label: '3-Candidate Demo', Icon: GitCompare },
       { to: '/recruiter/reveal', label: 'Reveal Gate', Icon: Lock, dot: 'bg-[#ab9f8b] dark:bg-[#807d76]' },
     ],
@@ -49,8 +49,9 @@ export const ROUTE_TITLES = {
   '/candidate/workspace': 'Task Workspace',
   '/candidate/viva': 'Live Viva',
   '/candidate/proof-card': 'Proof Card',
-  '/reviewer/console': 'Reviewer Console',
-  '/recruiter/dashboard': 'Blind Shortlist',
+  '/reviewer/console': 'Admin / Reviewer Console',
+  '/admin': 'Admin / Reviewer Console',
+  '/recruiter/dashboard': 'Recruiter Blind Shortlist',
   '/recruiter/comparison': '3-Candidate Demo',
   '/recruiter/reveal': 'Reveal Gate',
 };

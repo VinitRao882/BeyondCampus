@@ -30,14 +30,15 @@ const ROLES = [
   },
   {
     id: 'reviewer',
-    label: 'Reviewer',
-    shortDesc: 'Audit telemetry flags and redacted viva transcripts fairly',
+    label: 'Admin / Reviewer',
+    shortDesc: 'Audit telemetry flags, redacted viva transcripts, and platform integrity',
     Icon: ClipboardCheck,
     redirect: '/reviewer/console',
+    loginOnly: true,
     perks: [
       'Inspect edit-cadence & paste burst metadata without raw webcam feeds',
       'Read transcripts with automatic name, hometown & college redaction',
-      'Human-in-the-loop Clear / Uphold / Verify controls on every flag',
+      'Administer Clear / Uphold / Verify decisions across every flag',
     ],
   },
   {
@@ -135,7 +136,11 @@ export default function Auth({ defaultMode = 'signup' }) {
                 type="button"
                 role="tab"
                 aria-selected={mode === 'signup'}
-                onClick={() => { setMode('signup'); setError(''); }}
+                onClick={() => {
+                  setMode('signup');
+                  if (role === 'reviewer') setRole('candidate');
+                  setError('');
+                }}
                 className={`h-full rounded-full px-3.5 text-xs font-semibold transition-colors ${
                   mode === 'signup' ? 'bg-[#eb5e28] text-[#fffcf2]' : 'text-[#6a655e] hover:text-[#252422] dark:text-[#aba8a4] dark:hover:text-[#fffcf2]'
                 }`}
@@ -163,17 +168,24 @@ export default function Auth({ defaultMode = 'signup' }) {
           <p className="font-serif-note mt-1.5 text-[15px] text-[#6a655e] dark:text-[#b6b2ad]">{activeRole.shortDesc}.</p>
 
           <div className="mt-6">
-            <p className="text-xs font-medium text-[#6a655e] dark:text-[#928c84]">Select your role</p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-medium text-[#6a655e] dark:text-[#928c84]">Select your role</p>
+              {mode === 'signup' && (
+                <span className="text-[11px] text-[#6a655e] dark:text-[#928c84]">Admin uses Sign in only</span>
+              )}
+            </div>
             <div className="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-              {ROLES.map(({ id, label, Icon }) => {
+              {ROLES.map(({ id, label, Icon, loginOnly }) => {
                 const selected = role === id;
+                const disabledInSignup = mode === 'signup' && loginOnly;
                 return (
                   <button
                     key={id}
                     type="button"
+                    disabled={disabledInSignup}
                     onClick={() => setRole(id)}
                     aria-pressed={selected}
-                    className={`flex flex-col items-start rounded-xl border p-3.5 text-left transition-colors ${
+                    className={`flex flex-col items-start rounded-xl border p-3.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
                       selected
                         ? 'border-[#eb5e28] bg-[#fbdfd4]/55 dark:border-[#eb5e28] dark:bg-[#321205]/70'
                         : 'border-[#e0dcd4] bg-[#fffefc] hover:border-[#ccc5b9] hover:bg-[#f5f3f1] dark:border-[#34312e] dark:bg-[#161615] dark:hover:border-[#6a655e]'

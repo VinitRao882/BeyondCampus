@@ -70,18 +70,18 @@ function LandingTopBar({ isOnline }) {
 
           {session ? (
             <Link
-              to={session.role === 'reviewer' ? '/reviewer/console' : session.role === 'recruiter' ? '/recruiter/dashboard' : '/candidate/task'}
-              className="lg-pill hidden h-8 items-center gap-1.5 px-3.5 text-xs font-semibold whitespace-nowrap sm:inline-flex"
+              to={session.role === 'reviewer' || session.role === 'admin' ? '/reviewer/console' : session.role === 'recruiter' ? '/recruiter/dashboard' : '/candidate/task'}
+              className="lg-pill inline-flex h-8 items-center gap-1.5 px-3 text-xs font-semibold whitespace-nowrap sm:px-3.5"
             >
               <span className="h-1.5 w-1.5 rounded-full bg-[#eb5e28]" aria-hidden="true" />
               <span className="font-mono-tabular">{session.id}</span>
             </Link>
           ) : (
-            <div className="flex items-center gap-2">
-              <Link to="/login" className="lg-pill hidden h-8 items-center px-3.5 text-xs font-medium whitespace-nowrap md:inline-flex">
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <Link to="/login" className="lg-pill inline-flex h-8 items-center px-3 text-xs font-medium whitespace-nowrap sm:px-3.5">
                 Sign in
               </Link>
-              <Link to="/signup" className="lg-pill-primary inline-flex h-8 items-center px-4 text-xs font-semibold whitespace-nowrap">
+              <Link to="/signup" className="lg-pill-primary inline-flex h-8 items-center px-3.5 text-xs font-semibold whitespace-nowrap sm:px-4">
                 Sign up
               </Link>
             </div>
@@ -198,7 +198,15 @@ function AppLayout() {
             <Route
               path="/reviewer/console"
               element={
-                <ProtectedRoute allowedRoles={['reviewer']}>
+                <ProtectedRoute allowedRoles={['reviewer', 'admin']}>
+                  <Console />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute allowedRoles={['reviewer', 'admin']}>
                   <Console />
                 </ProtectedRoute>
               }

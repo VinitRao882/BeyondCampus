@@ -11,9 +11,10 @@ import { ENV, isSupabaseConfigured } from '../services/env';
 
 const AuthContext = createContext(null);
 const SESSION_KEY = 'bc_demo_session';
-const VALID_ROLES = new Set(['candidate', 'reviewer', 'recruiter']);
+const VALID_ROLES = new Set(['candidate', 'reviewer', 'recruiter', 'admin']);
 
 function normalizeRole(role) {
+  if (role === 'admin') return 'reviewer';
   return VALID_ROLES.has(role) ? role : 'candidate';
 }
 
@@ -172,9 +173,16 @@ export function AuthProvider({ children }) {
       if (!useSupabase || !supabase) {
         return signInDemo(payload);
       }
+      const requestedRole = payload.role === 'recruiter' ? 'recruiter' : 'candidate';
       const { data, error } = await supabase.auth.signUp({
         email: payload.email,
         password: payload.password,
+        options: {
+          data: {
+            requested_role: requestedRole,
+            full_name: payload.fullName || '',
+          },
+        },
       });
       if (error) {
         return { session: null, error, requiresConfirmation: false };

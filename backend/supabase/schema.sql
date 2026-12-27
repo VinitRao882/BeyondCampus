@@ -119,19 +119,29 @@ create policy "Users view own profile"
   to authenticated
   using ((select auth.uid()) = id);
 
--- Default new auth signups to 'candidate'; elevated roles are assigned server-side only.
+-- Allow 'candidate' and 'recruiter' self-registration; elevated admin/reviewer roles are assigned server-side only.
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  assigned_role text;
 begin
+  assigned_role := case
+    when new.raw_user_meta_data->>'requested_role' = 'recruiter' then 'recruiter'
+    else 'candidate'
+  end;
+
   insert into public.profiles (id, role, anonymous_code)
   values (
     new.id,
-    'candidate',
-    'BC-' || upper(substr(replace(new.id::text, '-', ''), 1, 6))
+    assigned_role,
+    case
+      when assigned_role = 'candidate' then 'BC-' || upper(substr(replace(new.id::text, '-', ''), 1, 6))
+      else null
+    end
   )
   on conflict (id) do nothing;
   return new;
