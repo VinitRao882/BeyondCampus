@@ -25,10 +25,14 @@ export default function OfflineBanner() {
     <div
       role="status"
       aria-live="polite"
-      className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-amber-950"
+      className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
     >
-      <div className="mx-auto flex max-w-6xl items-center justify-center gap-2 text-xs font-medium sm:text-sm">
-        <CloudOff className="h-4 w-4 shrink-0 text-amber-700" />
+      <div className="mx-auto flex max-w-[1440px] items-center justify-center gap-2 text-xs font-medium sm:text-sm">
+        <CloudOff
+          className="h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300"
+          strokeWidth={1.5}
+          aria-hidden="true"
+        />
         <span>{t.status.offline}</span>
       </div>
     </div>

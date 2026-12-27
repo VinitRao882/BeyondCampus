@@ -3,20 +3,41 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
     <meta
       name="description"
       content="BeyondCampus — Blind, skill-first hiring engine. Judge the skill, not the college."
     />
     <meta name="theme-color" content="#064e3b" />
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem('theme');
+          var meta = document.querySelector('meta[name="color-scheme"]');
+          if (meta) {
+            meta.content =
+              stored === 'dark' || stored === 'light' ? stored : 'light dark';
+          }
+          var isDark =
+            stored === 'dark' ||
+            (stored !== 'light' &&
+              window.matchMedia &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.classList.toggle('dark', isDark);
+        } catch (e) {
+          // Ignore storage restrictions
+        }
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Mukta:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <title>BeyondCampus — Proof Over Pedigree</title>
   </head>
-  <body class="bg-[#f8faf9] text-slate-900 antialiased">
+  <body class="bg-[#F8FAF9] text-slate-900 antialiased dark:bg-[#0B111A] dark:text-[#EEF2F6]">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

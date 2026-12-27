@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Tailwind v4 equivalent of darkMode: 'class' */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --color-forest-deep: #052e16;
   --color-forest-primary: #064e3b;
@@ -8,17 +11,44 @@
   --color-mint-glow: #bbf7d0;
   --color-mint-soft: #dcfce7;
   --color-canvas: #f8faf9;
+  --color-canvas-dark: #0b111a;
+  --color-card-dark: #111926;
+  --color-raised-dark: #192334;
   --color-slate-ink: #0f172a;
-  --ease-deck: cubic-bezier(0.16, 1, 0.3, 1);
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --ease-ui: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root {
+  color-scheme: light dark;
+  --bc-accent-light: #064e3b;
+  --bc-accent-dark: #10b981;
+  --bc-scrollbar-track: light-dark(#f1f5f3, #0b111a);
+  --bc-scrollbar-thumb: light-dark(#94a3b8, #334155);
+  accent-color: light-dark(var(--bc-accent-light), var(--bc-accent-dark));
+  scrollbar-color: var(--bc-scrollbar-thumb) var(--bc-scrollbar-track);
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  color-scheme: dark;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]) {
+  color-scheme: light;
 }
 
 @layer base {
   html {
-    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-      "Noto Sans", sans-serif;
-    color: #0f172a;
+    font-family: var(--font-sans);
     background-color: #f8faf9;
+    color: #0f172a;
     text-rendering: optimizeLegibility;
+  }
+
+  html.dark {
+    background-color: #0b111a;
+    color: #eef2f6;
   }
 
   button,
@@ -27,11 +57,10 @@
   }
 }
 
-/* Dedicated crisp Devanagari typography when Hindi is active (outside @layer base so it overrides Tailwind tracking/leading utilities cleanly) */
+/* Crisp Devanagari typography when Hindi is active */
 html[lang="hi"],
 html[lang="hi"] body {
-  font-family: "Mukta", "Noto Sans Devanagari", system-ui, -apple-system,
-    sans-serif;
+  font-family: "Mukta", "Noto Sans Devanagari", "IBM Plex Sans", system-ui, sans-serif;
   letter-spacing: 0;
 }
 
@@ -43,107 +72,80 @@ html[lang="hi"] h3 {
 }
 
 .code-editor {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
-    "Liberation Mono", "Courier New", monospace;
+  font-family: var(--font-mono);
+  font-variant-ligatures: none;
   tab-size: 4;
 }
 
 .font-mono-tabular {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
-    "Liberation Mono", "Courier New", monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
-/* Transparent architectural hairline grid fading cleanly toward edges */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle architectural grid background (calm, static, zero blobs/glows) */
 .bc-bg-grid {
   background-image:
-    linear-gradient(to right, rgba(6, 78, 59, 0.055) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(6, 78, 59, 0.055) 1px, transparent 1px);
-  background-size: 44px 44px;
+    linear-gradient(to right, rgba(6, 78, 59, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(6, 78, 59, 0.05) 1px, transparent 1px);
+  background-size: 48px 48px;
   -webkit-mask-image: radial-gradient(
-    ellipse 86% 76% at 50% 45%,
-    #000 32%,
-    rgba(0, 0, 0, 0.45) 70%,
+    ellipse 82% 72% at 50% 42%,
+    #000 28%,
+    rgba(0, 0, 0, 0.35) 68%,
     transparent 96%
   );
   mask-image: radial-gradient(
-    ellipse 86% 76% at 50% 45%,
-    #000 32%,
-    rgba(0, 0, 0, 0.45) 70%,
+    ellipse 82% 72% at 50% 42%,
+    #000 28%,
+    rgba(0, 0, 0, 0.35) 68%,
     transparent 96%
   );
 }
 
-/* Cursor-reactive brighter emerald grid revealed smoothly via radial lens mask */
+html.dark .bc-bg-grid {
+  background-image:
+    linear-gradient(to right, rgba(226, 232, 240, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(226, 232, 240, 0.045) 1px, transparent 1px);
+}
+
+/* Subtle cursor-reactive emerald hairline lens */
 .bc-bg-grid-active {
   --mx: 50%;
-  --my: 62%;
-  opacity: 0.18;
-  background-image:
-    linear-gradient(to right, rgba(5, 150, 105, 0.28) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(5, 150, 105, 0.28) 1px, transparent 1px);
-  background-size: 44px 44px;
-  -webkit-mask-image: radial-gradient(
-    240px circle at var(--mx) var(--my),
-    #000 0%,
-    rgba(0, 0, 0, 0.5) 45%,
-    transparent 100%
-  );
-  mask-image: radial-gradient(
-    240px circle at var(--mx) var(--my),
-    #000 0%,
-    rgba(0, 0, 0, 0.5) 45%,
-    transparent 100%
-  );
-}
-
-/* Soft radial mint spotlight tracking pointer */
-.bc-cursor-spot {
-  --mx: 50%;
-  --my: 62%;
+  --my: 56%;
   opacity: 0;
-  background: radial-gradient(
-    280px circle at var(--mx) var(--my),
-    rgba(167, 243, 208, 0.34),
-    rgba(220, 252, 231, 0.14) 48%,
-    transparent 76%
-  );
-}
-
-/* Fine dot matrix concentrated gently behind the card deck */
-.bc-bg-dots {
-  background-image: radial-gradient(
-    rgba(6, 78, 59, 0.16) 1px,
-    transparent 1px
-  );
-  background-size: 22px 22px;
+  background-image:
+    linear-gradient(to right, rgba(5, 150, 105, 0.22) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(5, 150, 105, 0.22) 1px, transparent 1px);
+  background-size: 48px 48px;
   -webkit-mask-image: radial-gradient(
-    ellipse 64% 56% at 50% 62%,
-    #000 10%,
-    rgba(0, 0, 0, 0.3) 55%,
-    transparent 86%
+    220px circle at var(--mx) var(--my),
+    #000 0%,
+    rgba(0, 0, 0, 0.35) 50%,
+    transparent 100%
   );
   mask-image: radial-gradient(
-    ellipse 64% 56% at 50% 62%,
-    #000 10%,
-    rgba(0, 0, 0, 0.3) 55%,
-    transparent 86%
+    220px circle at var(--mx) var(--my),
+    #000 0%,
+    rgba(0, 0, 0, 0.35) 50%,
+    transparent 100%
   );
 }
 
-/* Soft diffuse mint ambient glow strictly behind the 3-card showcase */
-.bc-mint-glow {
-  background:
-    radial-gradient(ellipse 46% 52% at 50% 58%, rgba(187, 247, 208, 0.78), rgba(220, 252, 231, 0.44) 48%, rgba(248, 250, 249, 0) 76%),
-    radial-gradient(ellipse 32% 40% at 24% 66%, rgba(220, 252, 231, 0.7), rgba(248, 250, 249, 0) 72%),
-    radial-gradient(ellipse 32% 40% at 76% 66%, rgba(167, 243, 208, 0.48), rgba(248, 250, 249, 0) 72%);
+html.dark .bc-bg-grid-active {
+  background-image:
+    linear-gradient(to right, rgba(16, 185, 129, 0.2) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(16, 185, 129, 0.2) 1px, transparent 1px);
 }
 
-/* Seamless hero text rise */
-@keyframes bc-hero-rise {
+/* Single short GPU entrance animation */
+@keyframes bc-enter {
   from {
     opacity: 0;
-    transform: translate3d(0, 14px, 0);
+    transform: translate3d(0, 10px, 0);
   }
   to {
     opacity: 1;
@@ -151,115 +153,70 @@ html[lang="hi"] h3 {
   }
 }
 
-/* Unified deck reveal: opacity + gentle vertical lift; fanning runs smoothly on the inner card transform */
-@keyframes bc-deck-reveal {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 22px, 0) scale(0.975);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-
-@keyframes bc-glow-drift {
-  0% {
-    transform: translate3d(-1.5%, 0px, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(1.5%, -8px, 0) scale(1.03);
-  }
-  100% {
-    transform: translate3d(-0.5%, 4px, 0) scale(0.99);
-  }
-}
-
-@keyframes bc-float-a {
-  0%, 100% {
-    transform: translate3d(0, 0px, 0) rotate(-4deg);
-  }
-  50% {
-    transform: translate3d(0, -10px, 0) rotate(2deg);
-  }
-}
-
-@keyframes bc-float-b {
-  0%, 100% {
-    transform: translate3d(0, 0px, 0) rotate(5deg);
-  }
-  50% {
-    transform: translate3d(0, -12px, 0) rotate(-2deg);
-  }
-}
-
-@keyframes bc-slow-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.bc-float-a {
-  animation: bc-float-a 7.5s ease-in-out infinite;
-}
-
-.bc-float-b {
-  animation: bc-float-b 9s ease-in-out infinite;
-}
-
-.bc-slow-spin {
-  animation: bc-slow-spin 42s linear infinite;
-}
-
-.bc-hero-rise {
-  animation: bc-hero-rise 540ms cubic-bezier(0.16, 1, 0.3, 1) both;
+.bc-enter {
+  animation: bc-enter 420ms var(--ease-ui) both;
 }
 
 .bc-delay-1 {
-  animation-delay: 70ms;
+  animation-delay: 50ms;
 }
 
 .bc-delay-2 {
-  animation-delay: 140ms;
+  animation-delay: 100ms;
 }
 
-.bc-deck-enter {
-  animation: bc-deck-reveal 620ms cubic-bezier(0.16, 1, 0.3, 1) 180ms both;
+.bc-delay-3 {
+  animation-delay: 150ms;
 }
 
-.bc-glow-drift {
-  animation: bc-glow-drift 14s ease-in-out infinite alternate;
-  will-change: transform;
-}
-
-/* Seamless GPU-composited card deck motion (single transition property, one unified curve) */
+/* GPU-composited deck fan transitions */
 .bc-deck-slot {
   transition:
-    transform 440ms cubic-bezier(0.16, 1, 0.3, 1),
-    opacity 320ms cubic-bezier(0.16, 1, 0.3, 1);
+    transform 360ms var(--ease-ui),
+    opacity 280ms var(--ease-ui);
   transform-origin: center bottom;
-  will-change: transform;
 }
 
 .bc-deck-card {
   transition:
-    transform 420ms cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 420ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 280ms cubic-bezier(0.16, 1, 0.3, 1);
-  transform-origin: center bottom;
-  will-change: transform;
+    border-color 180ms var(--ease-ui),
+    box-shadow 240ms var(--ease-ui),
+    background-color 180ms var(--ease-ui);
+}
+
+/* Calm audio bar response only while actively speaking/recording */
+@keyframes bc-voice-bar {
+  0%, 100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.bc-voice-bar {
+  transform-origin: center;
+  animation: bc-voice-bar 900ms var(--ease-ui) infinite;
+}
+
+/* Legacy scrollbar fallback for older WebKit browsers */
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--bc-scrollbar-track);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--bc-scrollbar-thumb);
+    border-radius: 9999px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bc-hero-rise,
-  .bc-deck-enter,
-  .bc-glow-drift,
-  .bc-float-a,
-  .bc-float-b,
-  .bc-slow-spin {
+  .bc-enter,
+  .bc-voice-bar {
     animation: none !important;
     transform: none !important;
     opacity: 1 !important;
