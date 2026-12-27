@@ -8,31 +8,31 @@ export default function CurveChart({
     {
       id: 'BC-101',
       values: [0, 32, 74, 86, 92],
-      colorClass: 'stroke-[#000000] dark:stroke-[#e4e4e4]',
-      dotClass: 'bg-[#000000] dark:bg-[#e4e4e4]',
-      fillClass: 'fill-[#000000] dark:fill-[#e4e4e4]',
+      colorClass: 'stroke-[#eb5e28]',
+      dotClass: 'bg-[#eb5e28]',
+      fillClass: 'fill-[#eb5e28]',
     },
     {
       id: 'BC-103',
       values: [0, 24, 48, 56, 61],
-      colorClass: 'stroke-[#575757] dark:stroke-[#9a9a9a]',
-      dotClass: 'bg-[#575757] dark:bg-[#9a9a9a]',
-      fillClass: 'fill-[#575757] dark:fill-[#9a9a9a]',
+      colorClass: 'stroke-[#6a655e] dark:stroke-[#ccc5b9]',
+      dotClass: 'bg-[#6a655e] dark:bg-[#ccc5b9]',
+      fillClass: 'fill-[#6a655e] dark:fill-[#ccc5b9]',
     },
     {
       id: 'Cutoff 75',
       values: [75, 75, 75, 75, 75],
-      colorClass: 'stroke-[#7a7a7a] dark:stroke-[#575757]',
-      dotClass: 'bg-[#7a7a7a] dark:bg-[#575757]',
-      fillClass: 'fill-[#7a7a7a] dark:fill-[#575757]',
+      colorClass: 'stroke-[#ab9f8b] dark:stroke-[#6a655e]',
+      dotClass: 'bg-[#ab9f8b] dark:bg-[#6a655e]',
+      fillClass: 'fill-[#ab9f8b] dark:fill-[#6a655e]',
       dashed: true,
     },
     {
       id: 'BC-102',
       values: [0, 18, 34, 39, 44],
-      colorClass: 'stroke-[#8f8f8f] dark:stroke-[#464646]',
-      dotClass: 'bg-[#8f8f8f] dark:bg-[#464646]',
-      fillClass: 'fill-[#8f8f8f] dark:fill-[#464646]',
+      colorClass: 'stroke-[#ccc5b9] dark:stroke-[#53514c]',
+      dotClass: 'bg-[#ccc5b9] dark:bg-[#53514c]',
+      fillClass: 'fill-[#ccc5b9] dark:fill-[#53514c]',
     },
   ];
 
@@ -76,8 +76,8 @@ export default function CurveChart({
           const y = baselineY - (tick / 100) * usableH;
           return (
             <g key={tick}>
-              <line x1={padX} y1={y} x2={w - padX} y2={y} className="stroke-[#bcbcbc] dark:stroke-[#232323]" strokeWidth="1" />
-              <text x={0} y={y + 3} className="font-mono-tabular fill-[#575757] text-[9px] font-medium dark:fill-[#7a7a7a]">
+              <line x1={padX} y1={y} x2={w - padX} y2={y} className="stroke-[#e0dcd4] dark:stroke-[#34312e]" strokeWidth="1" />
+              <text x={0} y={y + 3} className="font-mono-tabular fill-[#6a655e] text-[9px] font-medium dark:fill-[#928c84]">
                 {tick}
               </text>
             </g>

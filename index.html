@@ -1,28 +1,28 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="dark light" />
+    <meta name="color-scheme" content="light dark" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/favicon.svg" />
     <meta
       name="description"
       content="BeyondCampus — Blind, skill-first hiring engine. Judge the skill, not the college."
     />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#fffefc" />
     <script>
       (function () {
         try {
           var stored = localStorage.getItem('theme');
-          var theme = stored === 'light' ? 'light' : 'dark';
+          var theme = stored === 'dark' ? 'dark' : 'light';
           var meta = document.querySelector('meta[name="color-scheme"]');
           if (meta) meta.content = theme;
           document.documentElement.classList.toggle('dark', theme === 'dark');
           var tc = document.querySelector('meta[name="theme-color"]');
-          if (tc) tc.content = theme === 'dark' ? '#000000' : '#e4e4e4';
+          if (tc) tc.content = theme === 'dark' ? '#000000' : '#fffefc';
         } catch (e) {
-          // Keep default dark theme when storage is restricted
+          // Keep default light theme when storage is restricted
         }
       })();
     </script>
@@ -34,7 +34,7 @@
     />
     <title>BeyondCampus — Proof Over Pedigree</title>
   </head>
-  <body class="bg-[#e4e4e4] text-[#000000] antialiased dark:bg-[#000000] dark:text-[#e4e4e4]">
+  <body class="bg-[#fffefc] text-[#252422] antialiased dark:bg-[#000000] dark:text-[#fffcf2]">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

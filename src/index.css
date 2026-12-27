@@ -127,6 +127,62 @@
   --color-dusk_blue-800: #a5b8ce;
   --color-dusk_blue-900: #d2dbe7;
 
+  /* Warm palette for cards, sidebar, chrome, and auth */
+  --color-floral_white: #fffcf2;
+  --color-floral_white-100: #634c00;
+  --color-floral_white-200: #c69800;
+  --color-floral_white-300: #ffcd2a;
+  --color-floral_white-400: #ffe48d;
+  --color-floral_white-500: #fffcf2;
+  --color-floral_white-600: #fffcf3;
+  --color-floral_white-700: #fffdf6;
+  --color-floral_white-800: #fffef9;
+  --color-floral_white-900: #fffefc;
+
+  --color-dust_grey: #ccc5b9;
+  --color-dust_grey-100: #2d2821;
+  --color-dust_grey-200: #5a5141;
+  --color-dust_grey-300: #877962;
+  --color-dust_grey-400: #ab9f8b;
+  --color-dust_grey-500: #ccc5b9;
+  --color-dust_grey-600: #d6d0c6;
+  --color-dust_grey-700: #e0dcd4;
+  --color-dust_grey-800: #eae8e3;
+  --color-dust_grey-900: #f5f3f1;
+
+  --color-charcoal_brown: #403d39;
+  --color-charcoal_brown-100: #0d0c0c;
+  --color-charcoal_brown-200: #1a1917;
+  --color-charcoal_brown-300: #272523;
+  --color-charcoal_brown-400: #34312e;
+  --color-charcoal_brown-500: #403d39;
+  --color-charcoal_brown-600: #6a655e;
+  --color-charcoal_brown-700: #928c84;
+  --color-charcoal_brown-800: #b6b2ad;
+  --color-charcoal_brown-900: #dbd9d6;
+
+  --color-carbon_black: #252422;
+  --color-carbon_black-100: #070707;
+  --color-carbon_black-200: #0f0e0e;
+  --color-carbon_black-300: #161615;
+  --color-carbon_black-400: #1e1d1b;
+  --color-carbon_black-500: #252422;
+  --color-carbon_black-600: #53514c;
+  --color-carbon_black-700: #807d76;
+  --color-carbon_black-800: #aba8a4;
+  --color-carbon_black-900: #d5d4d1;
+
+  --color-spicy_paprika: #eb5e28;
+  --color-spicy_paprika-100: #321205;
+  --color-spicy_paprika-200: #652309;
+  --color-spicy_paprika-300: #97350e;
+  --color-spicy_paprika-400: #ca4713;
+  --color-spicy_paprika-500: #eb5e28;
+  --color-spicy_paprika-600: #ef7f53;
+  --color-spicy_paprika-700: #f39f7e;
+  --color-spicy_paprika-800: #f7bfa9;
+  --color-spicy_paprika-900: #fbdfd4;
+
   --font-sans: "IBM Plex Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif;
   --font-display: "Space Grotesk", "Plus Jakarta Sans", system-ui, sans-serif;
   --font-modular: "Plus Jakarta Sans", "IBM Plex Sans", system-ui, sans-serif;
@@ -137,35 +193,35 @@
 
 :root {
   color-scheme: light;
-  --bg-canvas: #e4e4e4;
-  --bg-sidebar: #dadada;
-  --bg-card: #ffffff;
-  --bg-raised: #e1e1e1;
-  --border-hairline: #bcbcbc;
-  --border-strong: #858585;
-  --text-primary: #000000;
-  --text-secondary: #343434;
-  --text-muted: #575757;
-  --scrollbar-track: #dadada;
-  --scrollbar-thumb: #858585;
-  accent-color: #111111;
+  --bg-canvas: #fffefc;
+  --bg-sidebar: #f5f3f1;
+  --bg-card: #fffcf2;
+  --bg-raised: #eae8e3;
+  --border-hairline: #e0dcd4;
+  --border-strong: #ccc5b9;
+  --text-primary: #252422;
+  --text-secondary: #403d39;
+  --text-muted: #6a655e;
+  --scrollbar-track: #f5f3f1;
+  --scrollbar-thumb: #ccc5b9;
+  accent-color: #eb5e28;
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 
 html.dark {
   color-scheme: dark;
   --bg-canvas: #000000;
-  --bg-sidebar: #070707;
-  --bg-card: #111111;
-  --bg-raised: #1d1d1d;
-  --border-hairline: #232323;
-  --border-strong: #464646;
-  --text-primary: #e4e4e4;
-  --text-secondary: #a7a7a7;
-  --text-muted: #7a7a7a;
-  --scrollbar-track: #070707;
-  --scrollbar-thumb: #343434;
-  accent-color: #e4e4e4;
+  --bg-sidebar: #161615;
+  --bg-card: #1e1d1b;
+  --bg-raised: #252422;
+  --border-hairline: #34312e;
+  --border-strong: #6a655e;
+  --text-primary: #fffcf2;
+  --text-secondary: #ccc5b9;
+  --text-muted: #928c84;
+  --scrollbar-track: #0f0e0e;
+  --scrollbar-thumb: #403d39;
+  accent-color: #eb5e28;
 }
 
 @layer base {
@@ -227,7 +283,7 @@ html[lang="hi"] .font-mono-tabular {
    ============================================================ */
 
 .lg-backdrop {
-  background-color: #e4e4e4;
+  background-color: #fffefc;
 }
 
 html.dark .lg-backdrop {
@@ -235,7 +291,7 @@ html.dark .lg-backdrop {
 }
 
 .vercel-canvas {
-  background-color: #e4e4e4;
+  background-color: #ffffff;
 }
 
 html.dark .vercel-canvas {
@@ -243,26 +299,26 @@ html.dark .vercel-canvas {
 }
 
 .lg-chrome {
-  background-color: rgba(218, 218, 218, 0.9);
+  background-color: rgba(245, 243, 241, 0.92);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border-color: #bcbcbc;
+  border-color: #e0dcd4;
 }
 
 html.dark .lg-chrome {
-  background-color: rgba(7, 7, 7, 0.9);
-  border-color: #232323;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  background-color: rgba(22, 22, 21, 0.92);
+  border-color: #34312e;
+  box-shadow: inset 0 1px 0 rgba(255, 252, 242, 0.04);
 }
 
 .lg-pill {
   border-radius: 9999px;
-  background-color: #e1e1e1;
-  border: 1px solid #9a9a9a;
-  color: #000000;
+  background-color: #fffefc;
+  border: 1px solid #d6d0c6;
+  color: #252422;
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  box-shadow: 0 1px 2px rgba(37, 36, 34, 0.05);
   transition:
     background-color 140ms var(--ease-ui),
     border-color 140ms var(--ease-ui),
@@ -270,8 +326,8 @@ html.dark .lg-chrome {
 }
 
 .lg-pill:hover {
-  background-color: #ffffff;
-  border-color: #575757;
+  background-color: #fffcf2;
+  border-color: #ab9f8b;
 }
 
 .lg-pill:active {
@@ -279,24 +335,24 @@ html.dark .lg-chrome {
 }
 
 html.dark .lg-pill {
-  background-color: #151515;
-  border: 1px solid #343434;
-  color: #e4e4e4;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  background-color: #252422;
+  border: 1px solid #403d39;
+  color: #fffcf2;
+  box-shadow: inset 0 1px 0 rgba(255, 252, 242, 0.06);
 }
 
 html.dark .lg-pill:hover {
-  background-color: #232323;
-  border-color: #575757;
+  background-color: #34312e;
+  border-color: #6a655e;
 }
 
 .lg-pill-primary,
 .lg-pill-dark {
   border-radius: 9999px;
-  background-color: #000000;
-  border: 1px solid #000000;
-  color: #e4e4e4;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  background-color: #eb5e28;
+  border: 1px solid #eb5e28;
+  color: #fffcf2;
+  box-shadow: 0 1px 3px rgba(235, 94, 40, 0.25);
   transition:
     background-color 140ms var(--ease-ui),
     border-color 140ms var(--ease-ui),
@@ -305,8 +361,8 @@ html.dark .lg-pill:hover {
 
 .lg-pill-primary:hover,
 .lg-pill-dark:hover {
-  background-color: #232323;
-  border-color: #232323;
+  background-color: #ca4713;
+  border-color: #ca4713;
 }
 
 .lg-pill-primary:active,
@@ -316,126 +372,126 @@ html.dark .lg-pill:hover {
 
 html.dark .lg-pill-primary,
 html.dark .lg-pill-dark {
-  background-color: #e4e4e4;
-  border: 1px solid #e4e4e4;
-  color: #000000;
-  box-shadow: inset 0 1px 0 #ffffff;
+  background-color: #eb5e28;
+  border: 1px solid #eb5e28;
+  color: #fffcf2;
+  box-shadow: inset 0 1px 0 rgba(255, 252, 242, 0.22);
 }
 
 html.dark .lg-pill-primary:hover,
 html.dark .lg-pill-dark:hover {
-  background-color: #ffffff;
-  border-color: #ffffff;
+  background-color: #ef7f53;
+  border-color: #ef7f53;
 }
 
 .lg-pill-sky {
   border-radius: 9999px;
-  background-color: #d6d6d6;
-  border: 1px solid #696969;
-  color: #000000;
+  background-color: #eae8e3;
+  border: 1px solid #ccc5b9;
+  color: #252422;
   transition: background-color 140ms var(--ease-ui), transform 110ms var(--ease-ui);
 }
-.lg-pill-sky:hover { background-color: #cacaca; }
+.lg-pill-sky:hover { background-color: #e0dcd4; }
 .lg-pill-sky:active { transform: scale(0.97); }
 html.dark .lg-pill-sky {
-  background-color: #232323;
-  border-color: #575757;
-  color: #d6d6d6;
+  background-color: #272523;
+  border-color: #6a655e;
+  color: #dbd9d6;
 }
-html.dark .lg-pill-sky:hover { background-color: #343434; }
+html.dark .lg-pill-sky:hover { background-color: #34312e; }
 
 .lg-pill-amber {
   border-radius: 9999px;
-  background-color: #e1e1e1;
-  border: 1px dashed #464646;
-  color: #111111;
+  background-color: #fbdfd4;
+  border: 1px dashed #ca4713;
+  color: #652309;
   transition: background-color 140ms var(--ease-ui), transform 110ms var(--ease-ui);
 }
-.lg-pill-amber:hover { background-color: #d3d3d3; }
+.lg-pill-amber:hover { background-color: #f7bfa9; }
 .lg-pill-amber:active { transform: scale(0.97); }
 html.dark .lg-pill-amber {
-  background-color: #111111;
-  border: 1px dashed #7a7a7a;
-  color: #e1e1e1;
+  background-color: #321205;
+  border: 1px dashed #ef7f53;
+  color: #f7bfa9;
 }
-html.dark .lg-pill-amber:hover { background-color: #232323; }
+html.dark .lg-pill-amber:hover { background-color: #652309; }
 
 .lg-group {
   border-radius: 9999px;
-  background-color: #dadada;
-  border: 1px solid #9a9a9a;
+  background-color: #eae8e3;
+  border: 1px solid #d6d0c6;
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
 
 html.dark .lg-group {
-  background-color: #111111;
-  border: 1px solid #343434;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  background-color: #161615;
+  border: 1px solid #34312e;
+  box-shadow: inset 0 1px 0 rgba(255, 252, 242, 0.04);
 }
 
 .lg-divider {
   width: 1px;
   align-self: stretch;
   margin-block: 5px;
-  background-color: #9a9a9a;
+  background-color: #d6d0c6;
 }
 
 html.dark .lg-divider {
-  background-color: #343434;
+  background-color: #403d39;
 }
 
 .lg-card,
 .bc-dash-card {
-  background: linear-gradient(160deg, #ffffff 0%, #eef2f7 100%);
-  border: 1px solid #a5b8ce;
-  box-shadow: 0 2px 6px -2px rgba(11, 19, 43, 0.1);
+  background: linear-gradient(180deg, #fffefc 0%, #fffcf2 100%);
+  border: 1px solid #e0dcd4;
+  box-shadow: 0 2px 10px -4px rgba(37, 36, 34, 0.07);
 }
 
 .lg-card:hover,
 .bc-dash-card:hover {
-  border-color: #517197;
+  border-color: #ccc5b9;
 }
 
 html.dark .lg-card,
 html.dark .bc-dash-card {
-  background: linear-gradient(160deg, #1c2541 0%, #0b132b 100%);
-  border: 1px solid #3a506b;
+  background: linear-gradient(180deg, #252422 0%, #1e1d1b 100%);
+  border: 1px solid #403d39;
   box-shadow:
-    inset 0 1px 0 rgba(183, 196, 236, 0.14),
-    0 10px 26px -16px rgba(2, 4, 9, 0.9);
+    inset 0 1px 0 rgba(255, 252, 242, 0.06),
+    0 10px 26px -16px rgba(7, 7, 7, 0.85);
 }
 
 html.dark .lg-card:hover,
 html.dark .bc-dash-card:hover {
-  border-color: #517197;
+  border-color: #6a655e;
 }
 
 .lg-well {
-  background-color: rgba(210, 219, 231, 0.55);
-  border: 1px solid #a5b8ce;
+  background-color: #f5f3f1;
+  border: 1px solid #e0dcd4;
 }
 
 html.dark .lg-well {
-  background-color: #070c1b;
-  border: 1px solid #1c2541;
+  background-color: #161615;
+  border: 1px solid #34312e;
 }
 
 .lg-input {
   background-color: #ffffff;
-  border: 1px solid #a5a5a5;
+  border: 1px solid #d6d0c6;
 }
 
 html.dark .lg-input {
-  background-color: #0b0b0b;
-  border: 1px solid #343434;
+  background-color: #161615;
+  border: 1px solid #34312e;
 }
 
-/* Monochrome architectural hairline grid for Landing */
+/* Subtle architectural hairline grid for Landing */
 .bc-bg-grid {
   background-image:
-    linear-gradient(to right, rgba(0, 0, 0, 0.08) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(0, 0, 0, 0.08) 1px, transparent 1px);
+    linear-gradient(to right, rgba(64, 61, 57, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(64, 61, 57, 0.07) 1px, transparent 1px);
   background-size: 48px 48px;
   -webkit-mask-image: radial-gradient(
     ellipse 84% 72% at 50% 42%,
@@ -453,8 +509,8 @@ html.dark .lg-input {
 
 html.dark .bc-bg-grid {
   background-image:
-    linear-gradient(to right, rgba(122, 122, 122, 0.14) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(122, 122, 122, 0.14) 1px, transparent 1px);
+    linear-gradient(to right, rgba(204, 197, 185, 0.1) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(204, 197, 185, 0.1) 1px, transparent 1px);
 }
 
 .bc-bg-grid-active {
@@ -462,8 +518,8 @@ html.dark .bc-bg-grid {
   --my: 56%;
   opacity: 0;
   background-image:
-    linear-gradient(to right, rgba(17, 17, 17, 0.28) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(17, 17, 17, 0.28) 1px, transparent 1px);
+    linear-gradient(to right, rgba(235, 94, 40, 0.22) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(235, 94, 40, 0.22) 1px, transparent 1px);
   background-size: 48px 48px;
   -webkit-mask-image: radial-gradient(
     220px circle at var(--mx) var(--my),
@@ -481,8 +537,8 @@ html.dark .bc-bg-grid {
 
 html.dark .bc-bg-grid-active {
   background-image:
-    linear-gradient(to right, rgba(228, 228, 228, 0.22) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(228, 228, 228, 0.22) 1px, transparent 1px);
+    linear-gradient(to right, rgba(235, 94, 40, 0.25) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(235, 94, 40, 0.25) 1px, transparent 1px);
 }
 
 .bc-deck-slot {

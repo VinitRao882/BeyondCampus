@@ -73,8 +73,8 @@ export default function Console() {
                     onClick={() => setSelectedId(c.id)}
                     className={`w-full rounded-xl border p-3.5 text-left transition-colors ${
                       isSelected
-                        ? 'border-[#000000] bg-[#e1e1e1] dark:border-[#696969] dark:bg-[#232323]'
-                        : 'border-[#bcbcbc] bg-[#f4f4f4] hover:bg-[#e1e1e1]/70 dark:border-[#232323] dark:bg-[#0b0b0b] dark:hover:bg-[#151515]'
+                        ? 'border-[#eb5e28] bg-[#fbdfd4]/45 dark:border-[#eb5e28] dark:bg-[#321205]/55'
+                        : 'border-[#e0dcd4] bg-[#fffefc] hover:bg-[#f5f3f1] dark:border-[#34312e] dark:bg-[#161615] dark:hover:bg-[#252422]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -93,7 +93,7 @@ export default function Console() {
 
         {activeCandidate && (
           <section className="lg-card rounded-xl p-6 lg:col-span-8">
-            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#bcbcbc] pb-4 dark:border-[#232323]">
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#e0dcd4] pb-4 dark:border-[#34312e]">
               <div className="flex items-center gap-3.5">
                 <ScoreRing score={activeCandidate.rubricScore} max={100} size={60} strokeWidth={5} tone={activeCandidate.rubricScore >= cutoff ? 'emerald' : activeStatus === 'cleared' ? 'sky' : 'amber'} />
                 <div>
@@ -112,7 +112,7 @@ export default function Console() {
                 <span className="block text-[11px] text-[#575757] dark:text-[#7a7a7a]">Keystrokes</span>
                 <span className="font-mono-tabular mt-1 block text-xl font-semibold text-[#000000] dark:text-[#e4e4e4]">{activeCandidate.telemetry.keystrokesTotal}</span>
               </div>
-              <div className={`rounded-lg border p-3.5 ${activeCandidate.telemetry.maxPasteLength > 40 ? 'border-dashed border-[#464646] bg-[#e1e1e1] dark:border-[#7a7a7a] dark:bg-[#151515]' : 'lg-well'}`}>
+              <div className={`rounded-lg border p-3.5 ${activeCandidate.telemetry.maxPasteLength > 40 ? 'border-dashed border-[#ca4713] bg-[#fbdfd4]/45 dark:border-[#ef7f53] dark:bg-[#321205]/45' : 'lg-well'}`}>
                 <span className="block text-[11px] text-[#575757] dark:text-[#7a7a7a]">Max paste</span>
                 <span className="font-mono-tabular mt-1 block text-xl font-semibold text-[#000000] dark:text-[#e4e4e4]">{activeCandidate.telemetry.maxPasteLength}c</span>
               </div>
@@ -129,7 +129,7 @@ export default function Console() {
               ) : (
                 <ul className="mt-2 space-y-2">
                   {activeCandidate.telemetry.flaggedEvents.map((ev) => (
-                    <li key={ev.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-[#464646] bg-[#e1e1e1] px-3.5 py-2.5 text-xs text-[#000000] dark:border-[#7a7a7a] dark:bg-[#151515] dark:text-[#e4e4e4]">
+                    <li key={ev.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-[#ca4713] bg-[#fbdfd4]/45 px-3.5 py-2.5 text-xs text-[#652309] dark:border-[#ef7f53] dark:bg-[#321205]/45 dark:text-[#f7bfa9]">
                       <span>{ev.reason}</span>
                       <span className="font-mono-tabular font-semibold">{ev.chars} chars</span>
                     </li>
@@ -144,7 +144,7 @@ export default function Console() {
               <p className="mt-2 text-xs text-[#575757] dark:text-[#7a7a7a]">Reviewer note: {activeCandidate.reviewerDecision.note}</p>
             </div>
 
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#bcbcbc] pt-4 dark:border-[#232323]">
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#e0dcd4] pt-4 dark:border-[#34312e]">
               <span className="text-[11px] text-[#575757] dark:text-[#7a7a7a]">Human override (local state)</span>
               <div className="flex flex-wrap items-center gap-2">
                 <button type="button" onClick={() => handleDecision(activeCandidate.id, 'cleared')} className="lg-pill-sky inline-flex h-8 items-center gap-1.5 px-3.5 text-xs font-semibold">

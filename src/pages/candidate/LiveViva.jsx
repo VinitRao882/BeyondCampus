@@ -38,7 +38,7 @@ export default function LiveViva() {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <section className="bc-enter lg-card rounded-xl p-6 lg:col-span-8">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#bcbcbc] pb-4 dark:border-[#232323]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e0dcd4] pb-4 dark:border-[#34312e]">
             <div className="flex flex-wrap gap-2">
               {questions.map((q, idx) => {
                 const isSelected = idx === activeQuestionIdx;
@@ -69,7 +69,7 @@ export default function LiveViva() {
                     <span
                       key={idx}
                       style={{ height: `${Math.round(height * 100)}%`, animationDelay: `${(idx % 6) * 110}ms` }}
-                      className={`w-1 flex-1 rounded-full transition-colors ${isAudioActive ? 'bc-voice-bar bg-[#000000] dark:bg-[#e4e4e4]' : 'bg-[#a5a5a5] dark:bg-[#343434]'}`}
+                      className={`w-1 flex-1 rounded-full transition-colors ${isAudioActive ? 'bc-voice-bar bg-[#eb5e28]' : 'bg-[#d6d0c6] dark:bg-[#403d39]'}`}
                     />
                   ))}
                 </div>
@@ -105,7 +105,7 @@ export default function LiveViva() {
             </div>
           )}
 
-          <div className="mt-6 flex items-center justify-between gap-2 border-t border-[#bcbcbc] pt-4 dark:border-[#232323]">
+          <div className="mt-6 flex items-center justify-between gap-2 border-t border-[#e0dcd4] pt-4 dark:border-[#34312e]">
             <Link to="/candidate/workspace" className="lg-pill inline-flex h-8 items-center gap-1.5 px-4 text-xs font-medium">
               <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
               <span>Workspace</span>
@@ -130,12 +130,12 @@ export default function LiveViva() {
                 &ldquo;At <span className="font-mono-tabular rounded border border-[#9a9a9a] bg-[#ffffff] px-1.5 py-0.5 text-[10px] font-semibold text-[#000000] dark:border-[#464646] dark:bg-[#1d1d1d] dark:text-[#e4e4e4]">[COLLEGE REDACTED]</span>, we avoided KeyError 500s by raising HTTPException(404) explicitly.&rdquo;
               </p>
             </div>
-            <div className="border-t border-[#bcbcbc] pt-3 dark:border-[#232323]">
+            <div className="border-t border-[#e0dcd4] pt-3 dark:border-[#34312e]">
               <span className="font-mono-tabular text-[11px] font-semibold text-[#000000] dark:text-[#e4e4e4]">00:52 · BC-101</span>
               <p className="mt-1 text-[#343434] dark:text-[#a7a7a7]">&ldquo;Filtering status == &apos;paid&apos; before summing ensures refunded invoices never skew the average.&rdquo;</p>
             </div>
           </div>
-          <div className="mt-4 flex items-center justify-between border-t border-[#bcbcbc] pt-3 text-xs dark:border-[#232323]">
+          <div className="mt-4 flex items-center justify-between border-t border-[#e0dcd4] pt-3 text-xs dark:border-[#34312e]">
             <span className="text-[#575757] dark:text-[#7a7a7a]">Status</span>
             <span className="font-medium text-[#000000] dark:text-[#e4e4e4]">{recording ? 'Recording' : playingPrompt ? 'Playing prompt' : 'Standby'}</span>
           </div>

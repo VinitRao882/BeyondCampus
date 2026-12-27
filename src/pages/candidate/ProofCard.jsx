@@ -97,7 +97,7 @@ export default function ProofCard() {
       <StepRail current="proof" />
 
       <article className="bc-enter lg-card overflow-hidden rounded-2xl">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#bcbcbc] bg-[#e1e1e1]/70 px-6 py-3.5 dark:border-[#232323] dark:bg-[#0b0b0b]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e0dcd4] bg-[#f5f3f1] px-6 py-3.5 dark:border-[#34312e] dark:bg-[#161615]">
           <div className="flex items-center gap-2.5 text-xs font-medium text-[#000000] dark:text-[#e4e4e4]">
             <BrandLogo size="sm" showDivider />
             <span className="hidden text-[#575757] sm:inline dark:text-[#7a7a7a]">· JWS Credential</span>
@@ -169,7 +169,7 @@ export default function ProofCard() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#bcbcbc] bg-[#e1e1e1]/70 px-6 py-3 text-xs dark:border-[#232323] dark:bg-[#0b0b0b]">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e0dcd4] bg-[#f5f3f1] px-6 py-3 text-xs dark:border-[#34312e] dark:bg-[#161615]">
           <Link to="/recruiter/comparison" className="font-semibold text-[#000000] hover:underline dark:text-[#e4e4e4]">Open 3-Candidate Demo</Link>
           <Link to="/" className="text-[#575757] hover:text-[#000000] dark:text-[#7a7a7a] dark:hover:text-[#e4e4e4]">Back to Overview</Link>
         </div>

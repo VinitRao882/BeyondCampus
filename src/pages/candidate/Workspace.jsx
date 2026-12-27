@@ -175,10 +175,10 @@ export default function Workspace() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <section className="flex flex-col gap-4 lg:col-span-8">
           <div className="lg-card overflow-hidden rounded-xl">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#bcbcbc] bg-[#e1e1e1]/70 px-4 py-2.5 dark:border-[#232323] dark:bg-[#0b0b0b]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e0dcd4] bg-[#f5f3f1] px-4 py-2.5 dark:border-[#34312e] dark:bg-[#161615]">
               <div className="flex items-center gap-2">
-                <span className="font-mono-tabular text-xs font-semibold text-[#000000] dark:text-[#e4e4e4]">{t.workspace.editorTitle}</span>
-                <span className="font-mono-tabular rounded border border-[#a5a5a5] bg-[#ffffff] px-1.5 py-0.5 text-[10px] text-[#464646] dark:border-[#343434] dark:bg-[#111111] dark:text-[#7a7a7a]">Python 3.11</span>
+                <span className="font-mono-tabular text-xs font-semibold text-[#252422] dark:text-[#fffcf2]">{t.workspace.editorTitle}</span>
+                <span className="font-mono-tabular rounded border border-[#d6d0c6] bg-[#fffefc] px-1.5 py-0.5 text-[10px] text-[#403d39] dark:border-[#403d39] dark:bg-[#252422] dark:text-[#b6b2ad]">Python 3.11</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <button type="button" onClick={() => setShowHint((p) => !p)} className="lg-pill inline-flex h-7 items-center gap-1.5 px-3 text-[11px] font-medium">
@@ -193,7 +193,7 @@ export default function Workspace() {
             </div>
 
             {showHint && (
-              <div className="border-b border-[#bcbcbc] bg-[#d6d6d6]/70 px-4 py-2.5 text-xs leading-relaxed text-[#111111] dark:border-[#343434] dark:bg-[#151515] dark:text-[#d6d6d6]">
+              <div className="border-b border-[#f39f7e]/70 bg-[#fbdfd4]/45 px-4 py-2.5 text-xs leading-relaxed text-[#403d39] dark:border-[#652309] dark:bg-[#321205]/45 dark:text-[#f7bfa9]">
                 {task.solutionHint[lang]}
               </div>
             )}
@@ -222,10 +222,10 @@ export default function Workspace() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#bcbcbc] bg-[#e1e1e1]/70 px-4 py-2.5 dark:border-[#232323] dark:bg-[#0b0b0b]">
-              <div className="font-mono-tabular flex flex-wrap items-center gap-3 text-[11px] text-[#575757] dark:text-[#7a7a7a]">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e0dcd4] bg-[#f5f3f1] px-4 py-2.5 dark:border-[#34312e] dark:bg-[#161615]">
+              <div className="font-mono-tabular flex flex-wrap items-center gap-3 text-[11px] text-[#6a655e] dark:text-[#928c84]">
                 <span>{codeLines.length} lines</span><span aria-hidden="true">·</span><span>Spaces 4</span><span aria-hidden="true">·</span>
-                <span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-[#000000] dark:bg-[#e4e4e4]" aria-hidden="true" />Auto-save 5s</span>
+                <span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-[#eb5e28]" aria-hidden="true" />Auto-save 5s</span>
               </div>
               <button type="button" onClick={handleRunAndSubmit} disabled={running} className="lg-pill-primary inline-flex h-8 items-center gap-1.5 px-4 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60">
                 {running ? <><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /><span>{t.workspace.running}</span></> : <><Play className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" /><span>{t.workspace.runSubmit}</span></>}
@@ -233,8 +233,8 @@ export default function Workspace() {
             </div>
           </div>
 
-          <div className={`lg-card overflow-hidden rounded-xl ${testReport ? (testReport.passedCount === testReport.totalCount ? 'border-[#000000] dark:border-[#e4e4e4]' : 'border-dashed border-[#464646] dark:border-[#8f8f8f]') : ''}`}>
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#bcbcbc] bg-[#e1e1e1]/70 px-4 py-2.5 dark:border-[#232323] dark:bg-[#0b0b0b]">
+          <div className={`lg-card overflow-hidden rounded-xl ${testReport ? (testReport.passedCount === testReport.totalCount ? 'border-[#eb5e28]' : 'border-dashed border-[#ca4713] dark:border-[#ef7f53]') : ''}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e0dcd4] bg-[#f5f3f1] px-4 py-2.5 dark:border-[#34312e] dark:bg-[#161615]">
               <div className="flex items-center gap-2.5">
                 <h2 className="text-xs font-semibold text-[#000000] dark:text-[#e4e4e4]">{t.workspace.testResultsTitle}</h2>
                 {testReport && <span className="font-mono-tabular text-[11px] text-[#575757] dark:text-[#7a7a7a]">{testReport.submissionId}</span>}
@@ -253,15 +253,15 @@ export default function Workspace() {
                 <span>5 hidden unit tests evaluate your FastAPI endpoint on submit</span>
               </div>
             ) : (
-              <div className="grid grid-cols-1 divide-y divide-[#bcbcbc] md:grid-cols-12 md:divide-x md:divide-y-0 dark:divide-[#232323]">
-                <ul className="divide-y divide-[#bcbcbc] md:col-span-5 dark:divide-[#232323]">
+              <div className="grid grid-cols-1 divide-y divide-[#e0dcd4] md:grid-cols-12 md:divide-x md:divide-y-0 dark:divide-[#34312e]">
+                <ul className="divide-y divide-[#e0dcd4] md:col-span-5 dark:divide-[#34312e]">
                   {testReport.results.map((res, idx) => (
                     <li key={res.id}>
                       <button
                         type="button"
                         onClick={() => setSelectedTestId(res.id)}
                         className={`flex w-full items-center justify-between gap-2 px-4 py-2.5 text-left text-xs transition-colors ${
-                          activeTest?.id === res.id ? 'bg-[#d6d6d6] text-[#000000] dark:bg-[#232323] dark:text-[#e4e4e4]' : 'text-[#464646] hover:bg-[#e1e1e1]/50 dark:text-[#8f8f8f] dark:hover:bg-[#151515]'
+                          activeTest?.id === res.id ? 'bg-[#fbdfd4]/45 text-[#252422] dark:bg-[#321205]/45 dark:text-[#fffcf2]' : 'text-[#403d39] hover:bg-[#f5f3f1] dark:text-[#aba8a4] dark:hover:bg-[#252422]'
                         }`}
                       >
                         <span className="flex min-w-0 items-center gap-2 font-medium">
@@ -299,11 +299,11 @@ export default function Workspace() {
           <div className="lg-card rounded-xl p-5">
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs text-[#575757] dark:text-[#7a7a7a]">{t.workspace.keystrokesLabel}</p>
-              <span className="h-1.5 w-1.5 rounded-full bg-[#000000] dark:bg-[#e4e4e4]" aria-hidden="true" />
+              <span className="h-1.5 w-1.5 rounded-full bg-[#eb5e28]" aria-hidden="true" />
             </div>
-            <p className="font-display tabular-nums mt-2 text-[30px] font-semibold leading-none text-[#000000] dark:text-[#e4e4e4]">{telemetryLogs.editsInWindow}</p>
-            <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-[#c3c3c3] dark:bg-[#232323]">
-              <div className="h-full rounded-full bg-[#000000] transition-[transform] duration-200 dark:bg-[#e4e4e4]" style={{ width: '100%', transformOrigin: 'left center', transform: `scaleX(${Math.max(0.02, cadencePct / 100)})` }} />
+            <p className="font-display tabular-nums mt-2 text-[30px] font-semibold leading-none text-[#252422] dark:text-[#fffcf2]">{telemetryLogs.editsInWindow}</p>
+            <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-[#e0dcd4] dark:bg-[#34312e]">
+              <div className="h-full rounded-full bg-[#eb5e28] transition-[transform] duration-200" style={{ width: '100%', transformOrigin: 'left center', transform: `scaleX(${Math.max(0.02, cadencePct / 100)})` }} />
             </div>
             <p className="font-mono-tabular mt-2 text-[11px] text-[#575757] dark:text-[#7a7a7a]">{t.workspace.keystrokesTotalLabel}: {telemetryLogs.totalEdits}</p>
           </div>
@@ -312,8 +312,8 @@ export default function Workspace() {
             <div className="lg-card rounded-xl p-4">
               <p className="text-xs text-[#575757] dark:text-[#7a7a7a]">Paste bursts</p>
               <p className="font-display tabular-nums mt-2 text-[26px] font-semibold leading-none text-[#000000] dark:text-[#e4e4e4]">{String(telemetryLogs.pasteEvents.length).padStart(2, '0')}</p>
-              <div className="relative mt-3 h-1 w-full rounded-full bg-[#c3c3c3] dark:bg-[#232323]">
-                <div className={`h-full rounded-full transition-[transform] duration-200 ${telemetryLogs.flaggedPastes > 0 ? 'bg-[#464646] dark:bg-[#a7a7a7]' : 'bg-[#000000] dark:bg-[#e4e4e4]'}`} style={{ width: '100%', transformOrigin: 'left center', transform: `scaleX(${Math.max(0, pastePct / 100)})` }} />
+              <div className="relative mt-3 h-1 w-full rounded-full bg-[#e0dcd4] dark:bg-[#34312e]">
+                <div className={`h-full rounded-full transition-[transform] duration-200 ${telemetryLogs.flaggedPastes > 0 ? 'bg-[#ca4713] dark:bg-[#ef7f53]' : 'bg-[#6a655e] dark:bg-[#ccc5b9]'}`} style={{ width: '100%', transformOrigin: 'left center', transform: `scaleX(${Math.max(0, pastePct / 100)})` }} />
               </div>
               <p className="font-mono-tabular mt-2 text-[11px] text-[#575757] dark:text-[#7a7a7a]">&gt;{pasteThreshold}c: {telemetryLogs.flaggedPastes}</p>
             </div>
@@ -321,8 +321,8 @@ export default function Workspace() {
             <div className="lg-card rounded-xl p-4">
               <p className="text-xs text-[#575757] dark:text-[#7a7a7a]">{t.workspace.tabSwitchLabel}</p>
               <p className="font-display tabular-nums mt-2 text-[26px] font-semibold leading-none text-[#000000] dark:text-[#e4e4e4]">{String(telemetryLogs.tabSwitches).padStart(2, '0')}</p>
-              <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-[#c3c3c3] dark:bg-[#232323]">
-                <div className="h-full rounded-full bg-[#575757] transition-[transform] duration-200 dark:bg-[#8f8f8f]" style={{ width: '100%', transformOrigin: 'left center', transform: `scaleX(${Math.max(0, tabPct / 100)})` }} />
+              <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-[#e0dcd4] dark:bg-[#34312e]">
+                <div className="h-full rounded-full bg-[#6a655e] transition-[transform] duration-200 dark:bg-[#b6b2ad]" style={{ width: '100%', transformOrigin: 'left center', transform: `scaleX(${Math.max(0, tabPct / 100)})` }} />
               </div>
               <p className="mt-2 text-[11px] text-[#575757] dark:text-[#7a7a7a]">Focus events</p>
             </div>
@@ -341,19 +341,19 @@ export default function Workspace() {
                 const hPct = Math.max(12, Math.min(100, (value / 40) * 100));
                 return (
                   <div key={idx} className="flex h-full flex-1 items-end" title={`${value} edits`}>
-                    <div className={`w-full rounded-[2px] ${isCurrent ? 'bg-[#000000] dark:bg-[#e4e4e4]' : value > 0 ? 'bg-[#575757] dark:bg-[#7a7a7a]' : 'bg-[#bcbcbc] dark:bg-[#232323]'}`} style={{ height: `${hPct}%` }} />
+                    <div className={`w-full rounded-[2px] ${isCurrent ? 'bg-[#eb5e28]' : value > 0 ? 'bg-[#6a655e] dark:bg-[#928c84]' : 'bg-[#e0dcd4] dark:bg-[#34312e]'}`} style={{ height: `${hPct}%` }} />
                   </div>
                 );
               })}
             </div>
-            <div className="mt-4 border-t border-[#bcbcbc] pt-3.5 dark:border-[#232323]">
+            <div className="mt-4 border-t border-[#e0dcd4] pt-3.5 dark:border-[#34312e]">
               <h3 className="text-xs font-medium text-[#575757] dark:text-[#7a7a7a]">{t.workspace.recentEvents}</h3>
               {telemetryLogs.pasteEvents.length === 0 && telemetryLogs.totalEdits === 0 ? (
                 <p className="mt-2 text-xs text-[#575757] dark:text-[#7a7a7a]">{t.workspace.noEvents}</p>
               ) : (
                 <ul className="mt-2 max-h-40 space-y-1.5 overflow-y-auto">
                   {telemetryLogs.pasteEvents.map((ev) => (
-                    <li key={ev.id} className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-xs ${ev.flagged ? 'border-dashed border-[#464646] bg-[#e1e1e1] text-[#000000] dark:border-[#7a7a7a] dark:bg-[#151515] dark:text-[#e4e4e4]' : 'lg-well text-[#000000] dark:text-[#e4e4e4]'}`}>
+                    <li key={ev.id} className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-xs ${ev.flagged ? 'border-dashed border-[#ca4713] bg-[#fbdfd4]/45 text-[#652309] dark:border-[#ef7f53] dark:bg-[#321205]/45 dark:text-[#f7bfa9]' : 'lg-well text-[#252422] dark:text-[#fffcf2]'}`}>
                       <span className="font-mono-tabular">Paste {ev.chars}c</span>
                       <span className="font-mono-tabular text-[11px] opacity-75">{formatTime(ev.timestamp)}</span>
                     </li>

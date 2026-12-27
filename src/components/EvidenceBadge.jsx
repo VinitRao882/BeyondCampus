@@ -2,20 +2,20 @@ import { useI18n } from '../hooks/useI18n';
 
 const STYLES = {
   verified: {
-    pill: 'border-[#000000] bg-[#000000] text-[#e4e4e4] dark:border-[#e4e4e4] dark:bg-[#e4e4e4] dark:text-[#000000]',
-    dot: 'bg-[#e4e4e4] dark:bg-[#000000]',
+    pill: 'border-[#f39f7e] bg-[#fbdfd4] text-[#97350e] dark:border-[#97350e] dark:bg-[#321205] dark:text-[#f7bfa9]',
+    dot: 'bg-[#eb5e28] dark:bg-[#ef7f53]',
   },
   flagged: {
-    pill: 'border-dashed border-[#464646] bg-[#e1e1e1] text-[#111111] dark:border-[#8f8f8f] dark:bg-[#111111] dark:text-[#e1e1e1]',
-    dot: 'bg-[#343434] dark:bg-[#cacaca]',
+    pill: 'border-dashed border-[#ca4713] bg-[#fffdf6] text-[#652309] dark:border-[#ef7f53] dark:bg-[#252422] dark:text-[#f39f7e]',
+    dot: 'bg-[#ca4713] dark:bg-[#ef7f53]',
   },
   cleared: {
-    pill: 'border-[#696969] bg-[#d6d6d6] text-[#111111] dark:border-[#575757] dark:bg-[#232323] dark:text-[#d6d6d6]',
-    dot: 'bg-[#575757] dark:bg-[#a7a7a7]',
+    pill: 'border-[#ccc5b9] bg-[#eae8e3] text-[#403d39] dark:border-[#6a655e] dark:bg-[#272523] dark:text-[#dbd9d6]',
+    dot: 'bg-[#6a655e] dark:bg-[#ccc5b9]',
   },
   failed: {
-    pill: 'border-[#bcbcbc] bg-[#f0f0f0] text-[#575757] dark:border-[#343434] dark:bg-[#0b0b0b] dark:text-[#7a7a7a]',
-    dot: 'bg-[#7a7a7a] dark:bg-[#575757]',
+    pill: 'border-[#e0dcd4] bg-[#f5f3f1] text-[#6a655e] dark:border-[#34312e] dark:bg-[#161615] dark:text-[#928c84]',
+    dot: 'bg-[#ab9f8b] dark:bg-[#6a655e]',
   },
 };
 

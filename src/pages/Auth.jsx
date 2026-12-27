@@ -96,12 +96,14 @@ export default function Auth({ defaultMode = 'signup' }) {
   };
 
   const inputClass =
-    'lg-input mt-1.5 h-10 w-full rounded-lg px-3.5 text-sm text-[#000000] placeholder:text-[#696969] focus:outline-none focus:ring-2 focus:ring-[#575757] dark:text-[#e4e4e4] dark:placeholder:text-[#696969]';
+    'lg-input mt-1.5 h-10 w-full rounded-lg px-3.5 text-sm text-[#252422] placeholder:text-[#928c84] focus:border-[#eb5e28] focus:outline-none focus:ring-2 focus:ring-[#eb5e28]/25 dark:text-[#fffcf2] dark:placeholder:text-[#807d76] dark:focus:border-[#ef7f53]';
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:py-14">
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-        <section className="bc-dash-card bc-enter rounded-2xl p-6 sm:p-8 lg:col-span-7">
+        <section className="bc-enter overflow-hidden rounded-2xl border border-[#e0dcd4] bg-gradient-to-b from-[#fffefc] to-[#fffcf2] shadow-[0_14px_38px_-18px_rgba(37,36,34,0.12)] lg:col-span-7 dark:border-[#403d39] dark:from-[#252422] dark:to-[#1e1d1b] dark:shadow-[0_18px_42px_-20px_rgba(7,7,7,0.85)]">
+          <div aria-hidden="true" className="h-[3px] w-full bg-gradient-to-r from-[#eb5e28] via-[#ef7f53] to-[#f7bfa9]" />
+          <div className="p-6 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <BrandLogo size="sm" showDivider />
             <div role="tablist" aria-label="Authentication mode" className="lg-group inline-flex h-8 items-center p-0.5">
@@ -111,7 +113,7 @@ export default function Auth({ defaultMode = 'signup' }) {
                 aria-selected={mode === 'signup'}
                 onClick={() => { setMode('signup'); setError(''); }}
                 className={`h-full rounded-full px-3.5 text-xs font-semibold transition-colors ${
-                  mode === 'signup' ? 'bg-[#000000] text-[#e4e4e4] dark:bg-[#e4e4e4] dark:text-[#000000]' : 'text-[#575757] hover:text-[#000000] dark:text-[#8f8f8f] dark:hover:text-[#e4e4e4]'
+                  mode === 'signup' ? 'bg-[#eb5e28] text-[#fffcf2]' : 'text-[#6a655e] hover:text-[#252422] dark:text-[#aba8a4] dark:hover:text-[#fffcf2]'
                 }`}
               >
                 Create account
@@ -123,7 +125,7 @@ export default function Auth({ defaultMode = 'signup' }) {
                 aria-selected={mode === 'signin'}
                 onClick={() => { setMode('signin'); setError(''); }}
                 className={`h-full rounded-full px-3.5 text-xs font-semibold transition-colors ${
-                  mode === 'signin' ? 'bg-[#000000] text-[#e4e4e4] dark:bg-[#e4e4e4] dark:text-[#000000]' : 'text-[#575757] hover:text-[#000000] dark:text-[#8f8f8f] dark:hover:text-[#e4e4e4]'
+                  mode === 'signin' ? 'bg-[#eb5e28] text-[#fffcf2]' : 'text-[#6a655e] hover:text-[#252422] dark:text-[#aba8a4] dark:hover:text-[#fffcf2]'
                 }`}
               >
                 Sign in
@@ -131,13 +133,13 @@ export default function Auth({ defaultMode = 'signup' }) {
             </div>
           </div>
 
-          <h1 className="font-display mt-6 text-2xl font-semibold tracking-[-0.025em] text-[#000000] sm:text-3xl dark:text-[#e4e4e4]">
+          <h1 className="font-display mt-6 text-2xl font-semibold tracking-[-0.025em] text-[#252422] sm:text-3xl dark:text-[#fffcf2]">
             {mode === 'signup' ? `Create ${activeRole.label} account` : `Sign in as ${activeRole.label}`}
           </h1>
-          <p className="font-serif-note mt-1.5 text-[15px] text-[#464646] dark:text-[#8f8f8f]">{activeRole.shortDesc}.</p>
+          <p className="font-serif-note mt-1.5 text-[15px] text-[#6a655e] dark:text-[#b6b2ad]">{activeRole.shortDesc}.</p>
 
           <div className="mt-6">
-            <p className="text-xs font-medium text-[#575757] dark:text-[#7a7a7a]">Select your role</p>
+            <p className="text-xs font-medium text-[#6a655e] dark:text-[#928c84]">Select your role</p>
             <div className="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
               {ROLES.map(({ id, label, Icon }) => {
                 const selected = role === id;
@@ -149,15 +151,15 @@ export default function Auth({ defaultMode = 'signup' }) {
                     aria-pressed={selected}
                     className={`flex flex-col items-start rounded-xl border p-3.5 text-left transition-colors ${
                       selected
-                        ? 'border-[#000000] bg-[#d6d6d6]/70 dark:border-[#e4e4e4] dark:bg-[#232323]'
-                        : 'border-[#bcbcbc] bg-[#f4f4f4] hover:border-[#7a7a7a] dark:border-[#232323] dark:bg-[#0b0b0b] dark:hover:border-[#464646]'
+                        ? 'border-[#eb5e28] bg-[#fbdfd4]/55 dark:border-[#eb5e28] dark:bg-[#321205]/70'
+                        : 'border-[#e0dcd4] bg-[#fffefc] hover:border-[#ccc5b9] hover:bg-[#f5f3f1] dark:border-[#34312e] dark:bg-[#161615] dark:hover:border-[#6a655e]'
                     }`}
                   >
                     <div className="flex w-full items-center justify-between gap-2">
-                      <Icon className={`h-4 w-4 ${selected ? 'text-[#000000] dark:text-[#e4e4e4]' : 'text-[#575757] dark:text-[#7a7a7a]'}`} strokeWidth={1.6} aria-hidden="true" />
-                      {selected && <span className="h-2 w-2 rounded-full bg-[#000000] dark:bg-[#e4e4e4]" aria-hidden="true" />}
+                      <Icon className={`h-4 w-4 ${selected ? 'text-[#eb5e28] dark:text-[#ef7f53]' : 'text-[#6a655e] dark:text-[#928c84]'}`} strokeWidth={1.6} aria-hidden="true" />
+                      {selected && <span className="h-2 w-2 rounded-full bg-[#eb5e28] dark:bg-[#ef7f53]" aria-hidden="true" />}
                     </div>
-                    <span className="font-display mt-2.5 text-sm font-semibold text-[#000000] dark:text-[#e4e4e4]">{label}</span>
+                    <span className="font-display mt-2.5 text-sm font-semibold text-[#252422] dark:text-[#fffcf2]">{label}</span>
                   </button>
                 );
               })}
@@ -167,8 +169,8 @@ export default function Auth({ defaultMode = 'signup' }) {
           <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
             {mode === 'signup' && (
               <div>
-                <label htmlFor="auth-name" className="block text-xs font-medium text-[#343434] dark:text-[#a7a7a7]">
-                  Full name {role === 'candidate' && <span className="font-mono-tabular text-[11px] text-[#575757] dark:text-[#7a7a7a]">(vaulted · hidden in blind review)</span>}
+                <label htmlFor="auth-name" className="block text-xs font-medium text-[#403d39] dark:text-[#ccc5b9]">
+                  Full name {role === 'candidate' && <span className="font-mono-tabular text-[11px] text-[#6a655e] dark:text-[#928c84]">(vaulted · hidden in blind review)</span>}
                 </label>
                 <input id="auth-name" type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder={role === 'candidate' ? 'Ananya Deshmukh' : role === 'reviewer' ? 'Priya Kulkarni' : 'Rohan Mehta'} className={inputClass} />
               </div>
@@ -176,11 +178,11 @@ export default function Auth({ defaultMode = 'signup' }) {
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label htmlFor="auth-email" className="block text-xs font-medium text-[#343434] dark:text-[#a7a7a7]">Email address</label>
+                <label htmlFor="auth-email" className="block text-xs font-medium text-[#403d39] dark:text-[#ccc5b9]">Email address</label>
                 <input id="auth-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder={role === 'recruiter' ? 'team@company.com' : 'you@domain.com'} className={inputClass} />
               </div>
               <div>
-                <label htmlFor="auth-password" className="block text-xs font-medium text-[#343434] dark:text-[#a7a7a7]">Password</label>
+                <label htmlFor="auth-password" className="block text-xs font-medium text-[#403d39] dark:text-[#ccc5b9]">Password</label>
                 <input id="auth-password" type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Min. 6 characters" className={inputClass} />
               </div>
             </div>
@@ -188,11 +190,11 @@ export default function Auth({ defaultMode = 'signup' }) {
             {mode === 'signup' && role === 'candidate' && (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="auth-college" className="block text-xs font-medium text-[#343434] dark:text-[#a7a7a7]">College (optional · redacted)</label>
+                  <label htmlFor="auth-college" className="block text-xs font-medium text-[#403d39] dark:text-[#ccc5b9]">College (optional · redacted)</label>
                   <input id="auth-college" type="text" value={college} onChange={(e) => setCollege(e.target.value)} placeholder="Sealed until Reveal Gate" className={inputClass} />
                 </div>
                 <div>
-                  <label htmlFor="auth-lang" className="block text-xs font-medium text-[#343434] dark:text-[#a7a7a7]">Assessment language</label>
+                  <label htmlFor="auth-lang" className="block text-xs font-medium text-[#403d39] dark:text-[#ccc5b9]">Assessment language</label>
                   <select id="auth-lang" value={lang} onChange={(e) => setLang(e.target.value)} className={inputClass}>
                     <option value="en">English (EN)</option>
                     <option value="hi">हिन्दी (HI)</option>
@@ -203,7 +205,7 @@ export default function Auth({ defaultMode = 'signup' }) {
 
             {mode === 'signup' && role === 'reviewer' && (
               <div>
-                <label htmlFor="auth-specialty" className="block text-xs font-medium text-[#343434] dark:text-[#a7a7a7]">Primary review track</label>
+                <label htmlFor="auth-specialty" className="block text-xs font-medium text-[#403d39] dark:text-[#ccc5b9]">Primary review track</label>
                 <select id="auth-specialty" value={specialty} onChange={(e) => setSpecialty(e.target.value)} className={inputClass}>
                   {SPECIALTIES.map((s) => <option key={s} value={s}>{s}</option>)}
                 </select>
@@ -212,14 +214,14 @@ export default function Auth({ defaultMode = 'signup' }) {
 
             {mode === 'signup' && role === 'recruiter' && (
               <div>
-                <label htmlFor="auth-org" className="block text-xs font-medium text-[#343434] dark:text-[#a7a7a7]">Organization / hiring team</label>
+                <label htmlFor="auth-org" className="block text-xs font-medium text-[#403d39] dark:text-[#ccc5b9]">Organization / hiring team</label>
                 <input id="auth-org" type="text" value={organization} onChange={(e) => setOrganization(e.target.value)} placeholder="Acme Engineering" className={inputClass} />
               </div>
             )}
 
             {mode === 'signup' && (
-              <label className="lg-well flex cursor-pointer items-start gap-2.5 rounded-lg p-3 text-xs text-[#343434] dark:text-[#a7a7a7]">
-                <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 h-3.5 w-3.5 accent-[#000000] dark:accent-[#e4e4e4]" />
+              <label className="lg-well flex cursor-pointer items-start gap-2.5 rounded-lg p-3 text-xs text-[#403d39] dark:text-[#ccc5b9]">
+                <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 h-3.5 w-3.5 accent-[#eb5e28]" />
                 <span>
                   {role === 'candidate'
                     ? 'I understand my name and college remain hidden behind the Reveal Gate while reviewers judge only my work.'
@@ -231,7 +233,7 @@ export default function Auth({ defaultMode = 'signup' }) {
             )}
 
             {error && (
-              <p role="alert" className="rounded-lg border border-dashed border-[#343434] bg-[#d6d6d6] px-3 py-2 text-xs font-medium text-[#000000] dark:border-[#8f8f8f] dark:bg-[#1d1d1d] dark:text-[#e4e4e4]">
+              <p role="alert" className="rounded-lg border border-dashed border-[#ca4713] bg-[#fbdfd4]/70 px-3 py-2 text-xs font-medium text-[#652309] dark:border-[#ef7f53] dark:bg-[#321205] dark:text-[#f7bfa9]">
                 {error}
               </p>
             )}
@@ -242,62 +244,63 @@ export default function Auth({ defaultMode = 'signup' }) {
             </button>
           </form>
 
-          <p className="mt-4 text-center text-[11px] text-[#575757] dark:text-[#7a7a7a]">Local demo session only — stored in your browser via localStorage.</p>
+          <p className="mt-4 text-center text-[11px] text-[#6a655e] dark:text-[#928c84]">Local demo session only — stored in your browser via localStorage.</p>
+          </div>
         </section>
 
         <aside className="space-y-4 lg:col-span-5">
-          <div className="bc-dash-card bc-enter bc-delay-1 rounded-2xl p-6">
+          <div className="bc-enter bc-delay-1 rounded-2xl border border-[#e0dcd4] bg-[#f5f3f1] p-6 shadow-[0_8px_28px_-16px_rgba(37,36,34,0.1)] dark:border-[#34312e] dark:bg-[#1e1d1b]">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono-tabular text-[11px] text-[#575757] dark:text-[#7a7a7a]">{role === 'candidate' ? 'Identity preview' : 'Workspace access'}</span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#000000] bg-[#000000] px-2.5 py-0.5 text-[11px] font-medium text-[#e4e4e4] dark:border-[#e4e4e4] dark:bg-[#e4e4e4] dark:text-[#000000]">
+              <span className="font-mono-tabular text-[11px] text-[#6a655e] dark:text-[#928c84]">{role === 'candidate' ? 'Identity preview' : 'Workspace access'}</span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#f39f7e] bg-[#fbdfd4] px-2.5 py-0.5 text-[11px] font-semibold text-[#97350e] dark:border-[#97350e] dark:bg-[#321205] dark:text-[#f7bfa9]">
                 {activeRole.label}
               </span>
             </div>
 
             {role === 'candidate' ? (
-              <div className="lg-well mt-4 rounded-xl p-4">
+              <div className="mt-4 rounded-xl border border-[#e0dcd4] bg-[#fffefc] p-4 dark:border-[#34312e] dark:bg-[#161615]">
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <span className="block text-[11px] text-[#575757] dark:text-[#7a7a7a]">Public blind ID</span>
-                    <span className="font-mono-tabular mt-0.5 block text-xl font-semibold text-[#000000] dark:text-[#e4e4e4]">{previewBlindId}</span>
+                    <span className="block text-[11px] text-[#6a655e] dark:text-[#928c84]">Public blind ID</span>
+                    <span className="font-mono-tabular mt-0.5 block text-xl font-semibold text-[#252422] dark:text-[#fffcf2]">{previewBlindId}</span>
                   </div>
-                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#a5a5a5] bg-[#ffffff] text-[#000000] dark:border-[#343434] dark:bg-[#1d1d1d] dark:text-[#e4e4e4]">
+                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#f39f7e] bg-[#fbdfd4]/65 text-[#ca4713] dark:border-[#652309] dark:bg-[#321205] dark:text-[#f39f7e]">
                     <EyeOff className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
                   </span>
                 </div>
-                <div className="mt-3 flex items-center gap-2 border-t border-[#bcbcbc] pt-3 text-xs text-[#464646] dark:border-[#232323] dark:text-[#8f8f8f]">
-                  <Lock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                <div className="mt-3 flex items-center gap-2 border-t border-[#e0dcd4] pt-3 text-xs text-[#6a655e] dark:border-[#34312e] dark:text-[#b6b2ad]">
+                  <Lock className="h-3.5 w-3.5 shrink-0 text-[#eb5e28]" strokeWidth={1.5} aria-hidden="true" />
                   <span>Name &amp; college sealed inside Reveal Gate vault</span>
                 </div>
               </div>
             ) : (
-              <div className="lg-well mt-4 rounded-xl p-4">
-                <p className="font-display text-lg font-semibold text-[#000000] dark:text-[#e4e4e4]">{role === 'reviewer' ? 'Reviewer Console' : 'Recruiter Portal'}</p>
-                <p className="mt-1 font-mono-tabular text-xs text-[#575757] dark:text-[#7a7a7a]">Route: {activeRole.redirect}</p>
+              <div className="mt-4 rounded-xl border border-[#e0dcd4] bg-[#fffefc] p-4 dark:border-[#34312e] dark:bg-[#161615]">
+                <p className="font-display text-lg font-semibold text-[#252422] dark:text-[#fffcf2]">{role === 'reviewer' ? 'Reviewer Console' : 'Recruiter Portal'}</p>
+                <p className="mt-1 font-mono-tabular text-xs text-[#6a655e] dark:text-[#928c84]">Route: {activeRole.redirect}</p>
               </div>
             )}
 
             <ul className="mt-5 space-y-3">
               {activeRole.perks.map((perk) => (
-                <li key={perk} className="flex items-start gap-2.5 text-[13px] leading-relaxed text-[#343434] dark:text-[#a7a7a7]">
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#000000] dark:text-[#e4e4e4]" strokeWidth={1.6} aria-hidden="true" />
+                <li key={perk} className="flex items-start gap-2.5 text-[13px] leading-relaxed text-[#403d39] dark:text-[#ccc5b9]">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#eb5e28] dark:text-[#ef7f53]" strokeWidth={1.6} aria-hidden="true" />
                   <span>{perk}</span>
                 </li>
               ))}
             </ul>
 
-            <div className="mt-5 flex items-center gap-2 border-t border-[#bcbcbc] pt-4 text-xs text-[#575757] dark:border-[#232323] dark:text-[#7a7a7a]">
-              <ShieldCheck className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+            <div className="mt-5 flex items-center gap-2 border-t border-[#e0dcd4] pt-4 text-xs text-[#6a655e] dark:border-[#34312e] dark:text-[#928c84]">
+              <ShieldCheck className="h-4 w-4 shrink-0 text-[#eb5e28]" strokeWidth={1.5} aria-hidden="true" />
               <span>Zero webcam surveillance · JWS-signed proof cards</span>
             </div>
           </div>
 
           {session && (
-            <div className="bc-dash-card rounded-xl p-4 text-xs">
-              <p className="text-[#464646] dark:text-[#8f8f8f]">
-                Active demo session: <span className="font-mono-tabular font-semibold text-[#000000] dark:text-[#e4e4e4]">{session.id}</span> ({session.role})
+            <div className="rounded-xl border border-[#e0dcd4] bg-[#fffcf2] p-4 text-xs dark:border-[#403d39] dark:bg-[#1e1d1b]">
+              <p className="text-[#403d39] dark:text-[#b6b2ad]">
+                Active demo session: <span className="font-mono-tabular font-semibold text-[#252422] dark:text-[#fffcf2]">{session.id}</span> ({session.role})
               </p>
-              <Link to={ROLES.find((r) => r.id === session.role)?.redirect || '/candidate/task'} className="mt-2 inline-flex items-center gap-1 font-medium text-[#000000] hover:underline dark:text-[#e4e4e4]">
+              <Link to={ROLES.find((r) => r.id === session.role)?.redirect || '/candidate/task'} className="mt-2 inline-flex items-center gap-1 font-semibold text-[#eb5e28] hover:underline dark:text-[#ef7f53]">
                 <span>Open your workspace</span>
                 <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
               </Link>

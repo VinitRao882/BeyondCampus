@@ -11,14 +11,14 @@ const ThemeContext = createContext(null);
 const STORAGE_KEY = 'theme';
 
 function readInitialTheme() {
-  if (typeof window === 'undefined') return 'dark';
+  if (typeof window === 'undefined') return 'light';
   try {
     const val = window.localStorage.getItem(STORAGE_KEY);
     if (val === 'light' || val === 'dark') return val;
   } catch {
     // Ignore storage access errors
   }
-  return 'dark';
+  return 'light';
 }
 
 function applyThemeToDocument(theme) {
@@ -31,7 +31,7 @@ function applyThemeToDocument(theme) {
 
   const themeMeta = document.querySelector('meta[name="theme-color"]');
   if (themeMeta) {
-    themeMeta.setAttribute('content', isDark ? '#000000' : '#e4e4e4');
+    themeMeta.setAttribute('content', isDark ? '#000000' : '#fffefc');
   }
 }
 

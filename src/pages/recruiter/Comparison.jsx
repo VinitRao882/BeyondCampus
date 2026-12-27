@@ -31,7 +31,7 @@ export default function Comparison() {
       <section className="bc-enter mt-5 grid grid-cols-1 gap-4 md:grid-cols-3">
         {ordered.map((c) => {
           const isBelowCutoff = c.rubricScore < cutoff;
-          const barClass = c.shortlisted ? 'bg-[#000000] dark:bg-[#e4e4e4]' : c.evidenceStatus === 'cleared' ? 'bg-[#575757] dark:bg-[#9a9a9a]' : 'bg-[#8f8f8f] dark:bg-[#464646]';
+          const barClass = c.shortlisted ? 'bg-[#eb5e28]' : c.evidenceStatus === 'cleared' ? 'bg-[#6a655e] dark:bg-[#ccc5b9]' : 'bg-[#ccc5b9] dark:bg-[#53514c]';
           const statusKey = c.shortlisted ? 'verified' : c.evidenceStatus === 'cleared' ? 'cleared' : 'failed';
 
           return (
@@ -49,9 +49,9 @@ export default function Comparison() {
                   <span className="font-display tabular-nums text-[34px] font-semibold leading-none tracking-[-0.02em] text-[#000000] dark:text-[#e4e4e4]">{c.rubricScore}</span>
                   <span className="font-mono-tabular text-xs text-[#575757] dark:text-[#7a7a7a]">/ 100 · {c.testsPassed}/{c.testsTotal} tests</span>
                 </div>
-                <div className="relative mt-3 h-1.5 w-full rounded-full bg-[#bcbcbc] dark:bg-[#232323]">
+                <div className="relative mt-3 h-1.5 w-full rounded-full bg-[#e0dcd4] dark:bg-[#34312e]">
                   <div className={`h-full rounded-full ${barClass}`} style={{ width: `${c.rubricScore}%` }} />
-                  <span aria-hidden="true" className="absolute -top-0.5 left-3/4 h-2.5 w-px bg-[#464646] dark:bg-[#7a7a7a]" />
+                  <span aria-hidden="true" className="absolute -top-0.5 left-3/4 h-2.5 w-px bg-[#6a655e] dark:bg-[#928c84]" />
                 </div>
                 <div className="mt-1.5 flex items-center justify-between text-[11px] text-[#575757] dark:text-[#7a7a7a]">
                   <span>{c.defenseRating}</span>
@@ -71,7 +71,7 @@ export default function Comparison() {
                 </div>
               </div>
 
-              <div className="mt-4 flex items-center justify-between border-t border-[#bcbcbc] pt-3 font-mono-tabular text-[11px] text-[#575757] dark:border-[#232323] dark:text-[#7a7a7a]">
+              <div className="mt-4 flex items-center justify-between border-t border-[#e0dcd4] pt-3 font-mono-tabular text-[11px] text-[#6a655e] dark:border-[#34312e] dark:text-[#928c84]">
                 <span>Pastes: {c.telemetry.pasteBursts}</span>
                 <span>Max: {c.telemetry.maxPasteLength}c</span>
                 <span>Tabs: {c.telemetry.tabSwitches}</span>
@@ -82,12 +82,12 @@ export default function Comparison() {
       </section>
 
       <section className="bc-enter bc-delay-1 lg-card mt-4 overflow-hidden rounded-xl">
-        <div className="border-b border-[#bcbcbc] px-5 py-3.5 dark:border-[#232323]">
-          <h2 className="font-display text-[13px] font-semibold text-[#000000] dark:text-[#e4e4e4]">Comparison matrix</h2>
+        <div className="border-b border-[#e0dcd4] px-5 py-3.5 dark:border-[#34312e]">
+          <h2 className="font-display text-[13px] font-semibold text-[#252422] dark:text-[#fffcf2]">Comparison matrix</h2>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-[13px]">
-            <thead className="border-b border-[#bcbcbc] bg-[#e1e1e1]/70 font-mono-tabular text-[11px] font-semibold text-[#343434] dark:border-[#232323] dark:bg-[#0b0b0b] dark:text-[#8f8f8f]">
+            <thead className="border-b border-[#e0dcd4] bg-[#f5f3f1] font-mono-tabular text-[11px] font-semibold text-[#403d39] dark:border-[#34312e] dark:bg-[#161615] dark:text-[#b6b2ad]">
               <tr>
                 <th className="px-5 py-2.5">Candidate</th>
                 <th className="px-5 py-2.5">Evidence</th>
@@ -97,9 +97,9 @@ export default function Comparison() {
                 <th className="px-5 py-2.5">Blind shortlist</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#bcbcbc] dark:divide-[#232323]">
+            <tbody className="divide-y divide-[#e0dcd4] dark:divide-[#34312e]">
               {candidates.map((c) => (
-                <tr key={c.id} className="hover:bg-[#e1e1e1]/40 dark:hover:bg-[#151515]">
+                <tr key={c.id} className="hover:bg-[#f5f3f1]/80 dark:hover:bg-[#252422]">
                   <td className="px-5 py-3 font-medium text-[#000000] dark:text-[#e4e4e4]">
                     {c.label} <span className="font-mono-tabular text-xs text-[#575757] dark:text-[#7a7a7a]">({c.id})</span>
                   </td>

@@ -32,8 +32,8 @@ export default function Footer() {
               <BrandLogo size="lg" showDivider showTagline />
             </Link>
             <div className="mt-4">
-              <span className="lg-well inline-flex items-center gap-2 rounded-full px-2.5 py-1 text-[11px] font-medium text-[#464646] dark:text-[#8f8f8f]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#000000] dark:bg-[#e4e4e4]" aria-hidden="true" />
+              <span className="lg-well inline-flex items-center gap-2 rounded-full px-2.5 py-1 text-[11px] font-medium text-[#403d39] dark:text-[#b6b2ad]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#eb5e28]" aria-hidden="true" />
                 <span>{f.pwaStatus}</span>
               </span>
             </div>
@@ -90,8 +90,8 @@ export default function Footer() {
         </div>
       </div>
 
-      <div className="border-t border-[#bcbcbc] dark:border-[#232323]">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-[11px] text-[#575757] sm:px-6 dark:text-[#7a7a7a]">
+      <div className="border-t border-[#e0dcd4] dark:border-[#34312e]">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-[11px] text-[#6a655e] sm:px-6 dark:text-[#928c84]">
           <span className="tabular-nums">{f.microBar}</span>
           <span className="font-mono-tabular">github.com/VinitRao882/BeyondCampus</span>
         </div>

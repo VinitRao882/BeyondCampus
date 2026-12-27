@@ -14,12 +14,12 @@ export default function ScoreRing({
 
   const strokeClass =
     tone === 'emerald'
-      ? 'stroke-[#000000] dark:stroke-[#e4e4e4]'
+      ? 'stroke-[#eb5e28]'
       : tone === 'sky'
-      ? 'stroke-[#464646] dark:stroke-[#a7a7a7]'
+      ? 'stroke-[#6a655e] dark:stroke-[#ccc5b9]'
       : tone === 'amber'
-      ? 'stroke-[#575757] dark:stroke-[#8f8f8f]'
-      : 'stroke-[#7a7a7a] dark:stroke-[#575757]';
+      ? 'stroke-[#ca4713] dark:stroke-[#ef7f53]'
+      : 'stroke-[#ab9f8b] dark:stroke-[#6a655e]';
 
   return (
     <div
@@ -35,7 +35,7 @@ export default function ScoreRing({
           r={radius}
           fill="none"
           strokeWidth={strokeWidth}
-          className="stroke-[#c3c3c3] dark:stroke-[#232323]"
+          className="stroke-[#e0dcd4] dark:stroke-[#34312e]"
         />
         <circle
           cx={size / 2}
@@ -49,7 +49,7 @@ export default function ScoreRing({
           className={`${strokeClass} transition-[stroke-dashoffset] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]`}
         />
       </svg>
-      <span className="font-mono-tabular absolute text-[13px] font-semibold text-[#000000] dark:text-[#e4e4e4]">
+      <span className="font-mono-tabular absolute text-[13px] font-semibold text-[#252422] dark:text-[#fffcf2]">
         {clamped}
       </span>
     </div>

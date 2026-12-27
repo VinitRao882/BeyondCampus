@@ -69,12 +69,12 @@ export default function TypewriterHeadline({ phrases = [], fallback = '' }) {
     : (safePhrases[phraseIdx % safePhrases.length] || '').slice(0, charCount);
 
   return (
-    <h1 className="bc-enter font-display flex min-h-[2.3em] items-center justify-center text-[38px] font-semibold leading-[1.08] tracking-[-0.03em] text-[#000000] sm:min-h-[1.35em] sm:text-[52px] lg:text-[60px] dark:text-[#e4e4e4]">
+    <h1 className="bc-enter font-display flex min-h-[2.3em] items-center justify-center text-[38px] font-semibold leading-[1.08] tracking-[-0.03em] text-[#252422] sm:min-h-[1.35em] sm:text-[52px] lg:text-[60px] dark:text-[#fffcf2]">
       <span className="sr-only">{safePhrases[0]}</span>
       <span aria-hidden="true" className="inline-flex flex-wrap items-center justify-center">
         <span>{activeText || '\u00A0'}</span>
         {!prefersReduced && (
-          <span className="bc-caret ml-1 inline-block h-[0.86em] w-[3px] shrink-0 rounded-full bg-[#343434] align-middle sm:w-[4px] dark:bg-[#a7a7a7]" />
+          <span className="bc-caret ml-1 inline-block h-[0.86em] w-[3px] shrink-0 rounded-full bg-[#eb5e28] align-middle sm:w-[4px]" />
         )}
       </span>
     </h1>

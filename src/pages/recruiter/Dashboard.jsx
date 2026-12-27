@@ -21,14 +21,14 @@ function MiniRing({ value = 0, max = 100, tone = 'emerald' }) {
   const pct = Math.max(0, Math.min(1, max > 0 ? value / max : 0));
   const strokeClass =
     tone === 'emerald'
-      ? 'stroke-[#000000] dark:stroke-[#e4e4e4]'
+      ? 'stroke-[#eb5e28]'
       : tone === 'sky'
-      ? 'stroke-[#575757] dark:stroke-[#a7a7a7]'
-      : 'stroke-[#696969] dark:stroke-[#7a7a7a]';
+      ? 'stroke-[#6a655e] dark:stroke-[#ccc5b9]'
+      : 'stroke-[#ab9f8b] dark:stroke-[#928c84]';
 
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" className="-rotate-90 shrink-0" aria-hidden="true">
-      <circle cx="8" cy="8" r={r} fill="none" strokeWidth="2" className="stroke-[#c3c3c3] dark:stroke-[#232323]" />
+      <circle cx="8" cy="8" r={r} fill="none" strokeWidth="2" className="stroke-[#e0dcd4] dark:stroke-[#34312e]" />
       <circle cx="8" cy="8" r={r} fill="none" strokeWidth="2" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - pct)} className={strokeClass} />
     </svg>
   );
@@ -97,9 +97,9 @@ export default function Dashboard() {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search Candidates..."
             aria-label="Search candidates"
-            className="lg-input h-10 w-full rounded-lg pl-10 pr-10 text-sm text-[#000000] placeholder:text-[#696969] focus:border-[#464646] focus:outline-none dark:text-[#e4e4e4] dark:placeholder:text-[#696969] dark:focus:border-[#575757]"
+            className="lg-input h-10 w-full rounded-lg pl-10 pr-10 text-sm text-[#252422] placeholder:text-[#928c84] focus:border-[#eb5e28] focus:outline-none dark:text-[#fffcf2] dark:placeholder:text-[#807d76] dark:focus:border-[#ef7f53]"
           />
-          <kbd className="font-mono-tabular pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-[#a5a5a5] px-1.5 py-0.5 text-[11px] text-[#575757] sm:inline-block dark:border-[#343434] dark:text-[#7a7a7a]">
+          <kbd className="font-mono-tabular pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-[#d6d0c6] px-1.5 py-0.5 text-[11px] text-[#6a655e] sm:inline-block dark:border-[#403d39] dark:text-[#928c84]">
             /
           </kbd>
         </div>
@@ -112,7 +112,7 @@ export default function Dashboard() {
                 type="button"
                 onClick={() => setFilter(opt)}
                 className={`h-full rounded-full px-3 text-xs font-medium capitalize transition-colors ${
-                  filter === opt ? 'bg-[#000000] text-[#e4e4e4] dark:bg-[#e4e4e4] dark:text-[#000000]' : 'text-[#464646] hover:text-[#000000] dark:text-[#8f8f8f] dark:hover:text-[#e4e4e4]'
+                  filter === opt ? 'bg-[#eb5e28] text-[#fffcf2]' : 'text-[#6a655e] hover:text-[#252422] dark:text-[#aba8a4] dark:hover:text-[#fffcf2]'
                 }`}
               >
                 {opt}
@@ -132,7 +132,7 @@ export default function Dashboard() {
           <div>
             <h2 className="font-display mb-2.5 text-sm font-semibold text-[#000000] dark:text-[#e4e4e4]">Metrics</h2>
             <div className="lg-card overflow-hidden rounded-xl">
-              <div className="flex items-center justify-between gap-2 border-b border-[#bcbcbc] px-4 py-3 dark:border-[#232323]">
+              <div className="flex items-center justify-between gap-2 border-b border-[#e0dcd4] px-4 py-3 dark:border-[#34312e]">
                 <span className="inline-flex items-center gap-1.5 text-xs text-[#464646] dark:text-[#8f8f8f]">
                   <Calendar className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                   Current Cohort
@@ -142,7 +142,7 @@ export default function Dashboard() {
                   <Link to="/recruiter/reveal" className="lg-pill-dark inline-flex h-7 items-center px-3 text-[11px] font-semibold">Reveal</Link>
                 </div>
               </div>
-              <div className="divide-y divide-[#bcbcbc] dark:divide-[#232323]">
+              <div className="divide-y divide-[#e0dcd4] dark:divide-[#34312e]">
                 {usageRows.map((row) => (
                   <div key={row.label} className="flex items-center justify-between gap-3 px-4 py-3.5 text-[13px]">
                     <span className="flex items-center gap-2.5 text-[#343434] dark:text-[#a7a7a7]">
@@ -202,7 +202,7 @@ export default function Dashboard() {
                     <div className="flex flex-wrap items-start justify-between gap-4">
                       <div className="flex min-w-0 items-start gap-3.5">
                         <span className={`font-mono-tabular inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border text-xs font-semibold ${
-                          isTop ? 'border-[#000000] bg-[#000000] text-[#e4e4e4] dark:border-[#e4e4e4] dark:bg-[#e4e4e4] dark:text-[#000000]' : 'border-[#bcbcbc] bg-[#e1e1e1] text-[#343434] dark:border-[#343434] dark:bg-[#1d1d1d] dark:text-[#a7a7a7]'
+                          isTop ? 'border-[#eb5e28] bg-[#eb5e28] text-[#fffcf2]' : 'border-[#d6d0c6] bg-[#f5f3f1] text-[#403d39] dark:border-[#403d39] dark:bg-[#161615] dark:text-[#ccc5b9]'
                         }`}>
                           #{c.blindRank}
                         </span>
@@ -231,9 +231,9 @@ export default function Dashboard() {
                         <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                       </Link>
                     ) : (
-                      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#bcbcbc] pt-3 text-xs text-[#575757] dark:border-[#232323] dark:text-[#7a7a7a]">
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#e0dcd4] pt-3 text-xs text-[#6a655e] dark:border-[#34312e] dark:text-[#928c84]">
                         <span className="max-w-md truncate">{c.reviewerDecision.note}</span>
-                        <Link to="/reviewer/console" className="font-medium text-[#000000] hover:underline dark:text-[#e4e4e4]">Audit</Link>
+                        <Link to="/reviewer/console" className="font-semibold text-[#eb5e28] hover:underline dark:text-[#ef7f53]">Audit</Link>
                       </div>
                     )}
                   </article>

@@ -3,40 +3,40 @@ import { ArrowRight, Check } from 'lucide-react';
 
 const ACCENT_THEMES = {
   emerald: {
-    cardBorder: 'border-[#3154bd]/50 hover:border-[#3154bd] dark:border-[#6f89da]/50 dark:hover:border-[#b7c4ec]',
-    cardBg: 'bg-gradient-to-b from-[#b7c4ec]/55 via-[#ffffff] to-[#eef2f7] dark:from-[#1e3475]/65 dark:via-[#1c2541] dark:to-[#0b132b]',
-    topBar: 'from-[#0b132b] via-[#3154bd] to-[#6f89da] dark:from-[#3154bd] dark:via-[#6f89da] dark:to-[#b7c4ec]',
-    headerBg: 'border-[#8a9bcd]/50 bg-[#b7c4ec]/30 dark:border-[#35467b] dark:bg-[#091024]/55',
-    iconBox: 'bg-[#0b132b] text-[#b7c4ec] border-[#1e3475] dark:bg-[#3154bd] dark:text-[#ffffff] dark:border-[#6f89da]',
-    badge: 'border-[#1e3475]/40 bg-[#0b132b] text-[#ffffff] dark:border-[#6f89da]/60 dark:bg-[#1e3475] dark:text-[#b7c4ec]',
-    dot: 'bg-[#b7c4ec] dark:bg-[#ffffff]',
-    pillCheck: 'text-[#1e3475] dark:text-[#b7c4ec]',
-    pillBorder: 'border-[#8a9bcd]/70 bg-[#b7c4ec]/30 text-[#0b132b] dark:border-[#35467b] dark:bg-[#070c1b]/70 dark:text-[#b7c4ec]',
-    footerLink: 'text-[#0b132b] dark:text-[#b7c4ec]',
+    cardBorder: 'border-[#f39f7e] hover:border-[#eb5e28] dark:border-[#97350e] dark:hover:border-[#ef7f53]',
+    cardBg: 'bg-gradient-to-b from-[#fbdfd4]/65 via-[#fffcf2] to-[#fffefc] dark:from-[#321205]/70 dark:via-[#252422] dark:to-[#161615]',
+    topBar: 'from-[#eb5e28] via-[#ef7f53] to-[#f7bfa9] dark:from-[#ca4713] dark:via-[#eb5e28] dark:to-[#f39f7e]',
+    headerBg: 'border-[#f7bfa9]/80 bg-[#fbdfd4]/40 dark:border-[#652309] dark:bg-[#1e1d1b]/70',
+    iconBox: 'bg-[#eb5e28] text-[#fffcf2] border-[#ca4713] dark:bg-[#eb5e28] dark:text-[#fffcf2] dark:border-[#ef7f53]',
+    badge: 'border-[#f39f7e] bg-[#fbdfd4] text-[#97350e] dark:border-[#97350e] dark:bg-[#321205] dark:text-[#f7bfa9]',
+    dot: 'bg-[#eb5e28] dark:bg-[#ef7f53]',
+    pillCheck: 'text-[#eb5e28] dark:text-[#ef7f53]',
+    pillBorder: 'border-[#f39f7e]/70 bg-[#fffdf6] text-[#403d39] dark:border-[#652309] dark:bg-[#161615] dark:text-[#dbd9d6]',
+    footerLink: 'text-[#ca4713] dark:text-[#f39f7e]',
   },
   sky: {
-    cardBorder: 'border-[#517197]/60 hover:border-[#3a506b] dark:border-[#3a506b] dark:hover:border-[#7894b6]',
-    cardBg: 'bg-gradient-to-b from-[#d2dbe7]/75 via-[#ffffff] to-[#f4f6fa] dark:from-[#2e3f55] dark:via-[#1c2541] dark:to-[#0b1015]',
-    topBar: 'from-[#222f40] via-[#3a506b] to-[#7894b6] dark:from-[#3a506b] dark:via-[#517197] dark:to-[#a5b8ce]',
-    headerBg: 'border-[#a5b8ce] bg-[#d2dbe7]/50 dark:border-[#3a506b]/70 dark:bg-[#17202a]/70',
-    iconBox: 'bg-[#3a506b] text-[#ffffff] border-[#2e3f55] dark:bg-[#3a506b] dark:text-[#d2dbe7] dark:border-[#517197]',
-    badge: 'border-[#517197] bg-[#d2dbe7] text-[#17202a] dark:border-[#517197] dark:bg-[#222f40] dark:text-[#d2dbe7]',
-    dot: 'bg-[#3a506b] dark:bg-[#a5b8ce]',
-    pillCheck: 'text-[#3a506b] dark:text-[#a5b8ce]',
-    pillBorder: 'border-[#a5b8ce] bg-[#d2dbe7]/45 text-[#17202a] dark:border-[#2e3f55] dark:bg-[#0b1015]/70 dark:text-[#a5b8ce]',
-    footerLink: 'text-[#222f40] dark:text-[#d2dbe7]',
+    cardBorder: 'border-[#d6d0c6] hover:border-[#ab9f8b] dark:border-[#403d39] dark:hover:border-[#928c84]',
+    cardBg: 'bg-gradient-to-b from-[#f5f3f1] via-[#fffcf2] to-[#fffefc] dark:from-[#34312e] dark:via-[#252422] dark:to-[#161615]',
+    topBar: 'from-[#ccc5b9] via-[#ab9f8b] to-[#e0dcd4] dark:from-[#403d39] dark:via-[#6a655e] dark:to-[#928c84]',
+    headerBg: 'border-[#e0dcd4] bg-[#eae8e3]/60 dark:border-[#403d39] dark:bg-[#1e1d1b]/75',
+    iconBox: 'bg-[#403d39] text-[#fffcf2] border-[#252422] dark:bg-[#403d39] dark:text-[#fffcf2] dark:border-[#6a655e]',
+    badge: 'border-[#ccc5b9] bg-[#eae8e3] text-[#403d39] dark:border-[#6a655e] dark:bg-[#272523] dark:text-[#dbd9d6]',
+    dot: 'bg-[#6a655e] dark:bg-[#ccc5b9]',
+    pillCheck: 'text-[#6a655e] dark:text-[#ccc5b9]',
+    pillBorder: 'border-[#d6d0c6] bg-[#fffefc] text-[#403d39] dark:border-[#403d39] dark:bg-[#161615] dark:text-[#b6b2ad]',
+    footerLink: 'text-[#403d39] dark:text-[#dbd9d6]',
   },
   amber: {
-    cardBorder: 'border-[#4f68b4]/55 hover:border-[#1c2541] dark:border-[#35467b] dark:hover:border-[#8a9bcd]',
-    cardBg: 'bg-gradient-to-b from-[#c4cde6]/70 via-[#ffffff] to-[#f2f4f9] dark:from-[#29355c] dark:via-[#1c2541] dark:to-[#06070d]',
-    topBar: 'from-[#111627] via-[#35467b] to-[#8a9bcd] dark:from-[#35467b] dark:via-[#4f68b4] dark:to-[#c4cde6]',
-    headerBg: 'border-[#8a9bcd]/60 bg-[#c4cde6]/40 dark:border-[#35467b]/80 dark:bg-[#111627]/75',
-    iconBox: 'bg-[#1c2541] text-[#c4cde6] border-[#161d33] dark:bg-[#35467b] dark:text-[#ffffff] dark:border-[#4f68b4]',
-    badge: 'border-dashed border-[#35467b] bg-[#c4cde6]/70 text-[#111627] dark:border-[#8a9bcd] dark:bg-[#161d33] dark:text-[#c4cde6]',
-    dot: 'bg-[#1c2541] dark:bg-[#c4cde6]',
-    pillCheck: 'text-[#35467b] dark:text-[#8a9bcd]',
-    pillBorder: 'border-[#8a9bcd]/70 bg-[#c4cde6]/35 text-[#111627] dark:border-[#35467b] dark:bg-[#0b0f1a]/75 dark:text-[#c4cde6]',
-    footerLink: 'text-[#1c2541] dark:text-[#c4cde6]',
+    cardBorder: 'border-[#d6d0c6] hover:border-[#eb5e28]/60 dark:border-[#403d39] dark:hover:border-[#eb5e28]/70',
+    cardBg: 'bg-gradient-to-b from-[#eae8e3]/75 via-[#fffdf6] to-[#fffefc] dark:from-[#272523] dark:via-[#1e1d1b] dark:to-[#161615]',
+    topBar: 'from-[#403d39] via-[#877962] to-[#ef7f53] dark:from-[#403d39] dark:via-[#6a655e] dark:to-[#eb5e28]',
+    headerBg: 'border-[#e0dcd4] bg-[#f5f3f1]/80 dark:border-[#34312e] dark:bg-[#1e1d1b]/80',
+    iconBox: 'bg-[#252422] text-[#fffcf2] border-[#252422] dark:bg-[#34312e] dark:text-[#fffcf2] dark:border-[#6a655e]',
+    badge: 'border-dashed border-[#ca4713]/70 bg-[#fbdfd4]/65 text-[#652309] dark:border-[#ef7f53]/70 dark:bg-[#321205]/80 dark:text-[#f7bfa9]',
+    dot: 'bg-[#eb5e28] dark:bg-[#f39f7e]',
+    pillCheck: 'text-[#ca4713] dark:text-[#f39f7e]',
+    pillBorder: 'border-[#e0dcd4] bg-[#fffefc] text-[#403d39] dark:border-[#34312e] dark:bg-[#161615] dark:text-[#ccc5b9]',
+    footerLink: 'text-[#252422] dark:text-[#fffcf2]',
   },
 };
 
@@ -60,10 +60,10 @@ export default function DeckCard({
   return (
     <Link
       to={to}
-      className={`bc-deck-card group relative flex h-full flex-col overflow-hidden rounded-[20px] border text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#517197] ${theme.cardBorder} ${theme.cardBg} ${
+      className={`bc-deck-card group relative flex h-full flex-col overflow-hidden rounded-[20px] border text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#eb5e28] ${theme.cardBorder} ${theme.cardBg} ${
         featured
-          ? 'shadow-[0_20px_44px_-18px_rgba(11,19,43,0.45)] dark:shadow-[inset_0_1px_0_rgba(183,196,236,0.2),0_24px_52px_-20px_rgba(2,4,9,0.95)]'
-          : 'shadow-[0_14px_30px_-16px_rgba(11,19,43,0.28)] dark:shadow-[inset_0_1px_0_rgba(165,184,206,0.14),0_20px_40px_-20px_rgba(2,4,9,0.88)]'
+          ? 'shadow-[0_18px_40px_-20px_rgba(37,36,34,0.2)] dark:shadow-[inset_0_1px_0_rgba(255,252,242,0.12),0_24px_52px_-20px_rgba(7,7,7,0.9)]'
+          : 'shadow-[0_10px_26px_-16px_rgba(37,36,34,0.14)] dark:shadow-[inset_0_1px_0_rgba(255,252,242,0.08),0_20px_40px_-20px_rgba(7,7,7,0.85)]'
       } ${className}`}
     >
       <div aria-hidden="true" className={`h-[3px] w-full bg-gradient-to-r ${theme.topBar}`} />
@@ -73,7 +73,7 @@ export default function DeckCard({
           <span className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border ${theme.iconBox}`}>
             <Icon className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />
           </span>
-          <span className="font-mono-tabular text-xs font-semibold text-[#0b132b] dark:text-[#e4e4e4]">
+          <span className="font-mono-tabular text-xs font-semibold text-[#252422] dark:text-[#fffcf2]">
             {moduleLabel}
           </span>
         </div>
@@ -85,11 +85,11 @@ export default function DeckCard({
       </div>
 
       <div className="px-5 pt-5">
-        <h2 className={`font-display font-semibold leading-snug tracking-[-0.02em] text-[#0b132b] dark:text-[#f0f4ff] ${featured ? 'text-[19px]' : 'text-[17px]'}`}>
+        <h2 className={`font-display font-semibold leading-snug tracking-[-0.02em] text-[#252422] dark:text-[#fffcf2] ${featured ? 'text-[19px]' : 'text-[17px]'}`}>
           {title}
         </h2>
-        {note && <p className="font-serif-note mt-1 text-[13px] text-[#3a506b] dark:text-[#8a9bcd]">{note}</p>}
-        <p className="mt-1.5 text-[13px] text-[#1c2541] dark:text-[#c4cde6]">{subtitle}</p>
+        {note && <p className="font-serif-note mt-1 text-[13px] text-[#6a655e] dark:text-[#b6b2ad]">{note}</p>}
+        <p className="mt-1.5 text-[13px] text-[#403d39] dark:text-[#ccc5b9]">{subtitle}</p>
       </div>
 
       <div className="px-5 pt-4">{children}</div>
@@ -104,7 +104,7 @@ export default function DeckCard({
           ))}
         </div>
 
-        <div className={`mt-4 flex items-center justify-between border-t border-[#a5b8ce]/70 pt-3 text-xs font-semibold dark:border-[#35467b] ${theme.footerLink}`}>
+        <div className={`mt-4 flex items-center justify-between border-t border-[#e0dcd4] pt-3 text-xs font-semibold dark:border-[#34312e] ${theme.footerLink}`}>
           <span>{action}</span>
           <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1" strokeWidth={1.75} aria-hidden="true" />
         </div>

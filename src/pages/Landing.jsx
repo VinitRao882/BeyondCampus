@@ -45,15 +45,15 @@ function ComparisonSlot({ fromLabel, fromValue, toLabel, toValue }) {
 }
 
 const PREVIEW_BADGE_STYLES = {
-  emerald: 'border-[#000000] bg-[#000000] text-[#e4e4e4] dark:border-[#e4e4e4] dark:bg-[#e4e4e4] dark:text-[#000000]',
-  rose: 'border-[#bcbcbc] bg-[#f0f0f0] text-[#575757] dark:border-[#343434] dark:bg-[#0b0b0b] dark:text-[#7a7a7a]',
-  sky: 'border-[#696969] bg-[#d6d6d6] text-[#111111] dark:border-[#575757] dark:bg-[#232323] dark:text-[#d6d6d6]',
+  emerald: 'border-[#f39f7e] bg-[#fbdfd4] text-[#97350e] dark:border-[#97350e] dark:bg-[#321205] dark:text-[#f7bfa9]',
+  rose: 'border-[#e0dcd4] bg-[#f5f3f1] text-[#6a655e] dark:border-[#34312e] dark:bg-[#161615] dark:text-[#928c84]',
+  sky: 'border-[#ccc5b9] bg-[#eae8e3] text-[#403d39] dark:border-[#6a655e] dark:bg-[#272523] dark:text-[#dbd9d6]',
 };
 
 const PREVIEW_DOT_STYLES = {
-  emerald: 'bg-[#e4e4e4] dark:bg-[#000000]',
-  rose: 'bg-[#7a7a7a] dark:bg-[#575757]',
-  sky: 'bg-[#464646] dark:bg-[#a7a7a7]',
+  emerald: 'bg-[#eb5e28] dark:bg-[#ef7f53]',
+  rose: 'bg-[#ab9f8b] dark:bg-[#6a655e]',
+  sky: 'bg-[#6a655e] dark:bg-[#ccc5b9]',
 };
 
 export default function Landing() {
@@ -77,11 +77,11 @@ export default function Landing() {
   }, []);
 
   const floatingChips = [
-    { label: chips.pii, Icon: ShieldCheck, dot: 'bg-[#000000] dark:bg-[#e4e4e4]', pos: 'left-[3.5%] top-[12%]', anim: 'bc-float-a', delay: '0s' },
-    { label: chips.sync, Icon: Database, dot: 'bg-[#464646] dark:bg-[#a7a7a7]', pos: 'right-[3.5%] top-[13%]', anim: 'bc-float-b', delay: '1.1s' },
-    { label: chips.jws, Icon: KeyRound, dot: 'bg-[#575757] dark:bg-[#8f8f8f]', pos: 'left-[2%] top-[53%]', anim: 'bc-float-c', delay: '0.6s' },
-    { label: chips.viva, Icon: Mic, dot: 'bg-[#000000] dark:bg-[#e4e4e4]', pos: 'right-[2%] top-[52%]', anim: 'bc-float-a', delay: '1.7s' },
-    { label: chips.sandbox, Icon: Terminal, dot: 'bg-[#7a7a7a] dark:bg-[#696969]', pos: 'right-[5%] bottom-[8%]', anim: 'bc-float-b', delay: '2.2s' },
+    { label: chips.pii, Icon: ShieldCheck, dot: 'bg-[#eb5e28]', pos: 'left-[3.5%] top-[12%]', anim: 'bc-float-a', delay: '0s' },
+    { label: chips.sync, Icon: Database, dot: 'bg-[#6a655e] dark:bg-[#ccc5b9]', pos: 'right-[3.5%] top-[13%]', anim: 'bc-float-b', delay: '1.1s' },
+    { label: chips.jws, Icon: KeyRound, dot: 'bg-[#ca4713] dark:bg-[#f39f7e]', pos: 'left-[2%] top-[53%]', anim: 'bc-float-c', delay: '0.6s' },
+    { label: chips.viva, Icon: Mic, dot: 'bg-[#eb5e28]', pos: 'right-[2%] top-[52%]', anim: 'bc-float-a', delay: '1.7s' },
+    { label: chips.sandbox, Icon: Terminal, dot: 'bg-[#ab9f8b] dark:bg-[#928c84]', pos: 'right-[5%] bottom-[8%]', anim: 'bc-float-b', delay: '2.2s' },
   ];
 
   const constraintIcons = [EyeOff, Gauge, Fingerprint];
@@ -158,16 +158,16 @@ export default function Landing() {
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <div className="flex items-center gap-1" aria-label="5 of 5 tests passed">
                       {[0, 1, 2, 3, 4].map((n) => (
-                        <span key={n} className="inline-flex h-4 w-4 items-center justify-center rounded-[4px] bg-[#000000] text-[#e4e4e4] dark:bg-[#e4e4e4] dark:text-[#000000]">
+                        <span key={n} className="inline-flex h-4 w-4 items-center justify-center rounded-[4px] bg-[#eb5e28] text-[#fffcf2]">
                           <Check className="h-2.5 w-2.5" strokeWidth={2.5} aria-hidden="true" />
                         </span>
                       ))}
                     </div>
-                    <span className="font-mono-tabular font-semibold text-[#000000] dark:text-[#e4e4e4]">{center.metaValue}</span>
+                    <span className="font-mono-tabular font-semibold text-[#252422] dark:text-[#fffcf2]">{center.metaValue}</span>
                   </div>
-                  <div className="relative mt-2.5 h-1.5 w-full overflow-visible rounded-full bg-[#bcbcbc] dark:bg-[#232323]">
-                    <div className="h-full rounded-full bg-[#000000] dark:bg-[#e4e4e4]" style={{ width: '92%' }} />
-                    <span aria-hidden="true" className="absolute -top-0.5 left-3/4 h-2.5 w-px bg-[#575757] dark:bg-[#7a7a7a]" />
+                  <div className="relative mt-2.5 h-1.5 w-full overflow-visible rounded-full bg-[#e0dcd4] dark:bg-[#34312e]">
+                    <div className="h-full rounded-full bg-[#eb5e28]" style={{ width: '92%' }} />
+                    <span aria-hidden="true" className="absolute -top-0.5 left-3/4 h-2.5 w-px bg-[#6a655e] dark:bg-[#928c84]" />
                   </div>
                   <div className="mt-1.5 flex items-center justify-between text-[11px] text-[#575757] dark:text-[#7a7a7a]">
                     <span>{center.metaLabel}</span>
@@ -186,7 +186,7 @@ export default function Landing() {
         </section>
       </div>
 
-      <section className="border-t border-[#bcbcbc] py-16 sm:py-20 dark:border-[#232323]">
+      <section className="border-t border-[#e0dcd4] py-16 sm:py-20 dark:border-[#272523]">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="max-w-2xl">
             <p className="font-mono-tabular text-xs font-semibold text-[#575757] dark:text-[#8f8f8f]">{howItWorks.eyebrow}</p>
@@ -208,10 +208,10 @@ export default function Landing() {
         </div>
       </section>
 
-      <section className="border-t border-[#bcbcbc] py-16 sm:py-20 dark:border-[#232323]">
+      <section className="border-t border-[#e0dcd4] py-16 sm:py-20 dark:border-[#272523]">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="lg-card overflow-hidden rounded-2xl">
-            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#bcbcbc] bg-[#e1e1e1]/60 px-6 py-5 dark:border-[#232323] dark:bg-[#0b0b0b]">
+            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#e0dcd4] bg-[#f5f3f1] px-6 py-5 dark:border-[#34312e] dark:bg-[#161615]">
               <div>
                 <p className="font-mono-tabular text-xs font-semibold text-[#575757] dark:text-[#8f8f8f]">{demoPreview.eyebrow}</p>
                 <h2 className="font-display mt-1.5 text-xl font-semibold tracking-[-0.02em] text-[#000000] sm:text-2xl dark:text-[#e4e4e4]">{demoPreview.title}</h2>
@@ -222,9 +222,9 @@ export default function Landing() {
                 <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5" strokeWidth={1.75} aria-hidden="true" />
               </Link>
             </div>
-            <div className="divide-y divide-[#bcbcbc] dark:divide-[#232323]">
+            <div className="divide-y divide-[#e0dcd4] dark:divide-[#34312e]">
               {demoPreview.rows.map((row) => (
-                <div key={row.id} className="flex flex-col justify-between gap-3 px-6 py-4 transition-colors hover:bg-[#e1e1e1]/50 sm:flex-row sm:items-center dark:hover:bg-[#151515]">
+                <div key={row.id} className="flex flex-col justify-between gap-3 px-6 py-4 transition-colors hover:bg-[#f5f3f1]/80 sm:flex-row sm:items-center dark:hover:bg-[#252422]">
                   <div className="flex flex-wrap items-center gap-3">
                     <span className="lg-well font-mono-tabular inline-flex h-7 items-center rounded-full px-3 text-xs font-semibold text-[#000000] dark:text-[#e4e4e4]">{row.id}</span>
                     <span className="text-[13px] text-[#343434] dark:text-[#a7a7a7]">{row.college}</span>
@@ -243,13 +243,13 @@ export default function Landing() {
         </div>
       </section>
 
-      <section className="border-t border-[#bcbcbc] py-16 sm:py-20 dark:border-[#232323]">
+      <section className="border-t border-[#e0dcd4] py-16 sm:py-20 dark:border-[#272523]">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="mb-8">
             <p className="font-mono-tabular text-xs font-semibold text-[#575757] dark:text-[#7a7a7a]">{constraints.eyebrow}</p>
             <h2 className="font-display mt-1.5 text-2xl font-semibold tracking-[-0.025em] text-[#000000] dark:text-[#e4e4e4]">{constraints.title}</h2>
           </div>
-          <div className="lg-card grid grid-cols-1 divide-y divide-[#bcbcbc] overflow-hidden rounded-2xl md:grid-cols-3 md:divide-x md:divide-y-0 dark:divide-[#232323]">
+          <div className="lg-card grid grid-cols-1 divide-y divide-[#e0dcd4] overflow-hidden rounded-2xl md:grid-cols-3 md:divide-x md:divide-y-0 dark:divide-[#34312e]">
             {constraints.items.map((item, idx) => {
               const Icon = constraintIcons[idx] || ShieldCheck;
               return (
