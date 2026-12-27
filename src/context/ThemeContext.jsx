@@ -31,7 +31,7 @@ function applyThemeToDocument(theme) {
 
   const themeMeta = document.querySelector('meta[name="theme-color"]');
   if (themeMeta) {
-    themeMeta.setAttribute('content', isDark ? '#0A0A0B' : '#F6F6F7');
+    themeMeta.setAttribute('content', isDark ? '#000000' : '#e4e4e4');
   }
 }
 

@@ -1,6 +1,3 @@
-/**
- * Minimal hairline circular score meter with tabular numerals.
- */
 export default function ScoreRing({
   score = 0,
   max = 100,
@@ -17,12 +14,12 @@ export default function ScoreRing({
 
   const strokeClass =
     tone === 'emerald'
-      ? 'stroke-[#059669] dark:stroke-[#10B981]'
+      ? 'stroke-[#000000] dark:stroke-[#e4e4e4]'
       : tone === 'sky'
-      ? 'stroke-[#0284C7] dark:stroke-[#38BDF8]'
+      ? 'stroke-[#464646] dark:stroke-[#a7a7a7]'
       : tone === 'amber'
-      ? 'stroke-[#D97706] dark:stroke-[#F59E0B]'
-      : 'stroke-[#E11D48] dark:stroke-[#F43F5E]';
+      ? 'stroke-[#575757] dark:stroke-[#8f8f8f]'
+      : 'stroke-[#7a7a7a] dark:stroke-[#575757]';
 
   return (
     <div
@@ -31,20 +28,14 @@ export default function ScoreRing({
       role="img"
       aria-label={label || `${score} out of ${max}`}
     >
-      <svg
-        width={size}
-        height={size}
-        viewBox={`0 0 ${size} ${size}`}
-        className="-rotate-90"
-        aria-hidden="true"
-      >
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden="true">
         <circle
           cx={size / 2}
           cy={size / 2}
           r={radius}
           fill="none"
           strokeWidth={strokeWidth}
-          className="stroke-[#E4E4E7] dark:stroke-[#222226]"
+          className="stroke-[#c3c3c3] dark:stroke-[#232323]"
         />
         <circle
           cx={size / 2}
@@ -58,7 +49,7 @@ export default function ScoreRing({
           className={`${strokeClass} transition-[stroke-dashoffset] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]`}
         />
       </svg>
-      <span className="font-mono-tabular absolute text-[13px] font-medium text-[#18181B] dark:text-[#F4F4F5]">
+      <span className="font-mono-tabular absolute text-[13px] font-semibold text-[#000000] dark:text-[#e4e4e4]">
         {clamped}
       </span>
     </div>

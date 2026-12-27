@@ -26,11 +26,7 @@ function LandingTopBar({ isOnline }) {
   return (
     <header className="lg-chrome sticky top-0 z-40 border-b">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-        <Link
-          to="/"
-          aria-label="BeyondCampus Home"
-          className="inline-flex shrink-0 items-center rounded-md py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]/40 dark:focus-visible:ring-[#10B981]/40"
-        >
+        <Link to="/" aria-label="BeyondCampus Home" className="inline-flex shrink-0 items-center rounded-md py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#575757]">
           <BrandLogo size="md" showDivider />
         </Link>
 
@@ -38,35 +34,19 @@ function LandingTopBar({ isOnline }) {
           <span
             title={isOnline ? t.status.online : t.status.offline}
             aria-live="polite"
-            className={`hidden h-8 items-center gap-2 px-3 text-xs font-medium whitespace-nowrap sm:inline-flex ${
-              isOnline ? 'lg-pill' : 'lg-pill-amber'
-            }`}
+            className={`hidden h-8 items-center gap-2 px-3 text-xs font-medium whitespace-nowrap sm:inline-flex ${isOnline ? 'lg-pill' : 'lg-pill-amber'}`}
           >
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                isOnline
-                  ? 'bg-[#059669] dark:bg-[#34D399]'
-                  : 'bg-[#D97706] dark:bg-[#FBBF24]'
-              }`}
-              aria-hidden="true"
-            />
+            <span className={`h-1.5 w-1.5 rounded-full ${isOnline ? 'bg-[#000000] dark:bg-[#e4e4e4]' : 'bg-[#575757] dark:bg-[#a7a7a7]'}`} aria-hidden="true" />
             <span>{isOnline ? t.status.online : t.status.savedLocal}</span>
           </span>
 
-          {/* Split Liquid Glass EN | हिं Pill (matching reference divider pill) */}
-          <div
-            role="group"
-            aria-label="Language"
-            className="lg-group inline-flex h-8 items-center p-0.5"
-          >
+          <div role="group" aria-label="Language" className="lg-group inline-flex h-8 items-center p-0.5">
             <button
               type="button"
               onClick={() => setLang('en')}
               aria-pressed={lang === 'en'}
-              className={`inline-flex h-full items-center rounded-full px-2.5 text-[11px] font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]/40 ${
-                lang === 'en'
-                  ? 'bg-[#18181B] text-white shadow-xs dark:bg-white/22 dark:text-[#FAFAFA]'
-                  : 'text-[#52525B] hover:text-[#09090B] dark:text-[#A1A1AA] dark:hover:text-[#FAFAFA]'
+              className={`inline-flex h-full items-center rounded-full px-2.5 text-[11px] font-semibold transition-colors ${
+                lang === 'en' ? 'bg-[#000000] text-[#e4e4e4] dark:bg-[#e4e4e4] dark:text-[#000000]' : 'text-[#575757] hover:text-[#000000] dark:text-[#8f8f8f] dark:hover:text-[#e4e4e4]'
               }`}
             >
               EN
@@ -76,10 +56,8 @@ function LandingTopBar({ isOnline }) {
               type="button"
               onClick={() => setLang('hi')}
               aria-pressed={lang === 'hi'}
-              className={`inline-flex h-full items-center rounded-full px-2.5 text-[11px] font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]/40 ${
-                lang === 'hi'
-                  ? 'bg-[#18181B] text-white shadow-xs dark:bg-white/22 dark:text-[#FAFAFA]'
-                  : 'text-[#52525B] hover:text-[#09090B] dark:text-[#A1A1AA] dark:hover:text-[#FAFAFA]'
+              className={`inline-flex h-full items-center rounded-full px-2.5 text-[11px] font-semibold transition-colors ${
+                lang === 'hi' ? 'bg-[#000000] text-[#e4e4e4] dark:bg-[#e4e4e4] dark:text-[#000000]' : 'text-[#575757] hover:text-[#000000] dark:text-[#8f8f8f] dark:hover:text-[#e4e4e4]'
               }`}
             >
               हिं
@@ -90,30 +68,18 @@ function LandingTopBar({ isOnline }) {
 
           {session ? (
             <Link
-              to={
-                session.role === 'reviewer'
-                  ? '/reviewer/console'
-                  : session.role === 'recruiter'
-                  ? '/recruiter/dashboard'
-                  : '/candidate/task'
-              }
-              className="lg-pill hidden h-8 items-center gap-1.5 px-3.5 text-xs font-semibold text-[#047857] whitespace-nowrap sm:inline-flex dark:text-[#6EE7B7]"
+              to={session.role === 'reviewer' ? '/reviewer/console' : session.role === 'recruiter' ? '/recruiter/dashboard' : '/candidate/task'}
+              className="lg-pill hidden h-8 items-center gap-1.5 px-3.5 text-xs font-semibold whitespace-nowrap sm:inline-flex"
             >
-              <span className="h-1.5 w-1.5 rounded-full bg-[#059669] dark:bg-[#34D399]" aria-hidden="true" />
+              <span className="h-1.5 w-1.5 rounded-full bg-[#000000] dark:bg-[#e4e4e4]" aria-hidden="true" />
               <span className="font-mono-tabular">{session.id}</span>
             </Link>
           ) : (
             <div className="flex items-center gap-2">
-              <Link
-                to="/login"
-                className="lg-pill hidden h-8 items-center px-3.5 text-xs font-medium whitespace-nowrap md:inline-flex"
-              >
+              <Link to="/login" className="lg-pill hidden h-8 items-center px-3.5 text-xs font-medium whitespace-nowrap md:inline-flex">
                 Sign in
               </Link>
-              <Link
-                to="/signup"
-                className="lg-pill-primary inline-flex h-8 items-center px-4 text-xs font-semibold whitespace-nowrap"
-              >
+              <Link to="/signup" className="lg-pill-primary inline-flex h-8 items-center px-4 text-xs font-semibold whitespace-nowrap">
                 Sign up
               </Link>
             </div>
@@ -127,8 +93,7 @@ function LandingTopBar({ isOnline }) {
 function AppLayout() {
   const { pathname } = useLocation();
   const isLanding = pathname === '/';
-  const isAuthPage =
-    pathname === '/auth' || pathname === '/signup' || pathname === '/login';
+  const isAuthPage = pathname === '/auth' || pathname === '/signup' || pathname === '/login';
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     try {
@@ -137,16 +102,11 @@ function AppLayout() {
       return false;
     }
   });
-  const [isOnline, setIsOnline] = useState(() =>
-    typeof navigator !== 'undefined' ? navigator.onLine : true
-  );
+  const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(
-        'bc_sidebar_collapsed',
-        sidebarCollapsed ? 'true' : 'false'
-      );
+      window.localStorage.setItem('bc_sidebar_collapsed', sidebarCollapsed ? 'true' : 'false');
     } catch {
       // Ignore storage errors
     }
@@ -161,7 +121,7 @@ function AppLayout() {
   };
 
   useEffect(() => {
-    if (isLanding) return undefined;
+    if (isLanding || isAuthPage) return undefined;
     const onKeyDown = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
         e.preventDefault();
@@ -170,7 +130,7 @@ function AppLayout() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isLanding]);
+  }, [isLanding, isAuthPage]);
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
@@ -185,35 +145,19 @@ function AppLayout() {
 
   if (isLanding || isAuthPage) {
     return (
-      <div className="lg-backdrop flex min-h-screen flex-col text-[#09090B] dark:text-[#FAFAFA]">
+      <div className="lg-backdrop flex min-h-screen flex-col text-[#000000] dark:text-[#e4e4e4]">
         <LandingTopBar isOnline={isOnline} />
         <OfflineBanner isOnline={isOnline} />
-        <main className="flex-1">
-          {isLanding ? (
-            <Landing />
-          ) : (
-            <Auth defaultMode={pathname === '/login' ? 'signin' : 'signup'} />
-          )}
-        </main>
+        <main className="flex-1">{isLanding ? <Landing /> : <Auth defaultMode={pathname === '/login' ? 'signin' : 'signup'} />}</main>
       </div>
     );
   }
 
   return (
-    <div className="vercel-canvas flex min-h-screen text-[#09090B] dark:text-[#EDEDED]">
-      <Sidebar
-        open={sidebarOpen}
-        collapsed={sidebarCollapsed}
-        onClose={() => setSidebarOpen(false)}
-        isOnline={isOnline}
-      />
+    <div className="vercel-canvas flex min-h-screen text-[#000000] dark:text-[#e4e4e4]">
+      <Sidebar open={sidebarOpen} collapsed={sidebarCollapsed} onClose={() => setSidebarOpen(false)} isOnline={isOnline} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <Navbar
-          sidebarOpen={sidebarOpen}
-          sidebarCollapsed={sidebarCollapsed}
-          onToggleSidebar={handleToggleSidebar}
-          isOnline={isOnline}
-        />
+        <Navbar sidebarOpen={sidebarOpen} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={handleToggleSidebar} isOnline={isOnline} />
         <OfflineBanner isOnline={isOnline} />
         <main className="flex-1">
           <Routes>

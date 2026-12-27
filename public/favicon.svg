@@ -1,21 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 96" fill="none">
-  <rect width="112" height="96" rx="22" fill="#0A0A0B" />
-  <rect x="2" y="2" width="108" height="92" rx="20" stroke="#26262F" stroke-width="2" />
-  <!-- Binocular top barrels & bridge -->
-  <path d="M18 33C21 20 34 15 44 24L49 36H63L68 24C78 15 91 20 94 33L99 54H13L18 33Z" fill="#FAFAFA" />
-  <path d="M23 27C28 21 37 20 42 25" stroke="#0A0A0B" stroke-width="3" stroke-linecap="round" />
-  <path d="M70 25C75 20 84 21 89 27" stroke="#0A0A0B" stroke-width="3" stroke-linecap="round" />
-  <!-- Left Lens (crowd) -->
-  <circle cx="33" cy="58" r="24" fill="#141417" stroke="#FAFAFA" stroke-width="4" />
-  <circle cx="22.5" cy="54.5" r="3.6" fill="#71717A" />
-  <path d="M16 68C16 62 29 62 29 68" fill="#71717A" />
-  <circle cx="43.5" cy="54.5" r="3.6" fill="#71717A" />
-  <path d="M37 68C37 62 50 62 50 68" fill="#71717A" />
-  <circle cx="33" cy="52" r="5.4" fill="#A1A1AA" stroke="#141417" stroke-width="1.5" />
-  <path d="M23 73C23 63.5 43 63.5 43 73C40 76.5 36.7 78 33 78C29.3 78 26 76.5 23 73Z" fill="#A1A1AA" stroke="#141417" stroke-width="1.5" />
-  <!-- Right Lens (emerald highlighted candidate) -->
-  <circle cx="79" cy="58" r="24" fill="#0B221A" stroke="#FAFAFA" stroke-width="4" />
-  <path d="M79 40V44.5M70 43.2L73 46.8M88 43.2L85 46.8" stroke="#10B981" stroke-width="3" stroke-linecap="round" />
-  <circle cx="79" cy="53.5" r="5.5" fill="#10B981" />
-  <path d="M67.5 72.5C67.5 62.5 90.5 62.5 90.5 72.5C87.4 76.2 83.4 78 79 78C74.6 78 70.6 76.2 67.5 72.5Z" fill="#10B981" />
+  <rect width="112" height="96" rx="22" fill="#000000" />
+  <rect x="2" y="2" width="108" height="92" rx="20" stroke="#343434" stroke-width="2" />
+  <path d="M18 33C21 20 34 15 44 24L49 36H63L68 24C78 15 91 20 94 33L99 54H13L18 33Z" fill="#e4e4e4" />
+  <path d="M23 27C28 21 37 20 42 25" stroke="#000000" stroke-width="3" stroke-linecap="round" />
+  <path d="M70 25C75 20 84 21 89 27" stroke="#000000" stroke-width="3" stroke-linecap="round" />
+  <circle cx="33" cy="58" r="24" fill="#111111" stroke="#e4e4e4" stroke-width="4" />
+  <circle cx="22.5" cy="54.5" r="3.6" fill="#575757" />
+  <path d="M16 68C16 62 29 62 29 68" fill="#575757" />
+  <circle cx="43.5" cy="54.5" r="3.6" fill="#575757" />
+  <path d="M37 68C37 62 50 62 50 68" fill="#575757" />
+  <circle cx="33" cy="52" r="5.4" fill="#7a7a7a" stroke="#111111" stroke-width="1.5" />
+  <path d="M23 73C23 63.5 43 63.5 43 73C40 76.5 36.7 78 33 78C29.3 78 26 76.5 23 73Z" fill="#7a7a7a" stroke="#111111" stroke-width="1.5" />
+  <circle cx="79" cy="58" r="24" fill="#232323" stroke="#e4e4e4" stroke-width="4" />
+  <path d="M79 40V44.5M70 43.2L73 46.8M88 43.2L85 46.8" stroke="#e4e4e4" stroke-width="3" stroke-linecap="round" />
+  <circle cx="79" cy="53.5" r="5.5" fill="#e4e4e4" />
+  <path d="M67.5 72.5C67.5 62.5 90.5 62.5 90.5 72.5C87.4 76.2 83.4 78 79 78C74.6 78 70.6 76.2 67.5 72.5Z" fill="#e4e4e4" />
 </svg>
