@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 import { useI18n } from '../hooks/useI18n';
 
 export default function Navbar() {
   const { lang, setLang, t } = useI18n();
+  const { pathname } = useLocation();
+  const isHome = pathname === '/';
+
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
@@ -30,27 +33,33 @@ export default function Navbar() {
   ];
 
   const desktopLinkClass = ({ isActive }) =>
-    `relative inline-flex h-9 items-center rounded-lg px-3 text-sm font-medium whitespace-nowrap transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#065f46]/40 ${
+    `inline-flex h-8 items-center rounded-full px-3 text-xs font-medium whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b]/35 ${
       isActive
-        ? 'bg-slate-900/[0.04] text-[#065f46]'
+        ? 'bg-[#064e3b]/[0.08] text-[#064e3b]'
         : 'text-slate-600 hover:bg-slate-900/[0.04] hover:text-slate-900'
     }`;
 
   const mobileLinkClass = ({ isActive }) =>
-    `inline-flex h-10 items-center rounded-lg px-3 text-sm font-medium transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#065f46]/40 ${
+    `inline-flex h-10 items-center rounded-lg px-3 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b]/35 ${
       isActive
-        ? 'bg-slate-900/[0.04] text-[#065f46]'
+        ? 'bg-[#064e3b]/[0.08] text-[#064e3b]'
         : 'text-slate-600 hover:bg-slate-900/[0.04] hover:text-slate-900'
     }`;
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-900/[0.08] bg-white">
+    <header
+      className={`sticky top-0 z-40 transition-colors duration-150 ${
+        isHome
+          ? 'border-b border-transparent bg-[#f8faf9]/90 backdrop-blur-sm'
+          : 'border-b border-slate-900/[0.08] bg-white/95 backdrop-blur-sm'
+      }`}
+    >
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-        {/* Flat Wordmark + Geometric Mark */}
+        {/* Left: Wordmark */}
         <Link
           to="/"
           onClick={() => setMobileOpen(false)}
-          className="inline-flex shrink-0 items-center gap-2 rounded-lg py-1 text-slate-900 transition-opacity duration-150 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#065f46]/40"
+          className="inline-flex shrink-0 items-center gap-2 rounded-lg py-1 text-[#052e16] transition-opacity duration-150 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b]/35"
         >
           <svg
             width="18"
@@ -65,45 +74,47 @@ export default function Navbar() {
               y="1.5"
               width="15"
               height="15"
-              rx="4"
-              stroke="#065f46"
+              rx="4.5"
+              stroke="#064e3b"
               strokeWidth="1.5"
             />
             <path
               d="M5.5 9.25L7.9 11.65L12.5 6.75"
-              stroke="#065f46"
-              strokeWidth="1.5"
+              stroke="#064e3b"
+              strokeWidth="1.6"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
           </svg>
-          <span className="text-[16px] font-semibold leading-none tracking-[-0.015em]">
+          <span className="text-[16px] font-semibold leading-none tracking-[-0.02em]">
             {t.brand}
           </span>
         </Link>
 
-        {/* Quiet Single-Line Desktop Navigation */}
-        <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
-          {links.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={desktopLinkClass}
-            >
-              {item.label}
-            </NavLink>
-          ))}
-        </nav>
+        {/* Sub-page quick nav (hidden on Home so the hero top bar stays ultra-minimal) */}
+        {!isHome && (
+          <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
+            {links.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                className={desktopLinkClass}
+              >
+                {item.label}
+              </NavLink>
+            ))}
+          </nav>
+        )}
 
-        {/* Right Controls: Sync Pill + Segmented EN/HI Toggle + Mobile Menu */}
+        {/* Right: Sync Pill + Compact EN/HI Toggle + Outlined Pill CTA */}
         <div className="flex items-center gap-2">
           <span
             title={isOnline ? t.status.online : t.status.offline}
             aria-live="polite"
             className={`hidden h-8 items-center gap-2 rounded-full border px-3 text-xs font-medium sm:inline-flex ${
               isOnline
-                ? 'border-slate-900/10 bg-white text-slate-600'
+                ? 'border-emerald-950/10 bg-white text-slate-600'
                 : 'border-amber-600/30 bg-amber-50 text-amber-900'
             }`}
           >
@@ -119,16 +130,16 @@ export default function Navbar() {
           <div
             role="group"
             aria-label="Language"
-            className="inline-flex h-8 items-center rounded-lg border border-slate-900/10 bg-slate-100 p-0.5"
+            className="inline-flex h-8 items-center rounded-full border border-emerald-950/10 bg-white p-0.5"
           >
             <button
               type="button"
               onClick={() => setLang('en')}
               aria-pressed={lang === 'en'}
-              className={`inline-flex h-full items-center rounded-[6px] px-2.5 text-xs font-medium transition-[background-color,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#065f46]/40 ${
+              className={`inline-flex h-full items-center rounded-full px-2.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b]/35 ${
                 lang === 'en'
-                  ? 'bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.06)]'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[#064e3b] text-white'
+                  : 'text-slate-600 hover:text-[#052e16]'
               }`}
             >
               EN
@@ -137,22 +148,29 @@ export default function Navbar() {
               type="button"
               onClick={() => setLang('hi')}
               aria-pressed={lang === 'hi'}
-              className={`inline-flex h-full items-center rounded-[6px] px-2.5 text-xs font-medium transition-[background-color,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#065f46]/40 ${
+              className={`inline-flex h-full items-center rounded-full px-2.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b]/35 ${
                 lang === 'hi'
-                  ? 'bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.06)]'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[#064e3b] text-white'
+                  : 'text-slate-600 hover:text-[#052e16]'
               }`}
             >
               हिं
             </button>
           </div>
 
+          <Link
+            to="/recruiter/comparison"
+            className="hidden h-8 items-center rounded-full border border-[#064e3b]/25 bg-white px-4 text-xs font-medium text-[#064e3b] whitespace-nowrap transition-colors duration-150 hover:border-[#064e3b]/50 hover:bg-emerald-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b]/35 sm:inline-flex"
+          >
+            {t.nav.ctaPill}
+          </Link>
+
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-label="Toggle navigation menu"
             aria-expanded={mobileOpen}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-900/10 text-slate-700 transition-colors duration-150 hover:bg-slate-900/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#065f46]/40 md:hidden"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-emerald-950/10 bg-white text-slate-700 transition-colors duration-150 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b]/35 md:hidden"
           >
             {mobileOpen ? (
               <X className="h-4 w-4" strokeWidth={1.5} />

@@ -1,8 +1,13 @@
 @import "tailwindcss";
 
 @theme {
+  --color-forest-deep: #052e16;
+  --color-forest-primary: #064e3b;
   --color-emerald-deep: #065f46;
   --color-emerald-brand: #059669;
+  --color-mint-glow: #bbf7d0;
+  --color-mint-soft: #dcfce7;
+  --color-canvas: #f8faf9;
   --color-slate-ink: #0f172a;
   --ease-ui: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -12,7 +17,7 @@
     font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
       "Noto Sans", "Noto Sans Devanagari", sans-serif;
     color: #0f172a;
-    background-color: #f8fafc;
+    background-color: #f8faf9;
     text-rendering: optimizeLegibility;
   }
 
@@ -34,17 +39,15 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Hidden scrollbar for native swipe carousel track */
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
+/* Soft mint ambient glow strictly behind the 3-card showcase */
+.bc-mint-glow {
+  background:
+    radial-gradient(ellipse 46% 52% at 50% 62%, rgba(187, 247, 208, 0.78), rgba(220, 252, 231, 0.45) 48%, rgba(248, 250, 249, 0) 76%),
+    radial-gradient(ellipse 32% 40% at 24% 68%, rgba(220, 252, 231, 0.72), rgba(248, 250, 249, 0) 72%),
+    radial-gradient(ellipse 32% 40% at 76% 68%, rgba(167, 243, 208, 0.48), rgba(248, 250, 249, 0) 72%);
 }
 
-/* GPU-friendly entrance animations */
-@keyframes bc-slide-up {
+@keyframes bc-hero-rise {
   from {
     opacity: 0;
     transform: translate3d(0, 18px, 0);
@@ -55,74 +58,86 @@
   }
 }
 
-@keyframes bc-slide-in-right {
+@keyframes bc-fan-center {
   from {
     opacity: 0;
-    transform: translate3d(26px, 0, 0);
+    transform: translate3d(0, 28px, 0) scale(0.95);
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
-@keyframes bc-progress-fill {
+@keyframes bc-fan-left {
   from {
-    transform: scaleX(0);
+    opacity: 0;
+    transform: translate3d(48px, 24px, 0) rotate(0deg) scale(0.94);
   }
   to {
-    transform: scaleX(1);
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
   }
 }
 
-.bc-slide-up {
-  animation: bc-slide-up 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+@keyframes bc-fan-right {
+  from {
+    opacity: 0;
+    transform: translate3d(-48px, 24px, 0) rotate(0deg) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
 }
 
-.bc-slide-right {
-  animation: bc-slide-in-right 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+@keyframes bc-glow-drift {
+  0% {
+    transform: translate3d(-1.5%, 0px, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(1.5%, -8px, 0) scale(1.03);
+  }
+  100% {
+    transform: translate3d(-0.5%, 4px, 0) scale(0.99);
+  }
+}
+
+.bc-hero-rise {
+  animation: bc-hero-rise 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .bc-delay-1 {
-  animation-delay: 80ms;
+  animation-delay: 90ms;
 }
 
 .bc-delay-2 {
-  animation-delay: 160ms;
+  animation-delay: 170ms;
 }
 
-.bc-delay-3 {
-  animation-delay: 240ms;
+.bc-fan-center {
+  animation: bc-fan-center 640ms cubic-bezier(0.22, 1, 0.36, 1) 240ms both;
 }
 
-.bc-delay-4 {
-  animation-delay: 320ms;
+.bc-fan-left {
+  animation: bc-fan-left 680ms cubic-bezier(0.22, 1, 0.36, 1) 310ms both;
 }
 
-.bc-progress-bar {
-  transform-origin: left center;
-  animation: bc-progress-fill 4500ms linear both;
+.bc-fan-right {
+  animation: bc-fan-right 680ms cubic-bezier(0.22, 1, 0.36, 1) 310ms both;
 }
 
-.bc-progress-paused {
-  animation-play-state: paused;
-}
-
-/* Keep legacy classes working smoothly if referenced elsewhere */
-.bc-enter {
-  animation: bc-slide-up 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.bc-enter-delay {
-  animation: bc-slide-in-right 560ms cubic-bezier(0.22, 1, 0.36, 1) 140ms both;
+.bc-glow-drift {
+  animation: bc-glow-drift 12s ease-in-out infinite alternate;
+  will-change: transform;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bc-slide-up,
-  .bc-slide-right,
-  .bc-enter,
-  .bc-enter-delay,
-  .bc-progress-bar {
+  .bc-hero-rise,
+  .bc-fan-center,
+  .bc-fan-left,
+  .bc-fan-right,
+  .bc-glow-drift {
     animation: none !important;
     transform: none !important;
     opacity: 1 !important;
