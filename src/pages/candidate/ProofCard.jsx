@@ -7,6 +7,7 @@ import ScoreRing from '../../components/ScoreRing';
 import BrandLogo from '../../components/BrandLogo';
 import { useI18n } from '../../hooks/useI18n';
 import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
+import { loadAssessmentSession } from '../../services/api';
 import { verifySkillProofToken } from '../../services/proof';
 
 function buildMatrix(seed) {
@@ -45,16 +46,9 @@ function VerificationQR({ value }) {
   );
 }
 
-function toBase64Url(str) {
-  const bytes = new TextEncoder().encode(str);
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 1) binary += String.fromCharCode(bytes[i]);
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
 export default function ProofCard() {
-  const { t } = useI18n();
-  const { candidates, shortlistCutoff, liveSession, ensureProofCard, publishLiveCandidate, scoresLocked } = useBeyondCampus();
+  const { lang, t } = useI18n();
+  const { candidates, liveSession, ensureProofCard, publishLiveCandidate, scoresLocked } = useBeyondCampus();
   const [copied, setCopied] = useState(false);
   const [verifyState, setVerifyState] = useState('idle');
 
@@ -62,14 +56,22 @@ export default function ProofCard() {
     ensureProofCard();
   }, [ensureProofCard]);
 
+  const session = loadAssessmentSession();
+  const report = session.testReport;
+  const viva = session.vivaResult;
+  const isLiveSession = Boolean(report || viva);
+
   const claims = liveSession.proofClaims;
   const fallback = candidates[0];
   const candidateId = claims?.sub || fallback?.id || 'BC-104';
-  const rubricScore = claims?.rubricScore ?? fallback?.rubricScore ?? 92;
-  const testsPassed = claims?.testsPassed ?? fallback?.testsPassed ?? 5;
-  const testsTotal = claims?.testsTotal ?? fallback?.testsTotal ?? 5;
-  const evidenceStatus = claims?.evidenceStatus || fallback?.evidenceStatus || 'verified';
-  const pasteCount = liveSession.telemetryLogs?.pasteEvents?.length ?? fallback?.telemetry?.pasteBursts ?? 0;
+  const passedCount = report?.passedCount ?? claims?.testsPassed ?? fallback?.testsPassed ?? 5;
+  const totalCount = report?.totalCount ?? claims?.testsTotal ?? fallback?.testsTotal ?? 5;
+  const codingScore = report?.codingScore ?? 100;
+  const defenseScore = viva?.defenseScore ?? null;
+  const rubricScore = viva?.combinedRubricScore ?? claims?.rubricScore ?? fallback?.rubricScore ?? 92;
+  const skillSignals = viva?.skillSignals || report?.skillSignals || null;
+  const trustSignals = viva?.trustSignals || report?.trustSignals || null;
+  const evidenceStatus = trustSignals?.status ?? report?.trustSignal ?? claims?.evidenceStatus ?? fallback?.evidenceStatus ?? 'verified';
 
   const jwsToken = liveSession.proofToken || '';
   const digestHex = useMemo(() => (jwsToken.split('.')[2] || '9f8e4a71c2b031d6f8a2e5410c7b9d28a4f16e03b8c52d19'), [jwsToken]);
@@ -118,20 +120,77 @@ export default function ProofCard() {
               </div>
             </div>
 
-            <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div className="lg-well rounded-lg p-3.5">
                 <span className="block text-[11px] text-[#575757] dark:text-[#7a7a7a]">{t.proof.hiddenTests}</span>
-                <span className="font-mono-tabular mt-1 block text-lg font-semibold text-[#000000] dark:text-[#e4e4e4]">{String(testsPassed).padStart(2, '0')}/{String(testsTotal).padStart(2, '0')}</span>
+                <span className="font-mono-tabular mt-1 block text-lg font-semibold text-[#000000] dark:text-[#e4e4e4]">
+                  {String(passedCount).padStart(2, '0')}/{String(totalCount).padStart(2, '0')}
+                </span>
               </div>
               <div className="lg-well rounded-lg p-3.5">
-                <span className="block text-[11px] text-[#575757] dark:text-[#7a7a7a]">{t.proof.pasteBursts}</span>
-                <span className="font-mono-tabular mt-1 block text-lg font-semibold text-[#000000] dark:text-[#e4e4e4]">{String(pasteCount).padStart(2, '0')}</span>
+                <span className="block text-[11px] text-[#575757] dark:text-[#7a7a7a]">{lang === 'hi' ? 'कोडिंग स्कोर' : 'Coding score'}</span>
+                <span className="font-mono-tabular mt-1 block text-lg font-semibold text-[#000000] dark:text-[#e4e4e4]">{codingScore}/100</span>
               </div>
-              <div className="lg-well col-span-2 rounded-lg p-3.5 sm:col-span-1">
-                <span className="block text-[11px] text-[#575757] dark:text-[#7a7a7a]">{t.proof.cutoff}</span>
-                <span className="font-mono-tabular mt-1 block text-lg font-semibold text-[#000000] dark:text-[#e4e4e4]">{shortlistCutoff}/100</span>
+              <div className="lg-well rounded-lg p-3.5">
+                <span className="block text-[11px] text-[#575757] dark:text-[#7a7a7a]">{lang === 'hi' ? 'डिफ़ेंस' : 'Defense'}</span>
+                <span className="font-mono-tabular mt-1 block text-lg font-semibold text-[#000000] dark:text-[#e4e4e4]">
+                  {defenseScore !== null ? `${defenseScore}/100` : (lang === 'hi' ? 'पूर्वावलोकन' : 'Preview')}
+                </span>
+              </div>
+              <div className="lg-well rounded-lg p-3.5">
+                <span className="block text-[11px] text-[#575757] dark:text-[#7a7a7a]">{t.proof.rubricScore}</span>
+                <span className="font-mono-tabular mt-1 block text-lg font-semibold text-[#eb5e28]">{rubricScore}/100</span>
               </div>
             </div>
+
+            {skillSignals && (
+              <div className="lg-well mt-4 rounded-lg p-3.5">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#575757] dark:text-[#7a7a7a]">
+                  {lang === 'hi' ? 'कौशल संकेत' : 'Skill Signals'}
+                </p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {Object.entries(skillSignals).map(([key, val]) => (
+                    <span
+                      key={key}
+                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                        val === 'strong'
+                          ? 'border-[#16a34a]/40 bg-[#16a34a]/10 text-[#15803d] dark:border-[#4ade80]/30 dark:text-[#86efac]'
+                          : val === 'pending'
+                          ? 'border-[#d6d0c6] bg-white/70 text-[#575757] dark:border-[#34312e] dark:bg-[#1e1e1e] dark:text-[#a7a7a7]'
+                          : 'border-[#ca4713]/40 bg-[#fbdfd4]/60 text-[#652309] dark:border-[#ef7f53]/40 dark:bg-[#321205]/60 dark:text-[#f7bfa9]'
+                      }`}
+                    >
+                      {key.replace(/([A-Z])/g, ' $1').trim()}: {val}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {trustSignals && (
+              <div className="lg-well mt-3 rounded-lg p-3.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-[#575757] dark:text-[#7a7a7a]">
+                    {lang === 'hi' ? 'ट्रस्ट और प्रक्रिया अखंडता' : 'Trust & Process Integrity'}
+                  </p>
+                  <span className="font-mono-tabular font-semibold text-[#000000] dark:text-[#e4e4e4]">
+                    {trustSignals.trustScore}/100 · {trustSignals.cadenceProfile}
+                  </span>
+                </div>
+                <p className="mt-1 font-medium text-[#252422] dark:text-[#e4e4e4]">{trustSignals.reviewRecommendation}</p>
+                <ul className="mt-1.5 space-y-1 text-[11px] text-[#575757] dark:text-[#8f8f8f]">
+                  {(trustSignals.reasons || []).map((reason, idx) => (
+                    <li key={idx}>• {reason}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {viva?.vivaSummary && (
+              <p className="lg-well mt-3 rounded-lg p-3.5 text-xs leading-relaxed text-[#343434] dark:text-[#ccc5b9]">
+                <strong className="text-[#000000] dark:text-[#e4e4e4]">{lang === 'hi' ? 'AI वाइवा सारांश:' : 'AI Viva Summary:'}</strong> {viva.vivaSummary}
+              </p>
+            )}
 
             <div className="mt-5">
               <div className="flex items-center justify-between gap-2 text-xs">
@@ -166,6 +225,20 @@ export default function ProofCard() {
                 <span>{t.proof.verifySuccess} {candidateId}</span>
               </p>
             )}
+
+            <p className="mt-3 text-[11px] text-[#575757] dark:text-[#7a7a7a]">
+              {isLiveSession
+                ? `Live session · Tests: ${
+                    report?.engine === 'judge0'
+                      ? 'Judge0'
+                      : report?.engine === 'local-python'
+                      ? 'Local Python'
+                      : 'Simulator'
+                  } · Viva: ${viva?.engine === 'gemini' ? 'Gemini AI' : 'Fallback'}`
+                : lang === 'hi'
+                ? 'पूर्वावलोकन डेटा दिख रहा है — अपना लाइव कार्ड बनाने के लिए वर्कस्पेस टेस्ट और लाइव वाइवा चलाएँ।'
+                : 'Preview data shown — run Workspace tests and Live Viva to populate your live card.'}
+            </p>
           </div>
 
           <div className="flex flex-row items-center gap-4 md:flex-col md:text-center">

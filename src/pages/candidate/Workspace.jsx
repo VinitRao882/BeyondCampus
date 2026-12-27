@@ -5,7 +5,7 @@ import { useI18n } from '../../hooks/useI18n';
 import { useTelemetry } from '../../hooks/useTelemetry';
 import { useOfflineSync } from '../../hooks/useOfflineSync';
 import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
-import { fetchTaskBrief, runHiddenTests } from '../../services/api';
+import { fetchTaskBrief, runHiddenTests, fetchBackendHealth } from '../../services/api';
 import EvidenceBadge from '../../components/EvidenceBadge';
 import StepRail from '../../components/StepRail';
 
@@ -79,6 +79,7 @@ export default function Workspace() {
   const [running, setRunning] = useState(false);
   const [testReport, setTestReport] = useState(null);
   const [selectedTestId, setSelectedTestId] = useState(null);
+  const [backendHealth, setBackendHealth] = useState(null);
   const highlightRef = useRef(null);
   const gutterRef = useRef(null);
 
@@ -99,6 +100,10 @@ export default function Workspace() {
       if (!active) return;
       setTask(data);
       setCode((current) => (current ? current : data.starterCode));
+    });
+    fetchBackendHealth().then((health) => {
+      if (!active) return;
+      setBackendHealth(health);
     });
     return () => { active = false; };
   }, []);
@@ -160,13 +165,21 @@ export default function Workspace() {
   }
 
   const syncLabel = syncStatus === 'saving' ? t.status.saving : isOnline ? t.status.online : t.status.savedLocal;
-  const trustStatus = telemetryLogs.flaggedPastes > 0 ? 'flagged' : 'verified';
+  const trustStatus = testReport?.trustSignals?.status || (telemetryLogs.flaggedPastes > 0 ? 'flagged' : 'verified');
   const activeTest = testReport?.results?.find((r) => r.id === selectedTestId) || testReport?.results?.[0] || null;
+  const activeWeight = activeTest ? (testReport?.scoreBreakdown || []).find((b) => b.id === activeTest.id) : null;
   const cadencePct = Math.min(100, (telemetryLogs.editsInWindow / 60) * 100);
   const maxPasteLen = telemetryLogs.pasteEvents.reduce((max, ev) => Math.max(max, ev.chars), 0);
   const pastePct = Math.min(100, (maxPasteLen / 120) * 100);
   const tabPct = Math.min(100, (telemetryLogs.tabSwitches / 5) * 100);
   const cadenceHistory = telemetryLogs.windowHistory.slice(-8);
+
+  const engineLabel =
+    testReport?.engine === 'judge0'
+      ? `Judge0 Live (${testReport.judge0Mode || 'ce'})`
+      : testReport?.engine === 'local-python'
+      ? 'Local Python (Dev)'
+      : 'Simulator Fallback';
 
   return (
     <div className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6 lg:px-8">
@@ -179,6 +192,24 @@ export default function Workspace() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {backendHealth && (
+            <span
+              className="lg-well font-mono-tabular inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-medium text-[#343434] dark:text-[#a7a7a7]"
+              title={
+                backendHealth.ok
+                  ? `Judge0: ${backendHealth.judge0?.mode} · AI: ${backendHealth.ai?.configured ? 'Gemini live' : 'fallback'}`
+                  : 'Start backend server for live Judge0 + Gemini AI'
+              }
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${backendHealth.ok ? 'bg-[#16a34a] dark:bg-[#4ade80]' : 'bg-[#9a9a9a]'}`}
+                aria-hidden="true"
+              />
+              {backendHealth.ok
+                ? `API Live · AI ${backendHealth.ai?.configured ? 'On' : 'Fallback'}`
+                : 'API Offline (Mock)'}
+            </span>
+          )}
           <span className="lg-well font-mono-tabular inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-medium text-[#343434] dark:text-[#a7a7a7]">
             <Clock className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
             {task.durationMinutes} {t.workspace.minUnit}
@@ -253,17 +284,54 @@ export default function Workspace() {
 
           <div className={`lg-card overflow-hidden rounded-xl ${testReport ? (testReport.passedCount === testReport.totalCount ? 'border-[#eb5e28]' : 'border-dashed border-[#ca4713] dark:border-[#ef7f53]') : ''}`}>
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e0dcd4] bg-[#f5f3f1] px-4 py-2.5 dark:border-[#34312e] dark:bg-[#161615]">
-              <div className="flex items-center gap-2.5">
-                <h2 className="text-xs font-semibold text-[#000000] dark:text-[#e4e4e4]">{t.workspace.testResultsTitle}</h2>
-                {testReport && <span className="font-mono-tabular text-[11px] text-[#575757] dark:text-[#7a7a7a]">{testReport.submissionId}</span>}
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-xs font-semibold text-[#000000] dark:text-[#e4e4e4]">
+                  {testReport?.engine === 'judge0'
+                    ? 'Judge0 Execution Results'
+                    : testReport?.engine === 'local-python'
+                    ? 'Local Python Execution Results'
+                    : t.workspace.testResultsTitle}
+                </h2>
+                {testReport && (
+                  <>
+                    <span className="lg-well font-mono-tabular rounded-full px-2 py-0.5 text-[10px] font-semibold text-[#343434] dark:text-[#ccc5b9]">
+                      {engineLabel}
+                    </span>
+                    <span className="font-mono-tabular text-[11px] text-[#575757] dark:text-[#7a7a7a]">
+                      {testReport.submissionId}
+                      {testReport.executionTime ? ` · ${testReport.executionTime}s` : ''}
+                      {testReport.memoryKb ? ` · ${testReport.memoryKb} KB` : ''}
+                    </span>
+                  </>
+                )}
               </div>
               {testReport && (
-                <div className="flex items-center gap-2">
-                  <span className="lg-well font-mono-tabular rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-[#000000] dark:text-[#e4e4e4]">{testReport.passedCount}/{testReport.totalCount} {t.workspace.passed}</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="lg-well font-mono-tabular rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-[#000000] dark:text-[#e4e4e4]">
+                    {testReport.passedCount}/{testReport.totalCount} {t.workspace.passed}
+                  </span>
+                  {typeof testReport.codingScore === 'number' && (
+                    <span className="lg-pill-dark font-mono-tabular inline-flex h-6 items-center rounded-full px-2.5 text-[11px] font-semibold">
+                      Score: {testReport.codingScore}/100
+                    </span>
+                  )}
                   <EvidenceBadge status={testReport.trustSignal} />
                 </div>
               )}
             </div>
+
+            {testReport?.fallbackReason && (
+              <div className="border-b border-[#f39f7e]/70 bg-[#fbdfd4]/45 px-4 py-2 text-[11px] text-[#652309] dark:border-[#652309] dark:bg-[#321205]/45 dark:text-[#f7bfa9]">
+                Judge0 was unavailable ({testReport.fallbackReason}). Ran{' '}
+                {testReport.engine === 'local-python' ? 'real local Python tests (dev fallback)' : 'local simulator'} so your flow keeps working.
+              </div>
+            )}
+
+            {testReport?.stderr && (
+              <pre className="code-editor max-h-28 overflow-x-auto border-b border-[#e0dcd4] bg-red-50 px-4 py-2.5 text-[11px] text-red-900 dark:border-[#34312e] dark:bg-red-950/30 dark:text-red-200">
+                {testReport.stderr}
+              </pre>
+            )}
 
             {!testReport ? (
               <div className="flex items-center gap-2.5 px-4 py-5 text-xs text-[#575757] dark:text-[#7a7a7a]">
@@ -271,44 +339,100 @@ export default function Workspace() {
                 <span>{t.workspace.hiddenEvalNote}</span>
               </div>
             ) : (
-              <div className="grid grid-cols-1 divide-y divide-[#e0dcd4] md:grid-cols-12 md:divide-x md:divide-y-0 dark:divide-[#34312e]">
-                <ul className="divide-y divide-[#e0dcd4] md:col-span-5 dark:divide-[#34312e]">
-                  {testReport.results.map((res, idx) => (
-                    <li key={res.id}>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedTestId(res.id)}
-                        className={`flex w-full items-center justify-between gap-2 px-4 py-2.5 text-left text-xs transition-colors ${
-                          activeTest?.id === res.id ? 'bg-[#fbdfd4]/45 text-[#252422] dark:bg-[#321205]/45 dark:text-[#fffcf2]' : 'text-[#403d39] hover:bg-[#f5f3f1] dark:text-[#aba8a4] dark:hover:bg-[#252422]'
-                        }`}
-                      >
-                        <span className="flex min-w-0 items-center gap-2 font-medium">
-                          {res.passed ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#16a34a] dark:text-[#4ade80]" strokeWidth={1.9} aria-hidden="true" /> : <XCircle className="h-3.5 w-3.5 shrink-0 text-[#dc2626] dark:text-[#f87171]" strokeWidth={1.9} aria-hidden="true" />}
-                          <span className="truncate">{t.workspace.testCaseLabel} {idx + 1}</span>
-                        </span>
-                        <Lock className="h-3 w-3 shrink-0 opacity-50" strokeWidth={1.5} aria-hidden="true" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                {activeTest && (
-                  <div className="flex flex-col justify-between gap-4 p-4 md:col-span-7">
-                    <div>
-                      <p className="text-[11px] text-[#575757] dark:text-[#8a9bcd]">{t.workspace.assertionLabel}</p>
-                      <p className="mt-1 text-[13px] font-medium text-[#0b132b] dark:text-[#e4e4e4]">{l(activeTest.name)}</p>
-                      <div className="lg-well mt-3 rounded-lg p-3">
-                        <p className={`code-editor text-xs leading-relaxed ${activeTest.passed ? 'text-[#15803d] dark:text-[#86efac]' : 'text-[#b91c1c] dark:text-[#fca5a5]'}`}>{activeTest.detail}</p>
+              <>
+                <div className="grid grid-cols-1 divide-y divide-[#e0dcd4] md:grid-cols-12 md:divide-x md:divide-y-0 dark:divide-[#34312e]">
+                  <ul className="divide-y divide-[#e0dcd4] md:col-span-5 dark:divide-[#34312e]">
+                    {testReport.results.map((res, idx) => {
+                      const wt = (testReport.scoreBreakdown || []).find((b) => b.id === res.id);
+                      return (
+                        <li key={res.id}>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedTestId(res.id)}
+                            className={`flex w-full items-center justify-between gap-2 px-4 py-2.5 text-left text-xs transition-colors ${
+                              activeTest?.id === res.id ? 'bg-[#fbdfd4]/45 text-[#252422] dark:bg-[#321205]/45 dark:text-[#fffcf2]' : 'text-[#403d39] hover:bg-[#f5f3f1] dark:text-[#aba8a4] dark:hover:bg-[#252422]'
+                            }`}
+                          >
+                            <span className="flex min-w-0 items-center gap-2 font-medium">
+                              {res.passed ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#16a34a] dark:text-[#4ade80]" strokeWidth={1.9} aria-hidden="true" /> : <XCircle className="h-3.5 w-3.5 shrink-0 text-[#dc2626] dark:text-[#f87171]" strokeWidth={1.9} aria-hidden="true" />}
+                              <span className="truncate">{t.workspace.testCaseLabel} {idx + 1}</span>
+                            </span>
+                            {wt ? (
+                              <span className="font-mono-tabular shrink-0 text-[10px] opacity-75">{wt.earned}/{wt.weight} pts</span>
+                            ) : (
+                              <Lock className="h-3 w-3 shrink-0 opacity-50" strokeWidth={1.5} aria-hidden="true" />
+                            )}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  {activeTest && (
+                    <div className="flex flex-col justify-between gap-4 p-4 md:col-span-7">
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-[11px] text-[#575757] dark:text-[#8a9bcd]">{t.workspace.assertionLabel}</p>
+                          {activeWeight && (
+                            <span className="font-mono-tabular text-[11px] font-semibold text-[#575757] dark:text-[#a7a7a7]">
+                              {activeWeight.earned}/{activeWeight.weight} pts
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-1 text-[13px] font-medium text-[#0b132b] dark:text-[#e4e4e4]">{l(activeTest.name)}</p>
+                        <div className="lg-well mt-3 rounded-lg p-3">
+                          <p className={`code-editor text-xs leading-relaxed ${activeTest.passed ? 'text-[#15803d] dark:text-[#86efac]' : 'text-[#b91c1c] dark:text-[#fca5a5]'}`}>{activeTest.detail}</p>
+                        </div>
+                      </div>
+                      <div className="flex justify-end">
+                        <Link to="/candidate/viva" className="lg-pill-dark inline-flex h-8 items-center gap-1.5 px-4 text-xs font-semibold">
+                          <span>{t.workspace.nextViva}</span>
+                          <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                        </Link>
                       </div>
                     </div>
-                    <div className="flex justify-end">
-                      <Link to="/candidate/viva" className="lg-pill-dark inline-flex h-8 items-center gap-1.5 px-4 text-xs font-semibold">
-                        <span>{t.workspace.nextViva}</span>
-                        <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                      </Link>
+                  )}
+                </div>
+
+                {testReport.skillSignals && testReport.trustSignals && (
+                  <div className="grid grid-cols-1 gap-3 border-t border-[#e0dcd4] bg-[#f5f3f1]/60 p-4 sm:grid-cols-2 dark:border-[#34312e] dark:bg-[#161615]/60">
+                    <div className="lg-well rounded-lg p-3">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-[#575757] dark:text-[#7a7a7a]">Skill Signals</p>
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {Object.entries(testReport.skillSignals).map(([key, val]) => (
+                          <span
+                            key={key}
+                            className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                              val === 'strong'
+                                ? 'border-[#16a34a]/40 bg-[#16a34a]/10 text-[#15803d] dark:border-[#4ade80]/30 dark:text-[#86efac]'
+                                : val === 'pending'
+                                ? 'border-[#d6d0c6] bg-white/70 text-[#575757] dark:border-[#34312e] dark:bg-[#1e1e1e] dark:text-[#a7a7a7]'
+                                : 'border-[#ca4713]/40 bg-[#fbdfd4]/60 text-[#652309] dark:border-[#ef7f53]/40 dark:bg-[#321205]/60 dark:text-[#f7bfa9]'
+                            }`}
+                          >
+                            {key.replace(/([A-Z])/g, ' $1').trim()}: {val}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="lg-well rounded-lg p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-[#575757] dark:text-[#7a7a7a]">Trust &amp; Cadence</p>
+                        <span className="font-mono-tabular text-xs font-semibold text-[#000000] dark:text-[#e4e4e4]">
+                          {testReport.trustSignals.trustScore}/100
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs font-medium text-[#252422] dark:text-[#e4e4e4]">
+                        {testReport.trustSignals.cadenceProfile} · {testReport.trustSignals.reviewRecommendation}
+                      </p>
+                      {testReport.trustSignals.reasons?.[0] && (
+                        <p className="mt-0.5 text-[11px] text-[#575757] dark:text-[#8f8f8f]">
+                          {testReport.trustSignals.reasons[0]}
+                        </p>
+                      )}
                     </div>
                   </div>
                 )}
-              </div>
+              </>
             )}
           </div>
         </section>

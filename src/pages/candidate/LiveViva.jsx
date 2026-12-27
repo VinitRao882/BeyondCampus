@@ -1,45 +1,206 @@
-import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Mic, MicOff, VideoOff, ArrowLeft, ArrowRight, Volume2, Square, CheckCircle2, EyeOff, Loader2 } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Mic,
+  MicOff,
+  VideoOff,
+  ArrowLeft,
+  ArrowRight,
+  Sparkles,
+  RefreshCw,
+  Loader2,
+  CheckCircle2,
+  AlertCircle,
+  EyeOff,
+} from 'lucide-react';
 import { useI18n } from '../../hooks/useI18n';
 import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
-import { fetchVivaQuestions } from '../../services/api';
+import {
+  evaluateVivaAnswers,
+  generateVivaQuestions,
+  loadAssessmentSession,
+} from '../../services/api';
 import { redactPII } from '../../services/proof';
 import StepRail from '../../components/StepRail';
 
 const WAVE_BARS = [0.38, 0.72, 0.52, 0.88, 0.62, 0.84, 0.44, 0.94, 0.58, 0.76, 0.42, 0.8, 0.56, 0.68, 0.36, 0.86, 0.5, 0.74, 0.44, 0.64, 0.34, 0.58, 0.38, 0.48];
 
+const SpeechRecognitionAPI =
+  typeof window !== 'undefined'
+    ? window.SpeechRecognition || window.webkitSpeechRecognition
+    : null;
+
 export default function LiveViva() {
-  const { lang, t } = useI18n();
-  const navigate = useNavigate();
+  const { lang, t, l } = useI18n();
   const { liveSession, submitVivaDefense } = useBeyondCampus();
+  const [session] = useState(() => loadAssessmentSession());
   const [questions, setQuestions] = useState([]);
   const [activeQuestionIdx, setActiveQuestionIdx] = useState(0);
-  const [recording, setRecording] = useState(false);
-  const [playingPrompt, setPlayingPrompt] = useState(false);
-  const [showSample, setShowSample] = useState(false);
+  const [answers, setAnswers] = useState(() => liveSession.vivaAnswers || {});
+  const [questionMeta, setQuestionMeta] = useState(null);
+  const [loadingQuestions, setLoadingQuestions] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [responses, setResponses] = useState(() => liveSession.vivaAnswers || {});
+  const [evaluation, setEvaluation] = useState(
+    () => loadAssessmentSession().vivaResult || null
+  );
+  const [listeningId, setListeningId] = useState(null);
+  const recognitionRef = useRef(null);
+  const historyRef = useRef([]);
 
-  useEffect(() => { fetchVivaQuestions().then(setQuestions); }, []);
+  const loadQuestions = useCallback(async ({ isRegenerate = false } = {}) => {
+    setLoadingQuestions(true);
+    try {
+      const previousQuestions = isRegenerate ? historyRef.current : [];
+      const data = await generateVivaQuestions({
+        taskId: session.testReport?.taskId || 'task-fastapi-001',
+        code: session.code,
+        testReport: session.testReport,
+        telemetryLogs: session.telemetryLogs,
+        previousQuestions,
+        lang,
+      });
+      const nextQuestions = data.questions || [];
+      setQuestions(nextQuestions);
+      setActiveQuestionIdx(0);
+      if (isRegenerate) {
+        setAnswers({});
+        setEvaluation(null);
+      }
+      historyRef.current = [
+        ...historyRef.current,
+        ...nextQuestions.map((q) => q.prompt),
+      ].slice(-9);
+      setQuestionMeta({
+        engine: data.engine,
+        model: data.model,
+        note: data.note,
+      });
+    } finally {
+      setLoadingQuestions(false);
+    }
+  }, [lang, session.code, session.telemetryLogs, session.testReport]);
 
-  const currentQuestion = questions[activeQuestionIdx];
-  const isAudioActive = recording || playingPrompt;
+  useEffect(() => {
+    loadQuestions();
+    return () => {
+      recognitionRef.current?.stop();
+    };
+  }, [loadQuestions]);
+
+  const toggleMic = (questionId) => {
+    if (!SpeechRecognitionAPI) return;
+
+    if (listeningId === questionId) {
+      recognitionRef.current?.stop();
+      setListeningId(null);
+      return;
+    }
+
+    recognitionRef.current?.stop();
+    const recognition = new SpeechRecognitionAPI();
+    recognition.lang = lang === 'hi' ? 'hi-IN' : 'en-IN';
+    recognition.interimResults = false;
+    recognition.continuous = true;
+
+    recognition.onresult = (event) => {
+      let transcript = '';
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        if (event.results[i].isFinal) {
+          transcript += `${event.results[i][0].transcript} `;
+        }
+      }
+      if (transcript.trim()) {
+        setAnswers((prev) => ({
+          ...prev,
+          [questionId]: `${prev[questionId] || ''}${prev[questionId] ? ' ' : ''}${transcript.trim()}`,
+        }));
+      }
+    };
+
+    recognition.onerror = () => setListeningId(null);
+    recognition.onend = () => setListeningId(null);
+
+    recognitionRef.current = recognition;
+    setListeningId(questionId);
+    recognition.start();
+  };
+
+  const handleSubmitDefense = async () => {
+    if (submitting || questions.length === 0) return;
+    recognitionRef.current?.stop();
+    setListeningId(null);
+    setSubmitting(true);
+    try {
+      const redactedAnswers = Object.fromEntries(
+        Object.entries(answers).map(([k, v]) => [k, redactPII(v)])
+      );
+      setAnswers(redactedAnswers);
+      const result = await evaluateVivaAnswers({
+        taskId: session.testReport?.taskId || 'task-fastapi-001',
+        code: session.code,
+        testReport: session.testReport,
+        telemetryLogs: session.telemetryLogs,
+        questions,
+        answers: redactedAnswers,
+        lang,
+      });
+      setEvaluation(result);
+      await submitVivaDefense({ answers: redactedAnswers, durationUsed: 60 });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const feedbackById = Object.fromEntries(
+    (evaluation?.feedback || []).map((item) => [item.id, item])
+  );
+  const currentQuestion = questions[activeQuestionIdx] || questions[0] || null;
+  const currentFeedback = currentQuestion ? feedbackById[currentQuestion.id] : null;
+  const isListeningCurrent = currentQuestion && listeningId === currentQuestion.id;
 
   return (
     <div className="mx-auto max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#e4e4e4]">{t.viva.title}</h1>
-          <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">{t.viva.subtitle}</p>
+          <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#e4e4e4]">
+            {t.viva.title}
+          </h1>
+          <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">
+            {t.viva.subtitle}
+          </p>
         </div>
-        <span className="lg-well inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-medium text-[#464646] dark:text-[#a7a7a7]">
-          <VideoOff className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
-          {t.viva.videoOptional}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="lg-well inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-medium text-[#000000] dark:text-[#e4e4e4]">
+            <Sparkles className="h-3 w-3 text-[#eb5e28]" strokeWidth={1.6} aria-hidden="true" />
+            {questionMeta?.engine === 'gemini'
+              ? `Gemini AI (${questionMeta.model})`
+              : lang === 'hi'
+              ? 'AI डिफ़ेंस (लोकल फ़ॉलबैक)'
+              : 'AI Defense (Local Fallback)'}
+          </span>
+          <span className="lg-well inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-medium text-[#464646] dark:text-[#a7a7a7]">
+            <VideoOff className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
+            {t.viva.videoOptional}
+          </span>
+          <button
+            type="button"
+            onClick={() => loadQuestions({ isRegenerate: true })}
+            disabled={loadingQuestions}
+            className="lg-pill inline-flex h-7 items-center gap-1.5 px-3 text-[11px] font-medium disabled:opacity-60"
+          >
+            <RefreshCw className={`h-3 w-3 ${loadingQuestions ? 'animate-spin' : ''}`} strokeWidth={1.6} aria-hidden="true" />
+            <span>{lang === 'hi' ? 'नए प्रश्न' : 'Regenerate'}</span>
+          </button>
+        </div>
       </div>
 
       <StepRail current="viva" />
+
+      {questionMeta?.note && (
+        <p className="mb-4 rounded-xl border border-dashed border-[#ca4713] bg-[#fbdfd4]/45 px-4 py-2.5 text-xs text-[#652309] dark:border-[#ef7f53] dark:bg-[#321205]/45 dark:text-[#f7bfa9]">
+          {questionMeta.note}
+        </p>
+      )}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <section className="bc-enter lg-card rounded-xl p-6 lg:col-span-8">
@@ -47,12 +208,12 @@ export default function LiveViva() {
             <div className="flex flex-wrap gap-2">
               {questions.map((q, idx) => {
                 const isSelected = idx === activeQuestionIdx;
-                const answered = (responses[q.id] || '').trim().length > 0;
+                const answered = (answers[q.id] || '').trim().length > 0;
                 return (
                   <button
                     key={q.id}
                     type="button"
-                    onClick={() => { setActiveQuestionIdx(idx); setShowSample(false); setRecording(false); setPlayingPrompt(false); }}
+                    onClick={() => setActiveQuestionIdx(idx)}
                     className={`inline-flex h-8 items-center gap-1.5 px-3 text-xs font-semibold ${isSelected ? 'lg-pill-dark' : 'lg-pill'}`}
                   >
                     {answered && <CheckCircle2 className="h-3 w-3" strokeWidth={2} aria-hidden="true" />}
@@ -61,54 +222,103 @@ export default function LiveViva() {
                 );
               })}
             </div>
-            <span className="font-mono-tabular text-[11px] text-[#575757] dark:text-[#7a7a7a]">{questions.length ? `${activeQuestionIdx + 1} / ${questions.length}` : '0 / 0'}</span>
+            <span className="font-mono-tabular text-[11px] text-[#575757] dark:text-[#7a7a7a]">
+              {questions.length ? `${activeQuestionIdx + 1} / ${questions.length}` : '0 / 0'}
+            </span>
           </div>
 
-          {currentQuestion && (
+          {loadingQuestions ? (
+            <div className="mt-5 flex items-center justify-center gap-2 rounded-lg border border-[#e0dcd4] bg-[#f5f3f1] p-10 text-xs text-[#575757] dark:border-[#34312e] dark:bg-[#161615] dark:text-[#a7a7a7]">
+              <Loader2 className="h-4 w-4 animate-spin text-[#eb5e28]" aria-hidden="true" />
+              <span>{lang === 'hi' ? 'आपके कोड के आधार पर वाइवा प्रश्न तैयार हो रहे हैं…' : 'Generating code-specific viva questions…'}</span>
+            </div>
+          ) : currentQuestion ? (
             <div className="mt-5 space-y-4">
-              <p className="text-[15px] font-medium leading-relaxed text-[#000000] dark:text-[#e4e4e4]">{currentQuestion.prompt[lang]}</p>
+              <div>
+                {currentQuestion.focus && (
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#eb5e28]">
+                    {currentQuestion.focus}
+                  </p>
+                )}
+                <p className="mt-1 text-[15px] font-medium leading-relaxed text-[#000000] dark:text-[#e4e4e4]">
+                  {currentQuestion.prompt}
+                </p>
+              </div>
 
               <div className="lg-well flex flex-col gap-4 rounded-lg p-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex h-10 flex-1 items-center gap-1" aria-label={recording ? t.viva.statusRecording : playingPrompt ? t.viva.statusPlaying : t.viva.statusStandby}>
+                <div className="flex h-10 flex-1 items-center gap-1" aria-label={isListeningCurrent ? t.viva.statusRecording : t.viva.statusStandby}>
                   {WAVE_BARS.map((height, idx) => (
                     <span
                       key={idx}
                       style={{ height: `${Math.round(height * 100)}%`, animationDelay: `${(idx % 6) * 110}ms` }}
-                      className={`w-1 flex-1 rounded-full transition-colors ${isAudioActive ? 'bc-voice-bar bg-[#eb5e28]' : 'bg-[#d6d0c6] dark:bg-[#403d39]'}`}
+                      className={`w-1 flex-1 rounded-full transition-colors ${isListeningCurrent ? 'bc-voice-bar bg-[#eb5e28]' : 'bg-[#d6d0c6] dark:bg-[#403d39]'}`}
                     />
                   ))}
                 </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  <button type="button" onClick={() => { setRecording(false); setPlayingPrompt((p) => !p); }} className="lg-pill inline-flex h-8 items-center gap-1.5 px-3.5 text-xs font-medium">
-                    {playingPrompt ? <><Square className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" /><span>{t.viva.stop}</span></> : <><Volume2 className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" /><span>{t.viva.playPrompt}</span></>}
+                {SpeechRecognitionAPI && (
+                  <button
+                    type="button"
+                    onClick={() => toggleMic(currentQuestion.id)}
+                    className={`${isListeningCurrent ? 'lg-pill-amber' : 'lg-pill-primary'} inline-flex h-8 shrink-0 items-center gap-1.5 px-3.5 text-xs font-semibold`}
+                  >
+                    {isListeningCurrent ? (
+                      <>
+                        <MicOff className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
+                        <span>{t.viva.stopRec}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Mic className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
+                        <span>{t.viva.record}</span>
+                      </>
+                    )}
                   </button>
-                  <button type="button" onClick={() => { setPlayingPrompt(false); setRecording((r) => !r); }} className={`${recording ? 'lg-pill-amber' : 'lg-pill-primary'} inline-flex h-8 items-center gap-1.5 px-3.5 text-xs font-semibold`}>
-                    {recording ? <><MicOff className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" /><span>{t.viva.stopRec}</span></> : <><Mic className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" /><span>{t.viva.record}</span></>}
-                  </button>
-                </div>
+                )}
               </div>
 
               <div>
-                <label htmlFor="viva-response-input" className="text-xs font-medium text-[#575757] dark:text-[#7a7a7a]">{t.viva.writtenFallbackLabel}</label>
+                <label htmlFor="viva-response-input" className="text-xs font-medium text-[#575757] dark:text-[#7a7a7a]">
+                  {t.viva.writtenFallbackLabel}
+                </label>
                 <textarea
                   id="viva-response-input"
                   rows={4}
-                  value={responses[currentQuestion.id] || ''}
-                  onChange={(e) => setResponses((prev) => ({ ...prev, [currentQuestion.id]: e.target.value }))}
+                  value={answers[currentQuestion.id] || ''}
+                  onChange={(e) => setAnswers((prev) => ({ ...prev, [currentQuestion.id]: e.target.value }))}
                   placeholder={t.viva.answerPlaceholder}
                   className="lg-input mt-2 w-full rounded-lg p-3 text-sm text-[#000000] placeholder:text-[#696969] focus:outline-none focus:ring-2 focus:ring-[#575757] dark:text-[#e4e4e4] dark:placeholder:text-[#696969]"
                 />
               </div>
 
-              <button type="button" onClick={() => setShowSample((s) => !s)} className="text-xs font-semibold text-[#000000] hover:underline dark:text-[#e4e4e4]">
-                {showSample ? t.viva.hideSample : t.viva.showSample}
-              </button>
-
-              {showSample && (
-                <div className="lg-well rounded-lg p-3.5 text-xs leading-relaxed text-[#000000] dark:text-[#d6d6d6]">{currentQuestion.sampleAnswer[lang]}</div>
+              {currentFeedback && (
+                <div className="lg-well rounded-lg p-3.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-[#000000] dark:text-[#e4e4e4]">{lang === 'hi' ? 'AI फ़ीडबैक' : 'AI Feedback'}</span>
+                    <span className={`font-mono-tabular rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                      currentFeedback.score >= 75
+                        ? 'bg-[#16a34a]/15 text-[#15803d] dark:text-[#86efac]'
+                        : 'bg-[#ca4713]/15 text-[#652309] dark:text-[#f7bfa9]'
+                    }`}>
+                      {currentFeedback.score}/100
+                    </span>
+                  </div>
+                  <p className="mt-2 flex items-start gap-1.5 text-[#15803d] dark:text-[#86efac]">
+                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>{currentFeedback.strengths}</span>
+                  </p>
+                  <p className="mt-1 flex items-start gap-1.5 text-[#652309] dark:text-[#f7bfa9]">
+                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>{currentFeedback.gaps}</span>
+                  </p>
+                  {currentFeedback.followUp && (
+                    <p className="mt-1.5 text-[#575757] dark:text-[#8f8f8f]">
+                      {lang === 'hi' ? 'अगला प्रश्न:' : 'Follow-up:'} {currentFeedback.followUp}
+                    </p>
+                  )}
+                </div>
               )}
             </div>
-          )}
+          ) : null}
 
           <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-[#e0dcd4] pt-4 dark:border-[#34312e]">
             <Link to="/candidate/workspace" className="lg-pill inline-flex h-8 items-center gap-1.5 px-4 text-xs font-medium">
@@ -118,28 +328,66 @@ export default function LiveViva() {
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                disabled={submitting}
-                onClick={async () => {
-                  setSubmitting(true);
-                  try {
-                    const redactedPreview = Object.fromEntries(
-                      Object.entries(responses).map(([k, v]) => [k, redactPII(v)])
-                    );
-                    setResponses(redactedPreview);
-                    await submitVivaDefense({ answers: redactedPreview, durationUsed: 60 });
-                    navigate('/candidate/proof-card');
-                  } finally {
-                    setSubmitting(false);
-                  }
-                }}
-                className="lg-pill-primary inline-flex h-8 items-center gap-1.5 px-4 text-xs font-semibold disabled:opacity-60"
+                onClick={handleSubmitDefense}
+                disabled={submitting || loadingQuestions || questions.length === 0}
+                className="lg-pill-primary inline-flex h-8 items-center gap-1.5 px-4 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
-                <span>{submitting ? t.viva.submitting : t.viva.submitDefense}</span>
-                {!submitting && <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />}
+                {submitting ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    <span>{t.viva.submitting}</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
+                    <span>{t.viva.submitDefense}</span>
+                  </>
+                )}
               </button>
+              <Link to="/candidate/proof-card" className="lg-pill-dark inline-flex h-8 items-center gap-1.5 px-4 text-xs font-semibold">
+                <span>{t.viva.viewProofCard}</span>
+                <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              </Link>
             </div>
           </div>
+
+          {evaluation && (
+            <div className="lg-well mt-5 rounded-xl border border-[#eb5e28]/60 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#eb5e28]">
+                    {l(evaluation.defenseRating)} ·{' '}
+                    {evaluation.engine === 'gemini' ? `Gemini AI (${evaluation.model})` : lang === 'hi' ? 'लोकल मूल्यांकन फ़ॉलबैक' : 'Local Evaluator Fallback'}
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-[#252422] dark:text-[#e4e4e4]">
+                    {evaluation.vivaSummary}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-2 text-center">
+                  <div className="rounded-lg border border-[#e0dcd4] bg-white px-3 py-1.5 dark:border-[#34312e] dark:bg-[#1e1e1e]">
+                    <span className="block text-[10px] uppercase tracking-wider text-[#575757] dark:text-[#7a7a7a]">{lang === 'hi' ? 'डिफ़ेंस' : 'Defense'}</span>
+                    <span className="font-mono-tabular text-base font-semibold text-[#000000] dark:text-[#e4e4e4]">{evaluation.defenseScore}</span>
+                  </div>
+                  <div className="rounded-lg border border-[#e0dcd4] bg-white px-3 py-1.5 dark:border-[#34312e] dark:bg-[#1e1e1e]">
+                    <span className="block text-[10px] uppercase tracking-wider text-[#575757] dark:text-[#7a7a7a]">{lang === 'hi' ? 'रूब्रिक' : 'Rubric'}</span>
+                    <span className="font-mono-tabular text-base font-semibold text-[#eb5e28]">{evaluation.combinedRubricScore}</span>
+                  </div>
+                </div>
+              </div>
+              {evaluation.trustSignals && (
+                <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#e0dcd4] pt-3 text-[11px] text-[#464646] dark:border-[#34312e] dark:text-[#a7a7a7]">
+                  <span className="font-mono-tabular rounded-full border border-[#d6d0c6] bg-white px-2.5 py-0.5 font-semibold text-[#000000] dark:border-[#34312e] dark:bg-[#1e1e1e] dark:text-[#e4e4e4]">
+                    {lang === 'hi' ? 'ट्रस्ट:' : 'Trust:'} {evaluation.trustSignals.trustScore}/100 ({evaluation.trustSignals.status})
+                  </span>
+                  <span>{lang === 'hi' ? 'कैडेंस:' : 'Cadence:'} {evaluation.trustSignals.cadenceProfile}</span>
+                  <span>· {evaluation.trustSignals.reviewRecommendation}</span>
+                </div>
+              )}
+              {evaluation.fallbackReason && (
+                <p className="mt-2 text-[11px] text-[#652309] dark:text-[#f7bfa9]">Fallback note: {evaluation.fallbackReason}</p>
+              )}
+            </div>
+          )}
         </section>
 
         <aside className="lg-card rounded-xl p-5 lg:col-span-4">
@@ -147,22 +395,43 @@ export default function LiveViva() {
             <EyeOff className="h-4 w-4 text-[#575757] dark:text-[#7a7a7a]" strokeWidth={1.5} aria-hidden="true" />
             <span>{t.viva.transcriptHeading}</span>
           </div>
-          <p className="mt-1.5 text-xs leading-relaxed text-[#575757] dark:text-[#7a7a7a]">{t.viva.scrubNote}</p>
-          <div className="lg-well mt-4 space-y-3 rounded-lg p-3.5 text-xs leading-relaxed">
-            <div>
-              <span className="font-mono-tabular text-[11px] font-semibold text-[#000000] dark:text-[#e4e4e4]">00:14 · BC-101</span>
-              <p className="mt-1 text-[#343434] dark:text-[#a7a7a7]">
-                {t.viva.sampleQuote1Pre} <span className="font-mono-tabular rounded border border-[#9a9a9a] bg-[#ffffff] px-1.5 py-0.5 text-[10px] font-semibold text-[#000000] dark:border-[#464646] dark:bg-[#1d1d1d] dark:text-[#e4e4e4]">{t.viva.sampleRedactedTag}</span>{t.viva.sampleQuote1Post}
-              </p>
+          <p className="mt-1.5 text-xs leading-relaxed text-[#575757] dark:text-[#7a7a7a]">
+            {t.viva.scrubNote}
+          </p>
+          <div className="lg-well mt-4 space-y-2.5 rounded-lg p-3.5 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[#575757] dark:text-[#7a7a7a]">{lang === 'hi' ? 'उत्तर दिए गए' : 'Answered'}</span>
+              <span className="font-mono-tabular font-semibold text-[#000000] dark:text-[#e4e4e4]">
+                {questions.filter((q) => (answers[q.id] || '').trim().length > 0).length} / {questions.length}
+              </span>
             </div>
-            <div className="border-t border-[#e0dcd4] pt-3 dark:border-[#34312e]">
-              <span className="font-mono-tabular text-[11px] font-semibold text-[#000000] dark:text-[#e4e4e4]">00:52 · BC-101</span>
-              <p className="mt-1 text-[#343434] dark:text-[#a7a7a7]">{t.viva.sampleQuote2}</p>
+            <div className="flex items-center justify-between gap-2 border-t border-[#e0dcd4] pt-2.5 dark:border-[#34312e]">
+              <span className="text-[#575757] dark:text-[#7a7a7a]">{t.viva.statusLabel}</span>
+              <span className="font-medium text-[#000000] dark:text-[#e4e4e4]">
+                {isListeningCurrent
+                  ? t.viva.statusRecording
+                  : submitting
+                  ? t.viva.submitting
+                  : evaluation
+                  ? (lang === 'hi' ? 'समीक्षित' : 'Reviewed')
+                  : t.viva.statusStandby}
+              </span>
             </div>
+            {session.testReport && (
+              <div className="flex items-center justify-between gap-2 border-t border-[#e0dcd4] pt-2.5 dark:border-[#34312e]">
+                <span className="text-[#575757] dark:text-[#7a7a7a]">{lang === 'hi' ? 'कोडिंग स्कोर' : 'Coding score'}</span>
+                <span className="font-mono-tabular font-semibold text-[#000000] dark:text-[#e4e4e4]">
+                  {session.testReport.codingScore ?? 0}/100
+                </span>
+              </div>
+            )}
           </div>
-          <div className="mt-4 flex items-center justify-between border-t border-[#e0dcd4] pt-3 text-xs dark:border-[#34312e]">
-            <span className="text-[#575757] dark:text-[#7a7a7a]">{t.viva.statusLabel}</span>
-            <span className="font-medium text-[#000000] dark:text-[#e4e4e4]">{recording ? t.viva.statusRecording : playingPrompt ? t.viva.statusPlaying : t.viva.statusStandby}</span>
+          <div className="lg-well mt-3 rounded-lg p-3.5 text-[11px] leading-relaxed text-[#343434] dark:text-[#a7a7a7]">
+            {t.viva.sampleQuote1Pre}{' '}
+            <span className="font-mono-tabular rounded border border-[#9a9a9a] bg-[#ffffff] px-1.5 py-0.5 text-[10px] font-semibold text-[#000000] dark:border-[#464646] dark:bg-[#1d1d1d] dark:text-[#e4e4e4]">
+              {t.viva.sampleRedactedTag}
+            </span>
+            {t.viva.sampleQuote1Post}
           </div>
         </aside>
       </div>
