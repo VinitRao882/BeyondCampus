@@ -200,7 +200,7 @@ function AppLayout() {
   }
 
   return (
-    <div className="lg-backdrop flex min-h-screen text-[#09090B] dark:text-[#FAFAFA]">
+    <div className="vercel-canvas flex min-h-screen text-[#09090B] dark:text-[#EDEDED]">
       <Sidebar
         open={sidebarOpen}
         collapsed={sidebarCollapsed}
