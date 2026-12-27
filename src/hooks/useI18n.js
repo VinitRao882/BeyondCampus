@@ -1,4 +1,4 @@
-import { createContext, createElement, useContext, useState, useCallback, useMemo } from 'react';
+import { createContext, createElement, useContext, useState, useCallback, useMemo, useEffect } from 'react';
 
 const DICTIONARY = {
   en: {
@@ -295,6 +295,12 @@ export function I18nProvider({ children }) {
       // Ignore storage errors in restricted browsing modes
     }
   }, []);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = lang;
+    }
+  }, [lang]);
 
   const value = useMemo(
     () => ({
