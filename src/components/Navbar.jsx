@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { ShieldCheck, Wifi, WifiOff, Languages, Menu, X } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import { useI18n } from '../hooks/useI18n';
 
 export default function Navbar() {
-  const { lang, toggleLang, t } = useI18n();
+  const { lang, setLang, t } = useI18n();
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
@@ -22,86 +22,143 @@ export default function Navbar() {
   }, []);
 
   const links = [
+    { to: '/', label: t.nav.home, end: true },
     { to: '/candidate/task', label: t.nav.candidate },
     { to: '/reviewer/console', label: t.nav.reviewer },
     { to: '/recruiter/dashboard', label: t.nav.recruiter },
     { to: '/recruiter/comparison', label: t.nav.comparison },
   ];
 
-  const linkClass = ({ isActive }) =>
-    `rounded-lg px-3 py-1.5 text-sm font-medium transition-colors whitespace-nowrap ${
+  const desktopLinkClass = ({ isActive }) =>
+    `relative inline-flex h-9 items-center rounded-lg px-3 text-sm font-medium whitespace-nowrap transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#065f46]/40 ${
       isActive
-        ? 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200'
-        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+        ? 'bg-slate-900/[0.04] text-[#065f46]'
+        : 'text-slate-600 hover:bg-slate-900/[0.04] hover:text-slate-900'
+    }`;
+
+  const mobileLinkClass = ({ isActive }) =>
+    `inline-flex h-10 items-center rounded-lg px-3 text-sm font-medium transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#065f46]/40 ${
+      isActive
+        ? 'bg-slate-900/[0.04] text-[#065f46]'
+        : 'text-slate-600 hover:bg-slate-900/[0.04] hover:text-slate-900'
     }`;
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-        {/* Brand Logo */}
+    <header className="sticky top-0 z-30 border-b border-slate-900/[0.08] bg-white">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+        {/* Flat Wordmark + Geometric Mark */}
         <Link
           to="/"
           onClick={() => setMobileOpen(false)}
-          className="flex shrink-0 items-center gap-2.5 text-slate-900"
+          className="inline-flex shrink-0 items-center gap-2 rounded-lg py-1 text-slate-900 transition-opacity duration-150 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#065f46]/40"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#065f46] text-white shadow-sm">
-            <ShieldCheck className="h-5 w-5" />
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 18 18"
+            fill="none"
+            aria-hidden="true"
+            className="shrink-0"
+          >
+            <rect
+              x="1.5"
+              y="1.5"
+              width="15"
+              height="15"
+              rx="4"
+              stroke="#065f46"
+              strokeWidth="1.5"
+            />
+            <path
+              d="M5.5 9.25L7.9 11.65L12.5 6.75"
+              stroke="#065f46"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+          <span className="text-[16px] font-semibold leading-none tracking-[-0.015em]">
+            {t.brand}
           </span>
-          <div className="leading-tight">
-            <span className="block text-base font-bold tracking-tight">
-              {t.brand}
-            </span>
-            <span className="hidden text-[11px] font-medium text-slate-500 sm:block">
-              {t.tagline}
-            </span>
-          </div>
         </Link>
 
-        {/* Desktop Role Switcher */}
+        {/* Quiet Single-Line Desktop Navigation */}
         <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
           {links.map((item) => (
-            <NavLink key={item.to} to={item.to} className={linkClass}>
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              className={desktopLinkClass}
+            >
               {item.label}
             </NavLink>
           ))}
         </nav>
 
-        {/* Controls: Offline Indicator + EN/HI Toggle + Mobile Menu */}
+        {/* Right Controls: Sync Pill + Segmented EN/HI Toggle + Mobile Menu */}
         <div className="flex items-center gap-2">
           <span
             title={isOnline ? t.status.online : t.status.offline}
-            className={`hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium sm:inline-flex ${
+            aria-live="polite"
+            className={`hidden h-8 items-center gap-2 rounded-full border px-3 text-xs font-medium sm:inline-flex ${
               isOnline
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                : 'border-amber-300 bg-amber-50 text-amber-900'
+                ? 'border-slate-900/10 bg-white text-slate-600'
+                : 'border-amber-600/30 bg-amber-50 text-amber-900'
             }`}
           >
-            {isOnline ? (
-              <Wifi className="h-3.5 w-3.5" />
-            ) : (
-              <WifiOff className="h-3.5 w-3.5" />
-            )}
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                isOnline ? 'bg-[#059669]' : 'bg-amber-600'
+              }`}
+              aria-hidden="true"
+            />
             <span>{isOnline ? t.status.online : t.status.savedLocal}</span>
           </span>
 
-          <button
-            type="button"
-            onClick={toggleLang}
-            aria-label="Toggle language between English and Hindi"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 shadow-xs transition-colors hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-900"
+          <div
+            role="group"
+            aria-label="Language"
+            className="inline-flex h-8 items-center rounded-lg border border-slate-900/10 bg-slate-100 p-0.5"
           >
-            <Languages className="h-3.5 w-3.5 text-[#059669]" />
-            <span>{lang === 'en' ? 'EN / हिं' : 'हिं / EN'}</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setLang('en')}
+              aria-pressed={lang === 'en'}
+              className={`inline-flex h-full items-center rounded-[6px] px-2.5 text-xs font-medium transition-[background-color,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#065f46]/40 ${
+                lang === 'en'
+                  ? 'bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.06)]'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              EN
+            </button>
+            <button
+              type="button"
+              onClick={() => setLang('hi')}
+              aria-pressed={lang === 'hi'}
+              className={`inline-flex h-full items-center rounded-[6px] px-2.5 text-xs font-medium transition-[background-color,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#065f46]/40 ${
+                lang === 'hi'
+                  ? 'bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.06)]'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              हिं
+            </button>
+          </div>
 
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-label="Toggle navigation menu"
             aria-expanded={mobileOpen}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 md:hidden"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-900/10 text-slate-700 transition-colors duration-150 hover:bg-slate-900/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#065f46]/40 md:hidden"
           >
-            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            {mobileOpen ? (
+              <X className="h-4 w-4" strokeWidth={1.5} />
+            ) : (
+              <Menu className="h-4 w-4" strokeWidth={1.5} />
+            )}
           </button>
         </div>
       </div>
@@ -110,26 +167,28 @@ export default function Navbar() {
       {mobileOpen && (
         <nav
           aria-label="Mobile"
-          className="border-t border-slate-200 bg-white px-4 py-3 md:hidden"
+          className="border-t border-slate-900/[0.08] bg-white px-4 py-3 md:hidden"
         >
           <div className="flex flex-col gap-1">
             {links.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
+                end={item.end}
                 onClick={() => setMobileOpen(false)}
-                className={linkClass}
+                className={mobileLinkClass}
               >
                 {item.label}
               </NavLink>
             ))}
           </div>
-          <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-2.5 text-xs font-medium text-slate-600">
-            {isOnline ? (
-              <Wifi className="h-3.5 w-3.5 text-emerald-700" />
-            ) : (
-              <WifiOff className="h-3.5 w-3.5 text-amber-700" />
-            )}
+          <div className="mt-3 flex items-center gap-2 border-t border-slate-900/[0.08] pt-3 text-xs font-medium text-slate-600">
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                isOnline ? 'bg-[#059669]' : 'bg-amber-600'
+              }`}
+              aria-hidden="true"
+            />
             <span>{isOnline ? t.status.online : t.status.offline}</span>
           </div>
         </nav>

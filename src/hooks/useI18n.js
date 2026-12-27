@@ -3,14 +3,14 @@ import { createContext, createElement, useContext, useState, useCallback, useMem
 const DICTIONARY = {
   en: {
     brand: 'BeyondCampus',
-    tagline: 'Judge the skill, not the college.',
+    tagline: 'Judge the skill, not the college',
     teamBadge: 'Team Cryptora · Incursion 2027 · FH-4',
     nav: {
       home: 'Home',
-      candidate: 'Candidate PWA',
+      candidate: 'Candidate',
       reviewer: 'Reviewer',
       recruiter: 'Recruiter',
-      comparison: 'Demo Compare',
+      comparison: 'Demo',
     },
     status: {
       online: 'Synced',
@@ -24,37 +24,110 @@ const DICTIONARY = {
       cleared: 'Cleared',
     },
     landing: {
-      eyebrow: 'Track 3: Final Hour · Proof Over Pedigree',
-      headline: 'Blind, skill-first hiring built for real day-one work.',
+      headline: 'Judge the skill, not the college',
       subhead:
-        'Graduates are evaluated on practical debugging tasks, lightweight process telemetry, and a 2-minute defense — never college tags or résumés.',
-      ctaStart: 'Start Candidate Task',
-      ctaCompare: 'View Résumé vs. Blind Demo',
-      chooseRole: 'Choose a workspace to explore',
+        'Graduates solve practical debugging tasks with metadata-only telemetry and a two-minute defense. Employers shortlist on anonymous IDs on any 3G or 4G connection.',
+      ctaStart: 'Open Candidate Workspace',
+      ctaCompare: '3-Candidate Blind vs. Résumé Demo',
+      ledger: {
+        title: 'Blind shortlist ledger',
+        task: 'Python Backend Intern',
+        cutoff: 'Cutoff',
+        maskedNote: 'Identities masked',
+        colRank: '#',
+        colId: 'Candidate ID',
+        colTests: 'Tests',
+        colScore: 'Score',
+        colStatus: 'Decision',
+        hiddenCollege: 'College hidden',
+        shortlisted: 'Shortlisted',
+        cleared: 'Cleared',
+        belowCutoff: 'Not shortlisted',
+        footerLock: 'Names and colleges stay behind the Reveal Gate',
+        footerLink: 'Compare vs. résumé',
+      },
+      proofStrip: [
+        '3G-Resilient PWA',
+        'EN / HI MVP',
+        'No Webcam Proctoring',
+        'JWS Skill Proof',
+      ],
+      howItWorks: {
+        heading: 'How blind hiring works',
+        subhead: 'Swipe or step through the four-stage verification flow',
+        prevAria: 'Previous step',
+        nextAria: 'Next step',
+        pauseLabel: 'Auto-glide paused',
+        steps: [
+          {
+            num: '01',
+            title: '3G-Resilient Task Entry',
+            desc: 'Lightweight FastAPI brief caches locally in IndexedDB with EN/HI switching so dropped connections never erase work.',
+            to: '/candidate/task',
+            cta: 'View task brief',
+            visual: {
+              tag: 'IndexedDB · 5s auto-save',
+              rowA: 'GET /users/{id}/invoice-summary',
+              rowB: 'Synced locally · EN / हिं',
+            },
+          },
+          {
+            num: '02',
+            title: 'Proof-of-Process Telemetry',
+            desc: 'Tracks edit cadence, paste bursts over 40 characters, and tab switches as metadata only — no webcam or clipboard text.',
+            to: '/candidate/workspace',
+            cta: 'Try workspace',
+            visual: {
+              tag: 'Metadata only · No webcam',
+              metricA: 'Edits / 30s',
+              metricB: 'Paste >40 ch',
+              metricC: 'Tab switches',
+            },
+          },
+          {
+            num: '03',
+            title: 'AI "Defend Your Work" Viva',
+            desc: 'A focused two-minute voice or text defense verifies real understanding of the fix; video remains completely optional.',
+            to: '/candidate/viva',
+            cta: 'Preview viva',
+            visual: {
+              tag: '2-min defense · Voice / text',
+              prompt: 'Why HTTP 404 instead of 500?',
+              answer: 'HTTPException guards missing key',
+            },
+          },
+          {
+            num: '04',
+            title: 'Blind Shortlist & JWS Proof Card',
+            desc: 'Recruiters review anonymous IDs and test pass rates before the Reveal Gate, backed by a SHA-256 JWS Skill Proof Card.',
+            to: '/candidate/proof-card',
+            cta: 'View proof card',
+            visual: {
+              tag: 'RFC 7515 JWS · SHA-256',
+              id: 'BC-101',
+              score: '5/5 tests · 92/100',
+              state: 'Identity masked',
+            },
+          },
+        ],
+      },
+      chooseRole: 'Choose a workspace',
       roles: {
         candidate: {
           title: 'Candidate PWA',
-          desc: 'Offline-resilient FastAPI debugging task with EN/HI toggle, live telemetry, and Judge0 simulation.',
-          action: 'Open Task Brief',
+          desc: 'Solve a practical FastAPI debug task, defend your work, and receive a signed Skill Proof Card.',
+          action: 'Open task brief',
         },
         reviewer: {
           title: 'Reviewer Console',
-          desc: 'Inspect paste/edit timelines, review redacted transcripts, and Clear or Uphold flagged submissions.',
-          action: 'Open Console',
+          desc: 'Inspect paste and edit telemetry flags alongside redacted viva transcripts, then clear or uphold.',
+          action: 'Open console',
         },
         recruiter: {
           title: 'Recruiter Portal',
-          desc: 'View the blind shortlist, compare Résumé Baseline vs. Blind Shortlist, and unlock the Reveal Gate.',
-          action: 'Open Portal',
+          desc: 'Compare the 3-candidate Blind Shortlist against the Résumé Baseline and confirm scores at the Reveal Gate.',
+          action: 'Open portal',
         },
-      },
-      stats: {
-        bundle: 'Sub-150 KB',
-        bundleLabel: 'Lean 3G/4G first load',
-        webcam: 'No Webcam',
-        webcamLabel: 'Metadata-only telemetry',
-        blind: '100% Blind',
-        blindLabel: 'Identity behind Reveal Gate',
       },
     },
     task: {
@@ -100,14 +173,14 @@ const DICTIONARY = {
   },
   hi: {
     brand: 'BeyondCampus',
-    tagline: 'कॉलेज नहीं, कौशल परखें।',
+    tagline: 'कॉलेज नहीं, कौशल परखें',
     teamBadge: 'टीम क्रिप्टोरा · इन्कर्शन 2027 · FH-4',
     nav: {
       home: 'होम',
-      candidate: 'उम्मीदवार PWA',
+      candidate: 'उम्मीदवार',
       reviewer: 'समीक्षक',
       recruiter: 'रिक्रूटर',
-      comparison: 'डेमो तुलना',
+      comparison: 'डेमो',
     },
     status: {
       online: 'सिंक्ड',
@@ -121,37 +194,110 @@ const DICTIONARY = {
       cleared: 'क्लियर्ड',
     },
     landing: {
-      eyebrow: 'ट्रैक 3: फ़ाइनल आवर · डिग्री नहीं, प्रमाण',
-      headline: 'असली डे-वन काम पर आधारित ब्लाइंड, स्किल-फ़र्स्ट हायरिंग।',
+      headline: 'कॉलेज नहीं, कौशल परखें',
       subhead:
-        'ग्रेजुएट्स का मूल्यांकन व्यावहारिक डीबगिंग टास्क, हल्की प्रोसेस टेलीमेट्री और 2-मिनट के डिफ़ेंस से होता है — कॉलेज टैग या रिज़्यूमे से नहीं।',
-      ctaStart: 'उम्मीदवार टास्क शुरू करें',
-      ctaCompare: 'रिज़्यूमे बनाम ब्लाइंड डेमो देखें',
-      chooseRole: 'एक्सप्लोर करने के लिए रोल चुनें',
+        'उम्मीदवार वास्तविक डीबगिंग टास्क, केवल मेटाडेटा टेलीमेट्री और दो मिनट के डिफ़ेंस से मूल्यांकित होते हैं। रिक्रूटर 3G या 4G पर गुमनाम आईडी के आधार पर शॉर्टलिस्ट करते हैं।',
+      ctaStart: 'उम्मीदवार वर्कस्पेस खोलें',
+      ctaCompare: '3-उम्मीदवार ब्लाइंड बनाम रिज़्यूमे डेमो',
+      ledger: {
+        title: 'ब्लाइंड शॉर्टलिस्ट लेजर',
+        task: 'पायथन बैकएंड इंटर्न',
+        cutoff: 'कटऑफ़',
+        maskedNote: 'पहचान गोपनीय',
+        colRank: '#',
+        colId: 'उम्मीदवार आईडी',
+        colTests: 'टेस्ट',
+        colScore: 'स्कोर',
+        colStatus: 'निर्णय',
+        hiddenCollege: 'कॉलेज छिपा हुआ',
+        shortlisted: 'शॉर्टलिस्टेड',
+        cleared: 'क्लियर्ड',
+        belowCutoff: 'शॉर्टलिस्ट नहीं',
+        footerLock: 'नाम और कॉलेज रिवील गेट के पीछे सुरक्षित',
+        footerLink: 'रिज़्यूमे से तुलना करें',
+      },
+      proofStrip: [
+        '3G-सक्षम PWA',
+        'EN / HI MVP',
+        'बिना वेबकैम प्रॉक्टरिंग',
+        'JWS स्किल प्रूफ़',
+      ],
+      howItWorks: {
+        heading: 'ब्लाइंड हायरिंग कैसे काम करती है',
+        subhead: 'चार-चरणीय सत्यापन प्रवाह को स्वाइप या आगे-पीछे करें',
+        prevAria: 'पिछला चरण',
+        nextAria: 'अगला चरण',
+        pauseLabel: 'ऑटो-ग्लाइड रुका',
+        steps: [
+          {
+            num: '01',
+            title: '3G-सक्षम टास्क एंट्री',
+            desc: 'हल्का FastAPI ब्रीफ़ EN/HI टॉगल के साथ IndexedDB में लोकली सेव रहता है ताकि नेटवर्क जाने पर काम न खोए।',
+            to: '/candidate/task',
+            cta: 'टास्क ब्रीफ़ देखें',
+            visual: {
+              tag: 'IndexedDB · 5s ऑटो-सेव',
+              rowA: 'GET /users/{id}/invoice-summary',
+              rowB: 'लोकली सिंक्ड · EN / हिं',
+            },
+          },
+          {
+            num: '02',
+            title: 'प्रूफ़-ऑफ़-प्रोसेस टेलीमेट्री',
+            desc: 'केवल मेटाडेटा के रूप में एडिट गति, 40 से अधिक अक्षरों के पेस्ट और टैब स्विच रिकॉर्ड होते हैं — बिना वेबकैम।',
+            to: '/candidate/workspace',
+            cta: 'वर्कस्पेस आज़माएँ',
+            visual: {
+              tag: 'केवल मेटाडेटा · नो वेबकैम',
+              metricA: 'एडिट्स / 30s',
+              metricB: 'पेस्ट >40',
+              metricC: 'टैब स्विच',
+            },
+          },
+          {
+            num: '03',
+            title: 'AI "डिफ़ेंड योर वर्क" वाइवा',
+            desc: 'दो मिनट का वॉइस या टेक्स्ट डिफ़ेंस आपके कोड की असली समझ जाँचता है; वीडियो पूरी तरह वैकल्पिक है।',
+            to: '/candidate/viva',
+            cta: 'वाइवा प्रीव्यू',
+            visual: {
+              tag: '2-मिनट डिफ़ेंस · वॉइस / टेक्स्ट',
+              prompt: '500 की जगह HTTP 404 क्यों?',
+              answer: 'HTTPException मिस्ड की सँभालता है',
+            },
+          },
+          {
+            num: '04',
+            title: 'ब्लाइंड शॉर्टलिस्ट व JWS प्रूफ़ कार्ड',
+            desc: 'रिक्रूटर रिवील गेट से पहले केवल गुमनाम आईडी व स्कोर देखते हैं, जो SHA-256 JWS प्रूफ़ कार्ड से सत्यापित होते हैं।',
+            to: '/candidate/proof-card',
+            cta: 'प्रूफ़ कार्ड देखें',
+            visual: {
+              tag: 'RFC 7515 JWS · SHA-256',
+              id: 'BC-101',
+              score: '5/5 टेस्ट · 92/100',
+              state: 'पहचान गोपनीय',
+            },
+          },
+        ],
+      },
+      chooseRole: 'वर्कस्पेस चुनें',
       roles: {
         candidate: {
           title: 'उम्मीदवार PWA',
-          desc: 'EN/HI टॉगल, लाइव टेलीमेट्री और Judge0 सिमुलेशन के साथ ऑफ़लाइन-सक्षम FastAPI डीबगिंग टास्क।',
+          desc: 'वास्तविक FastAPI डीबग टास्क हल करें, अपना काम डिफ़ेंड करें और हस्ताक्षरित स्किल प्रूफ़ कार्ड पाएँ।',
           action: 'टास्क ब्रीफ़ खोलें',
         },
         reviewer: {
           title: 'समीक्षक कंसोल',
-          desc: 'पेस्ट/एडिट टाइमलाइन देखें, गोपनीय जानकारी हटाई गई ट्रांसक्रिप्ट पढ़ें और फ़्लैग क्लियर या अपहोल्ड करें।',
+          desc: 'पेस्ट और एडिट टेलीमेट्री फ़्लैग तथा गोपनीय जानकारी हटाई गई वाइवा ट्रांसक्रिप्ट जाँचें।',
           action: 'कंसोल खोलें',
         },
         recruiter: {
           title: 'रिक्रूटर पोर्टल',
-          desc: 'ब्लाइंड शॉर्टलिस्ट देखें, रिज़्यूमे बनाम ब्लाइंड तुलना करें और रिवील गेट अनलॉक करें।',
+          desc: '3-उम्मीदवार ब्लाइंड शॉर्टलिस्ट की तुलना रिज़्यूमे बेसलाइन से करें और रिवील गेट पर स्कोर लॉक करें।',
           action: 'पोर्टल खोलें',
         },
-      },
-      stats: {
-        bundle: '<150 KB',
-        bundleLabel: 'तेज़ 3G/4G फ़र्स्ट लोड',
-        webcam: 'नो वेबकैम',
-        webcamLabel: 'केवल मेटाडेटा टेलीमेट्री',
-        blind: '100% ब्लाइंड',
-        blindLabel: 'पहचान रिवील गेट के पीछे',
       },
     },
     task: {
@@ -220,14 +366,24 @@ export function I18nProvider({ children }) {
     });
   }, []);
 
+  const changeLang = useCallback((nextLang) => {
+    const normalized = nextLang === 'hi' ? 'hi' : 'en';
+    setLang(normalized);
+    try {
+      localStorage.setItem('bc_lang', normalized);
+    } catch {
+      // Ignore storage errors in restricted browsing modes
+    }
+  }, []);
+
   const value = useMemo(
     () => ({
       lang,
-      setLang,
+      setLang: changeLang,
       toggleLang,
       t: DICTIONARY[lang],
     }),
-    [lang, toggleLang]
+    [lang, changeLang, toggleLang]
   );
 
   return createElement(I18nContext.Provider, { value }, children);
