@@ -41,6 +41,7 @@ class SubmissionRunOut(BaseModel):
 class VivaSubmitRequest(BaseModel):
     candidateId: str = "BC-104"
     taskId: str = "task-fastapi-001"
+    submissionId: str | None = None
     answers: dict[str, str] = Field(default_factory=dict)
     durationUsed: int = 0
     passedCount: int = 0

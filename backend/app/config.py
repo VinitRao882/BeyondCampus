@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     proof_signing_secret: str = "dev-beyondcampus-secret-change-in-prod"
     shortlist_cutoff: int = 75
     paste_flag_threshold: int = 40
+    rate_limit_per_minute: int = 30
     sqlite_path: str = str(BACKEND_DIR / "data" / "beyondcampus.db")
 
     @property

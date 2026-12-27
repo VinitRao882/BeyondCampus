@@ -128,3 +128,46 @@ def test_evaluator_blocks_dangerous_imports(tmp_path: Path):
     body = malicious.json()
     assert body["passedCount"] == 0
     assert "Blocked import" in body["results"][0]["detail"]
+
+
+def test_task_catalog_proof_token_persistence_and_rate_limit(tmp_path: Path):
+    db_file = tmp_path / "prod_bc.db"
+    settings = Settings(
+        sqlite_path=str(db_file),
+        supabase_url="",
+        supabase_service_role_key="",
+        rate_limit_per_minute=2,
+    )
+    store = LocalSqliteStore(str(db_file))
+    client = TestClient(create_app(settings=settings, store=store))
+
+    tasks = client.get("/api/v1/tasks")
+    assert tasks.status_code == 200
+    assert len(tasks.json()) == 3
+    assert client.get("/api/v1/tasks/task-does-not-exist").status_code == 404
+
+    run_res = client.post("/api/v1/submissions/run", json={"code": FIXED_CODE})
+    assert run_res.status_code == 200
+    sub_id = run_res.json()["submissionId"]
+
+    viva_res = client.post(
+        "/api/v1/viva/submit",
+        json={
+            "submissionId": sub_id,
+            "passedCount": 5,
+            "totalCount": 5,
+            "answers": {
+                "vq-1": "KeyError raises 500 so we raise HTTPException 404.",
+                "vq-2": "Filter status == paid and return 0.0 when empty.",
+            },
+        },
+    )
+    assert viva_res.status_code == 200
+    saved = store.get_submission(sub_id)
+    assert saved is not None
+    assert saved["proofToken"] == viva_res.json()["token"]
+
+    # Second submission passes; third within 60s hits 429 rate limit
+    assert client.post("/api/v1/submissions/run", json={"code": FIXED_CODE}).status_code == 200
+    limited = client.post("/api/v1/submissions/run", json={"code": FIXED_CODE})
+    assert limited.status_code == 429

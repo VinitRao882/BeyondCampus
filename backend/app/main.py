@@ -1,7 +1,9 @@
+from collections import defaultdict, deque
 from datetime import datetime, timezone
+import time
 from uuid import uuid4
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from .auth import AuthUser, require_roles
@@ -52,6 +54,20 @@ def create_app(
         allow_headers=["*"],
     )
 
+    submission_windows: dict[str, deque[float]] = defaultdict(deque)
+
+    def _enforce_rate_limit(client_key: str) -> None:
+        now = time.monotonic()
+        bucket = submission_windows[client_key]
+        while bucket and now - bucket[0] >= 60.0:
+            bucket.popleft()
+        if len(bucket) >= cfg.rate_limit_per_minute:
+            raise HTTPException(
+                status_code=429,
+                detail="Rate limit exceeded — wait a minute before running tests again.",
+            )
+        bucket.append(now)
+
     @app.get("/api/v1/health", response_model=HealthOut)
     def health() -> HealthOut:
         return HealthOut(
@@ -66,9 +82,16 @@ def create_app(
     ):
         return {"id": user.id, "email": user.email, "role": user.role}
 
+    @app.get("/api/v1/tasks")
+    def list_tasks():
+        return active_store.list_tasks()
+
     @app.get("/api/v1/tasks/{task_id}")
     def get_task(task_id: str):
-        return active_store.get_task(task_id)
+        task = active_store.get_task(task_id)
+        if not task:
+            raise HTTPException(status_code=404, detail=f"Task {task_id} not found")
+        return task
 
     @app.get("/api/v1/viva/questions")
     def get_viva_questions():
@@ -95,8 +118,11 @@ def create_app(
     @app.post("/api/v1/submissions/run", response_model=SubmissionRunOut)
     def run_submission(
         payload: SubmissionRunRequest,
-        _user: AuthUser = Depends(require_roles("candidate")),
+        request: Request,
+        user: AuthUser = Depends(require_roles("candidate")),
     ) -> SubmissionRunOut:
+        client_host = request.client.host if request.client else "unknown"
+        _enforce_rate_limit(f"{user.id}:{client_host}")
         results = evaluate_fastapi_submission(payload.code)
         passed_count = sum(1 for item in results if item["passed"])
         flagged_pastes = payload.telemetryLogs.flaggedPastes
@@ -140,6 +166,8 @@ def create_app(
             "issuer": "beyondcampus.cryptora.dev",
         }
         proof = create_proof_token(claims, cfg.proof_signing_secret)
+        if payload.submissionId:
+            active_store.attach_proof_token(payload.submissionId, proof["token"])
         return VivaSubmitOut(
             vivaScore=viva_score,
             defenseRating=defense_rating,

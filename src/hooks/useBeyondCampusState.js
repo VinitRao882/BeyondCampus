@@ -211,6 +211,7 @@ export function BeyondCampusProvider({ children }) {
           const remote = await submitVivaApi({
             candidateId: createdProof.sub,
             taskId: createdProof.taskId,
+            submissionId: state.liveSession.testReport?.submissionId || null,
             answers,
             durationUsed,
             passedCount: createdProof.testsPassed,

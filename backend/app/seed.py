@@ -92,6 +92,76 @@ def get_invoice_summary(user_id: str):
     },
 }
 
+TASK_CATALOG = [
+    TASK_BRIEF,
+    {
+        "id": "task-python-002",
+        "role": {"en": "Backend Engineer (APIs)", "hi": "बैकएंड इंजीनियर (APIs)"},
+        "title": {"en": "Fix Sliding-Window Rate Limiter", "hi": "स्लाइडिंग-विंडो रेट लिमिटर ठीक करें"},
+        "durationMinutes": 25,
+        "difficulty": {"en": "Day-One Practical", "hi": "डे-वन प्रैक्टिकल"},
+        "stack": ["Python 3.11", "collections.deque", "pytest"],
+        "summary": {
+            "en": "The API rate limiter leaks stale timestamps and miscounts requests at exact window boundaries. Fix allow_request(user_id, now_sec) so burst traffic is enforced accurately.",
+            "hi": "API रेट लिमिटर पुराने टाइमस्टैम्प नहीं हटाता और विंडो सीमा पर गलत गिनती करता है। allow_request(user_id, now_sec) को ठीक करें।",
+        },
+        "requirements": {
+            "en": [
+                "Evict timestamps older than or equal to (now_sec - window_sec).",
+                "Allow request and record timestamp when active count < limit.",
+                "Isolate buckets per user_id cleanly without sharing state.",
+            ],
+            "hi": [
+                "(now_sec - window_sec) या उससे पुराने टाइमस्टैम्प हटाएँ।",
+                "जब सक्रिय गिनती < limit हो तो अनुरोध की अनुमति दें और टाइमस्टैम्प जोड़ें।",
+                "प्रत्येक user_id के लिए अलग बकेट बनाए रखें।",
+            ],
+        },
+        "hiddenTestsPreview": {
+            "en": ["Burst limit enforcement", "Boundary expiry eviction", "Independent per-user buckets"],
+            "hi": ["बर्स्ट सीमा जांच", "विंडो समाप्ति जांच", "अलग यूज़र बकेट"],
+        },
+        "starterCode": "def allow_request(buckets, user_id, now_sec, limit=5, window_sec=60):\n    return True\n",
+        "solutionHint": {
+            "en": "Filter timestamps > now_sec - window_sec before checking len(bucket) < limit.",
+            "hi": "len(bucket) < limit जांचने से पहले now_sec - window_sec से नए टाइमस्टैम्प रखें।",
+        },
+    },
+    {
+        "id": "task-sql-003",
+        "role": {"en": "Database & Security Engineer", "hi": "डेटाबेस और सुरक्षा इंजीनियर"},
+        "title": {"en": "PII Redaction & Blind Vault Guard", "hi": "PII रिडैक्शन और ब्लाइंड वॉल्ट गार्ड"},
+        "durationMinutes": 20,
+        "difficulty": {"en": "Security Practical", "hi": "सुरक्षा प्रैक्टिकल"},
+        "stack": ["Python 3.11", "Regex", "Postgres RLS"],
+        "summary": {
+            "en": "Ensure candidate transcripts never leak emails, phone numbers, or college names before human review.",
+            "hi": "सुनिश्चित करें कि मानव समीक्षा से पहले उम्मीदवार के ट्रांसक्रिप्ट में ईमेल, फ़ोन या कॉलेज का नाम न दिखे।",
+        },
+        "requirements": {
+            "en": [
+                "Mask email addresses with [REDACTED-EMAIL].",
+                "Mask Indian/international phone numbers with [REDACTED-PHONE].",
+                "Mask college & university names with [REDACTED-INSTITUTION].",
+            ],
+            "hi": [
+                "ईमेल पते को [REDACTED-EMAIL] से बदलें।",
+                "फ़ोन नंबर को [REDACTED-PHONE] से बदलें।",
+                "कॉलेज/विश्वविद्यालय नाम को [REDACTED-INSTITUTION] से बदलें।",
+            ],
+        },
+        "hiddenTestsPreview": {
+            "en": ["Email masking", "Phone masking", "Institution masking"],
+            "hi": ["ईमेल मास्किंग", "फ़ोन मास्किंग", "संस्थान मास्किंग"],
+        },
+        "starterCode": "def sanitize_transcript(text: str) -> str:\n    return text\n",
+        "solutionHint": {
+            "en": "Apply ordered regex substitutions for email, phone, and institution patterns.",
+            "hi": "ईमेल, फ़ोन और संस्थान पैटर्न के लिए regex प्रतिस्थापन लागू करें।",
+        },
+    },
+]
+
 VIVA_QUESTIONS = [
     {
         "id": "vq-1",

@@ -7,7 +7,7 @@ from typing import Any
 from uuid import uuid4
 
 from .config import Settings
-from .seed import SEED_CANDIDATES, TASK_BRIEF
+from .seed import SEED_CANDIDATES, TASK_BRIEF, TASK_CATALOG
 
 
 def _utc_now() -> str:
@@ -105,8 +105,14 @@ class LocalSqliteStore:
                         (cand["id"], json.dumps(identity)),
                     )
 
-    def get_task(self, task_id: str) -> dict[str, Any]:
-        return deepcopy(TASK_BRIEF)
+    def list_tasks(self) -> list[dict[str, Any]]:
+        return deepcopy(TASK_CATALOG)
+
+    def get_task(self, task_id: str) -> dict[str, Any] | None:
+        for task in TASK_CATALOG:
+            if task["id"] == task_id:
+                return deepcopy(task)
+        return None
 
     def get_reveal_state(self) -> dict[str, Any]:
         with self._connect() as conn:
@@ -155,6 +161,28 @@ class LocalSqliteStore:
                 "insert or replace into submissions (id, payload, created_at) values (?, ?, ?)",
                 (submission["submissionId"], json.dumps(submission), submission["submittedAt"]),
             )
+
+    def attach_proof_token(self, submission_id: str, token: str) -> bool:
+        with self._connect() as conn:
+            row = conn.execute(
+                "select payload from submissions where id = ?", (submission_id,)
+            ).fetchone()
+            if row is None:
+                return False
+            payload = json.loads(row["payload"])
+            payload["proofToken"] = token
+            conn.execute(
+                "update submissions set payload = ? where id = ?",
+                (json.dumps(payload), submission_id),
+            )
+            return True
+
+    def get_submission(self, submission_id: str) -> dict[str, Any] | None:
+        with self._connect() as conn:
+            row = conn.execute(
+                "select payload from submissions where id = ?", (submission_id,)
+            ).fetchone()
+            return json.loads(row["payload"]) if row else None
 
     def upsert_live_candidate(self, candidate: dict[str, Any]) -> dict[str, Any]:
         state = self.get_reveal_state()
@@ -307,23 +335,24 @@ class SupabaseStore:
         }
 
     def _ensure_seeded(self) -> None:
-        task_res = self.client.table("tasks").select("id").eq("id", TASK_BRIEF["id"]).execute()
-        if not task_res.data:
-            self.client.table("tasks").insert(
-                {
-                    "id": TASK_BRIEF["id"],
-                    "role": TASK_BRIEF["role"],
-                    "title": TASK_BRIEF["title"],
-                    "duration_minutes": TASK_BRIEF["durationMinutes"],
-                    "difficulty": TASK_BRIEF["difficulty"],
-                    "stack": TASK_BRIEF["stack"],
-                    "summary": TASK_BRIEF["summary"],
-                    "requirements": TASK_BRIEF["requirements"],
-                    "hidden_tests_preview": TASK_BRIEF["hiddenTestsPreview"],
-                    "starter_code": TASK_BRIEF["starterCode"],
-                    "solution_hint": TASK_BRIEF["solutionHint"],
-                }
-            ).execute()
+        existing_ids = {r["id"] for r in (self.client.table("tasks").select("id").execute().data or [])}
+        for task in TASK_CATALOG:
+            if task["id"] not in existing_ids:
+                self.client.table("tasks").insert(
+                    {
+                        "id": task["id"],
+                        "role": task["role"],
+                        "title": task["title"],
+                        "duration_minutes": task["durationMinutes"],
+                        "difficulty": task["difficulty"],
+                        "stack": task["stack"],
+                        "summary": task["summary"],
+                        "requirements": task["requirements"],
+                        "hidden_tests_preview": task["hiddenTestsPreview"],
+                        "starter_code": task["starterCode"],
+                        "solution_hint": task["solutionHint"],
+                    }
+                ).execute()
 
         cands_res = self.client.table("candidates_blind").select("id").execute()
         if not cands_res.data:
@@ -363,8 +392,14 @@ class SupabaseStore:
                 }
             ).execute()
 
-    def get_task(self, task_id: str) -> dict[str, Any]:
-        return deepcopy(TASK_BRIEF)
+    def list_tasks(self) -> list[dict[str, Any]]:
+        return deepcopy(TASK_CATALOG)
+
+    def get_task(self, task_id: str) -> dict[str, Any] | None:
+        for task in TASK_CATALOG:
+            if task["id"] == task_id:
+                return deepcopy(task)
+        return None
 
     def get_reveal_state(self) -> dict[str, Any]:
         row = self.client.table("reveal_state").select("*").eq("id", 1).single().execute().data
@@ -411,6 +446,35 @@ class SupabaseStore:
                 "trust_signal": submission["trustSignal"],
             }
         ).execute()
+
+    def attach_proof_token(self, submission_id: str, token: str) -> bool:
+        res = (
+            self.client.table("submissions")
+            .update({"proof_token": token})
+            .eq("id", submission_id)
+            .execute()
+        )
+        return bool(res.data)
+
+    def get_submission(self, submission_id: str) -> dict[str, Any] | None:
+        row = (
+            self.client.table("submissions")
+            .select("*")
+            .eq("id", submission_id)
+            .maybe_single()
+            .execute()
+            .data
+        )
+        if not row:
+            return None
+        return {
+            "submissionId": row["id"],
+            "candidateId": row["candidate_id"],
+            "taskId": row["task_id"],
+            "passedCount": row["passed_count"],
+            "totalCount": row["total_count"],
+            "proofToken": row.get("proof_token"),
+        }
 
     def upsert_live_candidate(self, candidate: dict[str, Any]) -> dict[str, Any]:
         state = self.get_reveal_state()
