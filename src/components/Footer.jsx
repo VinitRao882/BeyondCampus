@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { ArrowUpRight, Globe, Moon, Sun } from 'lucide-react';
 import { useI18n } from '../hooks/useI18n';
 import { useTheme } from '../context/ThemeContext';
+import BrandLogo from './BrandLogo';
 
 export default function Footer() {
   const { lang, toggleLang, t } = useI18n();
@@ -29,49 +30,21 @@ export default function Footer() {
           <div className="lg:col-span-4">
             <Link
               to="/"
-              className="inline-flex items-center gap-2 rounded-md text-[#18181B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]/40 dark:text-[#F4F4F5]"
+              aria-label="BeyondCampus Home"
+              className="inline-flex items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F96302]/40"
             >
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 18 18"
-                fill="none"
-                aria-hidden="true"
-                className="shrink-0"
-              >
-                <rect
-                  x="1.5"
-                  y="1.5"
-                  width="15"
-                  height="15"
-                  rx="4"
-                  className="stroke-[#18181B] dark:stroke-[#F4F4F5]"
-                  strokeWidth="1.5"
-                />
-                <path
-                  d="M5.5 9.2L7.9 11.6L12.5 6.7"
-                  className="stroke-[#059669] dark:stroke-[#10B981]"
-                  strokeWidth="1.75"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-              <span className="text-[15px] font-semibold tracking-[-0.02em]">
-                {t.brand}
-              </span>
+              <BrandLogo size="lg" showDivider showTagline />
             </Link>
 
-            <p className="mt-3 max-w-xs text-[13px] leading-relaxed text-[#64748B] dark:text-[#8A8A93]">
-              {t.tagline}.
-            </p>
-
-            <span className="mt-4 inline-flex items-center gap-2 rounded-full border border-[#E4E4E7] bg-[#F6F6F7] px-2.5 py-1 text-[11px] font-medium text-[#64748B] dark:border-[#222226] dark:bg-[#141417] dark:text-[#8A8A93]">
-              <span
-                className="h-1.5 w-1.5 rounded-full bg-[#059669] dark:bg-[#10B981]"
-                aria-hidden="true"
-              />
-              <span>{f.pwaStatus}</span>
-            </span>
+            <div className="mt-4">
+              <span className="inline-flex items-center gap-2 rounded-full border border-[#E4E4E7] bg-[#F6F6F7] px-2.5 py-1 text-[11px] font-medium text-[#64748B] dark:border-[#222226] dark:bg-[#141417] dark:text-[#8A8A93]">
+                <span
+                  className="h-1.5 w-1.5 rounded-full bg-[#059669] dark:bg-[#10B981]"
+                  aria-hidden="true"
+                />
+                <span>{f.pwaStatus}</span>
+              </span>
+            </div>
           </div>
 
           {/* Middle Column 1: Platform */}

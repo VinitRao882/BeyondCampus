@@ -6,6 +6,7 @@ import Sidebar from './components/Sidebar';
 import Navbar from './components/Navbar';
 import OfflineBanner from './components/OfflineBanner';
 import ThemeToggle from './components/ThemeToggle';
+import BrandLogo from './components/BrandLogo';
 import Landing from './pages/Landing';
 import TaskBrief from './pages/candidate/TaskBrief';
 import Workspace from './pages/candidate/Workspace';
@@ -24,36 +25,10 @@ function LandingTopBar({ isOnline }) {
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
         <Link
           to="/"
-          className="inline-flex shrink-0 items-center gap-2 rounded-md py-1 text-[#18181B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]/40 dark:text-[#F4F4F5]"
+          aria-label="BeyondCampus Home"
+          className="inline-flex shrink-0 items-center rounded-md py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F96302]/40"
         >
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 18 18"
-            fill="none"
-            aria-hidden="true"
-            className="shrink-0"
-          >
-            <rect
-              x="1.5"
-              y="1.5"
-              width="15"
-              height="15"
-              rx="4"
-              className="stroke-[#18181B] dark:stroke-[#F4F4F5]"
-              strokeWidth="1.5"
-            />
-            <path
-              d="M5.5 9.2L7.9 11.6L12.5 6.7"
-              className="stroke-[#059669] dark:stroke-[#10B981]"
-              strokeWidth="1.75"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-          <span className="text-[15px] font-semibold leading-none tracking-[-0.02em]">
-            {t.brand}
-          </span>
+          <BrandLogo size="md" showDivider />
         </Link>
 
         <div className="flex items-center gap-2">

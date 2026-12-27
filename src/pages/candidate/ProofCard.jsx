@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ShieldCheck,
   CheckCircle2,
   Copy,
   Check,
@@ -11,6 +10,7 @@ import {
 import EvidenceBadge from '../../components/EvidenceBadge';
 import StepRail from '../../components/StepRail';
 import ScoreRing from '../../components/ScoreRing';
+import BrandLogo from '../../components/BrandLogo';
 import { CANDIDATES, SHORTLIST_CUTOFF } from '../../services/mockData';
 
 function buildMatrix(seed) {
@@ -172,13 +172,11 @@ export default function ProofCard() {
 
       <article className="bc-enter overflow-hidden rounded-xl border border-[#E4E4E7] bg-white dark:border-[#222226] dark:bg-[#141417]">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E4E7] bg-[#F6F6F7] px-6 py-3.5 dark:border-[#222226] dark:bg-[#111113]">
-          <div className="flex items-center gap-2 text-xs font-medium text-[#18181B] dark:text-[#F4F4F5]">
-            <ShieldCheck
-              className="h-4 w-4 text-[#059669] dark:text-[#10B981]"
-              strokeWidth={1.5}
-              aria-hidden="true"
-            />
-            <span>BeyondCampus JWS Credential</span>
+          <div className="flex items-center gap-2.5 text-xs font-medium text-[#18181B] dark:text-[#F4F4F5]">
+            <BrandLogo size="sm" showDivider />
+            <span className="hidden text-[#64748B] sm:inline dark:text-[#8A8A93]">
+              · JWS Credential
+            </span>
           </div>
           <EvidenceBadge status={candidate.evidenceStatus} />
         </div>

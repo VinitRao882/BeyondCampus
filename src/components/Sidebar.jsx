@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { useI18n } from '../hooks/useI18n';
+import BrandLogo from './BrandLogo';
 
 const NAV_GROUPS = [
   {
@@ -97,36 +98,10 @@ export default function Sidebar({ open, onClose, isOnline }) {
       <div className="flex h-14 shrink-0 items-center justify-between border-b border-[#E4E4E7] px-4 dark:border-[#222226]">
         <Link
           to="/"
-          className="inline-flex items-center gap-2 rounded-md py-1 text-[#18181B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]/40 dark:text-[#F4F4F5]"
+          aria-label="BeyondCampus Home"
+          className="inline-flex items-center rounded-md py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F96302]/40"
         >
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 18 18"
-            fill="none"
-            aria-hidden="true"
-            className="shrink-0"
-          >
-            <rect
-              x="1.5"
-              y="1.5"
-              width="15"
-              height="15"
-              rx="4"
-              className="stroke-[#18181B] dark:stroke-[#F4F4F5]"
-              strokeWidth="1.5"
-            />
-            <path
-              d="M5.5 9.2L7.9 11.6L12.5 6.7"
-              className="stroke-[#059669] dark:stroke-[#10B981]"
-              strokeWidth="1.75"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-          <span className="text-[15px] font-semibold tracking-[-0.02em]">
-            {t.brand}
-          </span>
+          <BrandLogo size="sm" showDivider />
         </Link>
 
         <button

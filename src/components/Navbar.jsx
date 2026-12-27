@@ -2,6 +2,7 @@ import { useLocation } from 'react-router-dom';
 import { Menu, PanelLeft } from 'lucide-react';
 import { useI18n } from '../hooks/useI18n';
 import ThemeToggle from './ThemeToggle';
+import { BrandMark } from './BrandLogo';
 import { ROUTE_TITLES } from './Sidebar';
 
 /**
@@ -24,6 +25,8 @@ export default function Navbar({ onOpenSidebar, isOnline }) {
         >
           <Menu className="h-4 w-4" strokeWidth={1.5} />
         </button>
+
+        <BrandMark className="h-5 w-auto lg:hidden" />
 
         <PanelLeft
           className="hidden h-4 w-4 shrink-0 text-[#64748B] lg:block dark:text-[#8A8A93]"
