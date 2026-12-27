@@ -162,7 +162,7 @@ class LocalSqliteStore:
                 (submission["submissionId"], json.dumps(submission), submission["submittedAt"]),
             )
 
-    def attach_proof_token(self, submission_id: str, token: str) -> bool:
+    def attach_proof_token(self, submission_id: str, token: str, viva_result: dict[str, Any]) -> bool:
         with self._connect() as conn:
             row = conn.execute(
                 "select payload from submissions where id = ?", (submission_id,)
@@ -171,6 +171,7 @@ class LocalSqliteStore:
                 return False
             payload = json.loads(row["payload"])
             payload["proofToken"] = token
+            payload["vivaResult"] = viva_result
             conn.execute(
                 "update submissions set payload = ? where id = ?",
                 (json.dumps(payload), submission_id),
@@ -447,10 +448,10 @@ class SupabaseStore:
             }
         ).execute()
 
-    def attach_proof_token(self, submission_id: str, token: str) -> bool:
+    def attach_proof_token(self, submission_id: str, token: str, viva_result: dict[str, Any]) -> bool:
         res = (
             self.client.table("submissions")
-            .update({"proof_token": token})
+            .update({"proof_token": token, "viva_result": viva_result})
             .eq("id", submission_id)
             .execute()
         )
@@ -474,6 +475,9 @@ class SupabaseStore:
             "passedCount": row["passed_count"],
             "totalCount": row["total_count"],
             "proofToken": row.get("proof_token"),
+            "vivaResult": row.get("viva_result"),
+            "trustSignal": row["trust_signal"],
+            "telemetryLogs": row.get("telemetry_logs", {}),
         }
 
     def upsert_live_candidate(self, candidate: dict[str, Any]) -> dict[str, Any]:

@@ -41,7 +41,7 @@ class SubmissionRunOut(BaseModel):
 class VivaSubmitRequest(BaseModel):
     candidateId: str = "BC-104"
     taskId: str = "task-fastapi-001"
-    submissionId: str | None = None
+    submissionId: str = Field(min_length=1)
     answers: dict[str, str] = Field(default_factory=dict)
     durationUsed: int = 0
     passedCount: int = 0
@@ -83,6 +83,7 @@ class RevealConfirmRequest(BaseModel):
 
 
 class PublishLiveRequest(BaseModel):
+    submissionId: str = Field(min_length=1)
     candidateId: str = "BC-104"
     taskId: str = "task-fastapi-001"
     passedCount: int = 0

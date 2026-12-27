@@ -157,162 +157,94 @@ export function BeyondCampusProvider({ children }) {
         ...prev.liveSession,
         testReport,
         telemetryLogs,
+        vivaAnswers: {},
+        vivaCompletedAt: null,
+        vivaScore: 0,
+        defenseRating: 'Pending defense',
+        proofToken: null,
+        proofClaims: null,
+        publishedToReview: false,
       },
     }));
   }, []);
 
   const submitVivaDefense = useCallback(async ({ answers, durationUsed }) => {
+    const report = state.liveSession.testReport;
+    if (!report?.submissionId) throw new Error('Run the coding assessment before submitting your viva.');
     const redactedAnswers = Object.fromEntries(
       Object.entries(answers || {}).map(([qid, text]) => [qid, redactPII(text)])
     );
-    const { vivaScore, defenseRating } = evaluateVivaAnswers(redactedAnswers);
     const completedAt = new Date().toISOString();
-
-    let createdProof = null;
-    setState((prev) => {
-      const testReport = prev.liveSession.testReport;
-      const passedCount = testReport?.passedCount ?? 0;
-      const totalCount = testReport?.totalCount ?? 5;
-      const rubricScore = computeRubricScore({ passedCount, totalCount, vivaScore });
-      const flaggedPastes = prev.liveSession.telemetryLogs?.flaggedPastes || 0;
-      const evidenceStatus = flaggedPastes > 0 ? 'flagged' : 'verified';
-
+    let result;
+    if (!USE_MOCK_API) {
+      // A failed server request must never create a locally verified credential.
+      result = await submitVivaApi({
+        submissionId: report.submissionId,
+        answers: redactedAnswers,
+        durationUsed,
+      });
+    } else {
+      const { vivaScore, defenseRating } = evaluateVivaAnswers(redactedAnswers);
       const claims = {
-        sub: prev.liveSession.candidateId,
-        taskId: testReport?.taskId || 'task-fastapi-001',
-        testsPassed: passedCount,
-        testsTotal: totalCount,
-        rubricScore,
+        sub: state.liveSession.candidateId,
+        submissionId: report.submissionId,
+        taskId: report.taskId,
+        testsPassed: report.passedCount,
+        testsTotal: report.totalCount,
+        rubricScore: computeRubricScore({ passedCount: report.passedCount, totalCount: report.totalCount, vivaScore }),
         defenseRating,
-        evidenceStatus,
+        evidenceStatus: report.trustSignal,
         issuedAt: completedAt,
-        issuer: 'beyondcampus.cryptora.dev',
+        issuer: 'beyondcampus.demo',
+        simulated: true,
       };
-
-      // Persist synchronously first; async token generation updates immediately below
-      createdProof = claims;
+      result = { ...await createSkillProofToken(claims), vivaScore, defenseRating, redactedAnswers };
+    }
+    setState((prev) => {
+      if (prev.liveSession.testReport?.submissionId !== report.submissionId) return prev;
       return {
         ...prev,
         liveSession: {
           ...prev.liveSession,
-          vivaAnswers: redactedAnswers,
+          candidateId: result.claims.sub,
+          vivaAnswers: result.redactedAnswers,
           vivaCompletedAt: completedAt,
           vivaDurationUsed: durationUsed,
-          vivaScore,
-          defenseRating,
-          proofClaims: claims,
+          vivaScore: result.vivaScore,
+          defenseRating: result.defenseRating,
+          proofToken: result.token,
+          proofClaims: result.claims,
+          publishedToReview: false,
         },
       };
     });
-
-    if (createdProof) {
-      if (!USE_MOCK_API) {
-        try {
-          const remote = await submitVivaApi({
-            candidateId: createdProof.sub,
-            taskId: createdProof.taskId,
-            submissionId: state.liveSession.testReport?.submissionId || null,
-            answers,
-            durationUsed,
-            passedCount: createdProof.testsPassed,
-            totalCount: createdProof.testsTotal,
-            flaggedPastes: createdProof.evidenceStatus === 'flagged' ? 1 : 0,
-          });
-          if (remote) {
-            setState((prev) => ({
-              ...prev,
-              liveSession: {
-                ...prev.liveSession,
-                vivaAnswers: remote.redactedAnswers,
-                vivaScore: remote.vivaScore,
-                defenseRating: remote.defenseRating,
-                proofToken: remote.token,
-                proofClaims: remote.claims,
-              },
-            }));
-            return { token: remote.token, claims: remote.claims };
-          }
-        } catch {
-          // Fall back to local Web Crypto signing if backend is offline
-        }
-      }
-      const { token, claims } = await createSkillProofToken(createdProof);
-      setState((prev) => ({
-        ...prev,
-        liveSession: {
-          ...prev.liveSession,
-          proofToken: token,
-          proofClaims: claims,
-        },
-      }));
-      return { token, claims };
-    }
-    return null;
-  }, []);
+    return result;
+  }, [state.liveSession]);
 
   const ensureProofCard = useCallback(async () => {
     const current = state.liveSession;
-    if (current.proofToken && current.proofClaims) {
+    if (current.proofToken && current.proofClaims?.submissionId === current.testReport?.submissionId
+        && (USE_MOCK_API || !current.proofClaims?.simulated)) {
       return { token: current.proofToken, claims: current.proofClaims };
     }
-    const passedCount = current.testReport?.passedCount ?? 5;
-    const totalCount = current.testReport?.totalCount ?? 5;
-    const rubricScore =
-      current.proofClaims?.rubricScore ??
-      computeRubricScore({
-        passedCount,
-        totalCount,
-        vivaScore: current.vivaScore || 26,
-      });
-
-    const claims = {
-      sub: current.candidateId,
-      taskId: current.testReport?.taskId || 'task-fastapi-001',
-      testsPassed: passedCount,
-      testsTotal: totalCount,
-      rubricScore,
-      defenseRating: current.vivaCompletedAt ? current.defenseRating : 'Verified sample defense',
-      evidenceStatus:
-        (current.telemetryLogs?.flaggedPastes || 0) > 0 ? 'flagged' : 'verified',
-      issuedAt: current.vivaCompletedAt || new Date().toISOString(),
-      issuer: 'beyondcampus.cryptora.dev',
-    };
-
-    const { token } = await createSkillProofToken(claims);
-    setState((prev) => ({
-      ...prev,
-      liveSession: {
-        ...prev.liveSession,
-        proofToken: token,
-        proofClaims: claims,
-      },
-    }));
-    return { token, claims };
+    return null;
   }, [state.liveSession]);
 
-  const publishLiveCandidate = useCallback(() => {
+  const publishLiveCandidate = useCallback(async () => {
+    const { liveSession } = state;
+    if (!liveSession.proofToken || !liveSession.testReport?.submissionId) {
+      throw new Error('Complete the assessment and viva before publishing.');
+    }
     if (!USE_MOCK_API) {
-      const { liveSession } = state;
-      publishLiveCandidateApi({
-        candidateId: liveSession.candidateId,
-        taskId: liveSession.testReport?.taskId || 'task-fastapi-001',
-        passedCount: liveSession.testReport?.passedCount ?? 0,
-        totalCount: liveSession.testReport?.totalCount ?? 5,
-        vivaScore: liveSession.vivaScore,
-        defenseRating: liveSession.defenseRating,
-        answers: liveSession.vivaAnswers || {},
-        telemetryLogs: liveSession.telemetryLogs || {},
-      })
-        .then(() => fetchWorkflowState())
-        .then((remote) => {
-          if (!remote) return;
-          setState((prev) => ({
-            ...prev,
-            candidates: remote.candidates || prev.candidates,
-            auditLog: remote.auditLog || prev.auditLog,
-          }));
-        })
-        .catch(() => {});
+      await publishLiveCandidateApi({ submissionId: liveSession.testReport.submissionId });
+      const remote = await fetchWorkflowState();
+      setState((prev) => ({
+        ...prev,
+        candidates: remote?.candidates || prev.candidates,
+        auditLog: remote?.auditLog || prev.auditLog,
+        liveSession: { ...prev.liveSession, publishedToReview: true },
+      }));
+      return;
     }
     setState((prev) => {
       if (prev.scoresLocked) return prev;
@@ -404,7 +336,7 @@ export function BeyondCampusProvider({ children }) {
         },
       };
     });
-  }, [state.liveSession]);
+  }, [state]);
 
   const updateReviewerDecision = useCallback((candidateId, status, note) => {
     if (!USE_MOCK_API) {

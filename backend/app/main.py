@@ -1,5 +1,6 @@
 from collections import defaultdict, deque
 from datetime import datetime, timezone
+from hashlib import sha256
 import time
 from uuid import uuid4
 
@@ -37,6 +38,23 @@ def create_app(
 ) -> FastAPI:
     cfg = settings or get_settings()
     active_store = store or create_store(cfg)
+    if cfg.app_env.lower() in {"production", "prod"} and (
+        not cfg.auth_required or len(cfg.proof_signing_secret) < 32
+        or cfg.proof_signing_secret == "dev-beyondcampus-secret-change-in-prod"
+    ):
+        raise RuntimeError("Production requires AUTH_REQUIRED=true and a unique 32+ character proof signing secret")
+
+    def candidate_id(user: AuthUser) -> str:
+        # Keep the original synthetic demo ID; real accounts are derived server-side.
+        if user.id == "local-demo":
+            return "BC-104"
+        return "BC-" + sha256(user.id.encode()).hexdigest()[:24].upper()
+
+    def owned_submission(submission_id: str, user: AuthUser) -> dict:
+        report = active_store.get_submission(submission_id)
+        if not report or report["candidateId"] != candidate_id(user):
+            raise HTTPException(status_code=404, detail="Assessment submission not found")
+        return report
 
     app = FastAPI(
         title="BeyondCampus API",
@@ -123,18 +141,20 @@ def create_app(
     ) -> SubmissionRunOut:
         client_host = request.client.host if request.client else "unknown"
         _enforce_rate_limit(f"{user.id}:{client_host}")
+        if payload.taskId != "task-fastapi-001":
+            raise HTTPException(status_code=400, detail="This task does not have a configured evaluator")
         results = evaluate_fastapi_submission(payload.code)
         passed_count = sum(1 for item in results if item["passed"])
         flagged_pastes = payload.telemetryLogs.flaggedPastes
         report = {
             "taskId": payload.taskId,
-            "candidateId": payload.candidateId,
+            "candidateId": candidate_id(user),
             "submittedAt": _utc_now(),
             "passedCount": passed_count,
             "totalCount": len(results),
             "results": results,
             "trustSignal": "flagged" if flagged_pastes > 0 else "verified",
-            "submissionId": f"SUB-{uuid4().hex[:6].upper()}",
+            "submissionId": f"SUB-{uuid4().hex.upper()}",
             "code": payload.code,
             "telemetryLogs": payload.telemetryLogs.model_dump(),
         }
@@ -144,30 +164,29 @@ def create_app(
     @app.post("/api/v1/viva/submit", response_model=VivaSubmitOut)
     def submit_viva(
         payload: VivaSubmitRequest,
-        _user: AuthUser = Depends(require_roles("candidate")),
+        user: AuthUser = Depends(require_roles("candidate")),
     ) -> VivaSubmitOut:
+        report = owned_submission(payload.submissionId, user)
         redacted = {qid: redact_pii(text) for qid, text in payload.answers.items()}
         viva_score, defense_rating = evaluate_viva_answers(redacted)
-        rubric_score = compute_rubric_score(
-            payload.passedCount,
-            payload.totalCount,
-            viva_score,
-        )
-        evidence_status = "flagged" if payload.flaggedPastes > 0 else "verified"
+        rubric_score = compute_rubric_score(report["passedCount"], report["totalCount"], viva_score)
         claims = {
-            "sub": payload.candidateId,
-            "taskId": payload.taskId,
-            "testsPassed": payload.passedCount,
-            "testsTotal": payload.totalCount,
+            "sub": report["candidateId"],
+            "submissionId": report["submissionId"],
+            "taskId": report["taskId"],
+            "testsPassed": report["passedCount"],
+            "testsTotal": report["totalCount"],
             "rubricScore": rubric_score,
             "defenseRating": defense_rating,
-            "evidenceStatus": evidence_status,
+            "evidenceStatus": report["trustSignal"],
             "issuedAt": _utc_now(),
             "issuer": "beyondcampus.cryptora.dev",
         }
         proof = create_proof_token(claims, cfg.proof_signing_secret)
-        if payload.submissionId:
-            active_store.attach_proof_token(payload.submissionId, proof["token"])
+        if not active_store.attach_proof_token(payload.submissionId, proof["token"], {
+            "redactedAnswers": redacted, "vivaScore": viva_score,
+        }):
+            raise HTTPException(status_code=409, detail="Assessment could not be saved")
         return VivaSubmitOut(
             vivaScore=viva_score,
             defenseRating=defense_rating,
@@ -180,41 +199,52 @@ def create_app(
     @app.post("/api/v1/proof/verify", response_model=ProofVerifyOut)
     def verify_proof(payload: ProofVerifyRequest) -> ProofVerifyOut:
         result = verify_proof_token(payload.token, cfg.proof_signing_secret)
+        if result.get("valid"):
+            claims = result["claims"]
+            submission_id = claims.get("submissionId")
+            report = active_store.get_submission(submission_id) if submission_id else None
+            if not report or report.get("proofToken") != payload.token.strip():
+                return ProofVerifyOut(valid=False, reason="Credential was not issued for a current stored assessment")
         return ProofVerifyOut(**result)
 
     @app.post("/api/v1/candidates/publish-live")
     def publish_live_candidate(
         payload: PublishLiveRequest,
-        _user: AuthUser = Depends(require_roles("candidate")),
+        user: AuthUser = Depends(require_roles("candidate")),
     ):
-        redacted = {qid: redact_pii(text) for qid, text in payload.answers.items()}
-        rubric_score = compute_rubric_score(
-            payload.passedCount,
-            payload.totalCount,
-            payload.vivaScore,
-        )
-        flagged_pastes = payload.telemetryLogs.flaggedPastes
-        evidence_status = "flagged" if flagged_pastes > 0 else "verified"
-        paste_events = payload.telemetryLogs.pasteEvents
+        report = owned_submission(payload.submissionId, user)
+        proof_token = report.get("proofToken")
+        viva = report.get("vivaResult")
+        if not proof_token or not viva:
+            raise HTTPException(status_code=409, detail="Complete the viva before publishing")
+        proof = verify_proof_token(proof_token, cfg.proof_signing_secret)
+        if not proof.get("valid") or proof["claims"].get("submissionId") != report["submissionId"]:
+            raise HTTPException(status_code=409, detail="Invalid assessment proof")
+        claims = proof["claims"]
+        redacted = viva["redactedAnswers"]
+        rubric_score = claims["rubricScore"]
+        evidence_status = claims["evidenceStatus"]
+        telemetry = report.get("telemetryLogs", {})
+        paste_events = telemetry.get("pasteEvents", [])
         max_paste = max((int(e.get("chars", 0)) for e in paste_events), default=0)
 
         candidate = {
-            "id": payload.candidateId,
+            "id": report["candidateId"],
             "label": "Candidate D (Live)",
-            "taskId": payload.taskId,
-            "testsPassed": payload.passedCount,
-            "testsTotal": payload.totalCount,
+            "taskId": report["taskId"],
+            "testsPassed": report["passedCount"],
+            "testsTotal": report["totalCount"],
             "rubricScore": rubric_score,
             "vivaSummary": " ".join(v for v in redacted.values() if v)
             or "Live workspace submission published for blind review.",
-            "defenseRating": payload.defenseRating,
+            "defenseRating": claims["defenseRating"],
             "evidenceStatus": evidence_status,
             "telemetry": {
-                "keystrokesTotal": payload.telemetryLogs.totalEdits,
+                "keystrokesTotal": telemetry.get("totalEdits", 0),
                 "pasteBursts": len(paste_events),
                 "maxPasteLength": max_paste,
-                "tabSwitches": payload.telemetryLogs.tabSwitches,
-                "editCadence": [int(w.get("count", 0)) for w in payload.telemetryLogs.windowHistory],
+                "tabSwitches": telemetry.get("tabSwitches", 0),
+                "editCadence": [int(w.get("count", 0)) for w in telemetry.get("windowHistory", [])],
                 "flaggedEvents": [
                     {
                         "id": e.get("id", f"ev-{uuid4().hex[:6]}"),

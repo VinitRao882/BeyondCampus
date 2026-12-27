@@ -65,6 +65,9 @@ create table if not exists public.submissions (
   created_at timestamptz not null default now()
 );
 
+-- Existing projects also need this additive migration.
+alter table public.submissions add column if not exists viva_result jsonb;
+
 -- 5. Singleton Reveal Gate State
 create table if not exists public.reveal_state (
   id int primary key default 1 check (id = 1),

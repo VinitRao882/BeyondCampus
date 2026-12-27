@@ -232,3 +232,10 @@ export function computeRubricScore({ passedCount = 0, totalCount = 5, vivaScore 
   const vivaWeight = Math.min(30, Math.max(0, vivaScore));
   return Math.round(testWeight + vivaWeight);
 }
+
+export async function verifyProofApi(token) {
+  return requestJson('/proof/verify', {
+    method: 'POST',
+    body: JSON.stringify({ token }),
+  });
+}

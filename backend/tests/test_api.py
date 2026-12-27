@@ -55,9 +55,11 @@ def test_health_and_real_python_evaluator(tmp_path: Path):
 
 def test_viva_redaction_and_jws_verification(tmp_path: Path):
     client = make_client(tmp_path)
+    assessment = client.post("/api/v1/submissions/run", json={"code": FIXED_CODE}).json()
     viva = client.post(
         "/api/v1/viva/submit",
         json={
+            "submissionId": assessment["submissionId"],
             "passedCount": 5,
             "totalCount": 5,
             "answers": {
@@ -171,3 +173,56 @@ def test_task_catalog_proof_token_persistence_and_rate_limit(tmp_path: Path):
     assert client.post("/api/v1/submissions/run", json={"code": FIXED_CODE}).status_code == 200
     limited = client.post("/api/v1/submissions/run", json={"code": FIXED_CODE})
     assert limited.status_code == 429
+
+def test_proof_requires_completed_owned_submission_and_uses_stored_scores(tmp_path: Path):
+    client = make_client(tmp_path)
+    assert client.post("/api/v1/viva/submit", json={"answers": {}}).status_code == 422
+    assert client.post("/api/v1/viva/submit", json={"submissionId": "missing"}).status_code == 404
+    assessment = client.post("/api/v1/submissions/run", json={
+        "code": TASK_BRIEF["starterCode"], "candidateId": "BC-101",
+        "telemetryLogs": {"flaggedPastes": 1},
+    }).json()
+    sub_id = assessment["submissionId"]
+    assert client.post("/api/v1/candidates/publish-live", json={"submissionId": sub_id}).status_code == 409
+    viva = client.post("/api/v1/viva/submit", json={
+        "submissionId": sub_id, "candidateId": "BC-101", "passedCount": 5,
+        "totalCount": 5, "flaggedPastes": 0, "answers": {},
+    }).json()
+    claims = viva["claims"]
+    assert claims["sub"] == "BC-104"
+    assert claims["testsPassed"] == assessment["passedCount"] < 5
+    assert claims["evidenceStatus"] == "flagged"
+    assert claims["submissionId"] == sub_id
+    assert client.post("/api/v1/proof/verify", json={"token": viva["token"]}).json()["valid"]
+    published = client.post("/api/v1/candidates/publish-live", json={
+        "submissionId": sub_id, "candidateId": "BC-101", "passedCount": 5, "vivaScore": 30,
+        "answers": {"vq-1": "Unstored transcript"},
+    })
+    assert published.status_code == 200
+    assert published.json()["id"] == "BC-104"
+    assert published.json()["rubricScore"] == claims["rubricScore"]
+    assert published.json()["evidenceStatus"] == "flagged"
+    assert "Unstored transcript" not in published.json()["vivaSummary"]
+
+
+def test_other_account_cannot_use_submission(tmp_path: Path):
+    from app.auth import AuthUser
+    from app.config import get_settings
+    from app import auth
+    cfg = Settings(sqlite_path=str(tmp_path / "owners.db"), auth_required=True,
+                   supabase_url="https://synthetic.invalid", supabase_anon_key="synthetic")
+    app = create_app(cfg, LocalSqliteStore(cfg.sqlite_path))
+    original = auth._verify_supabase_jwt
+    try:
+        auth._verify_supabase_jwt = lambda token, settings: AuthUser(token, None, "candidate")
+        client = TestClient(app)
+        one = {"Authorization": "Bearer synthetic-account-one"}
+        two = {"Authorization": "Bearer synthetic-account-two"}
+        res = client.post("/api/v1/submissions/run", headers=one, json={"code": FIXED_CODE})
+        assert res.status_code == 200
+        sub_id = res.json()["submissionId"]
+        assert client.post("/api/v1/viva/submit", headers=two, json={"submissionId": sub_id}).status_code == 404
+        assert client.post("/api/v1/candidates/publish-live", headers=two, json={"submissionId": sub_id}).status_code == 404
+        assert client.post("/api/v1/viva/submit", headers=one, json={"submissionId": sub_id}).status_code == 200
+    finally:
+        auth._verify_supabase_jwt = original

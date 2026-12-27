@@ -19,6 +19,7 @@ export default function LiveViva() {
   const [playingPrompt, setPlayingPrompt] = useState(false);
   const [showSample, setShowSample] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   const [responses, setResponses] = useState(() => liveSession.vivaAnswers || {});
 
   useEffect(() => { fetchVivaQuestions().then(setQuestions); }, []);
@@ -110,6 +111,7 @@ export default function LiveViva() {
             </div>
           )}
 
+          {submitError && <p role="alert" className="mt-4 text-sm text-red-600">{submitError}</p>}
           <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-[#e0dcd4] pt-4 dark:border-[#34312e]">
             <Link to="/candidate/workspace" className="lg-pill inline-flex h-8 items-center gap-1.5 px-4 text-xs font-medium">
               <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
@@ -121,6 +123,7 @@ export default function LiveViva() {
                 disabled={submitting}
                 onClick={async () => {
                   setSubmitting(true);
+                  setSubmitError('');
                   try {
                     const redactedPreview = Object.fromEntries(
                       Object.entries(responses).map(([k, v]) => [k, redactPII(v)])
@@ -128,6 +131,8 @@ export default function LiveViva() {
                     setResponses(redactedPreview);
                     await submitVivaDefense({ answers: redactedPreview, durationUsed: 60 });
                     navigate('/candidate/proof-card');
+                  } catch (error) {
+                    setSubmitError(error.message || 'Viva submission failed. Please retry.');
                   } finally {
                     setSubmitting(false);
                   }
