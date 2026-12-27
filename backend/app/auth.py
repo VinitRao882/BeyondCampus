@@ -19,7 +19,7 @@ class AuthUser:
 def _verify_supabase_jwt(token: str, settings: Settings) -> AuthUser:
     from supabase import create_client
 
-    client = create_client(settings.supabase_url, settings.effective_service_key)
+    client = create_client(settings.supabase_url, settings.auth_verification_key)
     try:
         user_resp = client.auth.get_user(token)
         auth_user = getattr(user_resp, "user", None)
@@ -33,18 +33,19 @@ def _verify_supabase_jwt(token: str, settings: Settings) -> AuthUser:
     app_meta = getattr(auth_user, "app_metadata", None) or {}
     role = app_meta.get("role") if app_meta.get("role") in VALID_ROLES else "candidate"
 
-    try:
-        prof = (
-            client.table("profiles")
-            .select("role")
-            .eq("id", auth_user.id)
-            .maybe_single()
-            .execute()
-        )
-        if prof and prof.data and prof.data.get("role") in VALID_ROLES:
-            role = prof.data["role"]
-    except Exception:
-        pass
+    if settings.supabase_enabled:
+        try:
+            prof = (
+                client.table("profiles")
+                .select("role")
+                .eq("id", auth_user.id)
+                .maybe_single()
+                .execute()
+            )
+            if prof and prof.data and prof.data.get("role") in VALID_ROLES:
+                role = prof.data["role"]
+        except Exception:
+            pass
 
     return AuthUser(id=auth_user.id, email=getattr(auth_user, "email", None), role=role)
 
@@ -64,10 +65,10 @@ def require_roles(*allowed_roles: str):
         if not credentials or not credentials.credentials:
             raise HTTPException(status_code=401, detail="Missing Authorization Bearer token")
 
-        if not settings.supabase_enabled:
+        if not settings.supabase_auth_enabled:
             raise HTTPException(
                 status_code=401,
-                detail="AUTH_REQUIRED=true requires SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY",
+                detail="AUTH_REQUIRED=true requires SUPABASE_URL and a Supabase key",
             )
 
         user = _verify_supabase_jwt(credentials.credentials, settings)

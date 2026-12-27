@@ -141,10 +141,10 @@ BeyondCampus is partitioned into 4 tracks so all 4 team members can build in par
 
 | Member | Track | Owned Files / Modules |
 | :--- | :--- | :--- |
-| **Member 1 (`@VinitRao882`)** | Architecture, Shared State, Services & CI | `src/services/*`, `src/hooks/useBeyondCampusState.js`, `tests/*`, `.github/*`, `vite.config.js` |
-| **Member 2** | Candidate PWA, Task Brief & Code Workspace | `src/pages/candidate/TaskBrief.jsx`, `src/pages/candidate/Workspace.jsx`, `src/hooks/useOfflineSync.js`, `src/hooks/useTelemetry.js` |
-| **Member 3** | Live Viva, JWS Proof Card & Bilingual i18n | `src/pages/candidate/LiveViva.jsx`, `src/pages/candidate/ProofCard.jsx`, `src/hooks/useI18n.js`, `src/components/*` |
-| **Member 4** | Reviewer Console, Recruiter Portal & Landing | `src/pages/reviewer/Console.jsx`, `src/pages/recruiter/*`, `src/pages/Landing.jsx` |
+| **Janhavi (`@janhavi2275`)** | FastAPI + Supabase Backend, Auth, Shared State, Services & Tests | `backend/*`, `src/services/*`, `src/context/AuthContext.jsx`, `src/pages/Auth.jsx`, `src/components/ProtectedRoute.jsx`, `src/hooks/useBeyondCampusState.js`, `tests/*` |
+| **Vinit (`@VinitRao882`)** | Design System, Landing UI, Theme/Sidebar/Charts, CI & Repo Config | `src/pages/Landing.jsx`, `src/components/*`, `src/context/ThemeContext.jsx`, `src/index.css`, `.github/*` |
+| **Ziyan (`@ziyandevnikar`)** | Candidate PWA, Task Brief, Code Workspace, Viva & Proof Card | `src/pages/candidate/*`, `src/hooks/useOfflineSync.js`, `src/hooks/useTelemetry.js`, `src/hooks/useI18n.js` |
+| **Shivraj (`@shivkalyankar18`)** | Reviewer Console & Recruiter Portal (Dashboard, Comparison, Reveal Gate) | `src/pages/reviewer/*`, `src/pages/recruiter/*` |
 
 Read [CONTRIBUTING.md](./CONTRIBUTING.md) for the complete 4-member branch workflow (`main` ← `dev` ← `feat/<member>-<scope>`), PR checklist, and Git initialization instructions.
 

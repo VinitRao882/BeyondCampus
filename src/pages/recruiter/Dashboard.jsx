@@ -1,190 +1,258 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Users, ArrowRight, EyeOff, Lock, SlidersHorizontal } from 'lucide-react';
-import { useI18n } from '../../hooks/useI18n';
+import {
+  Search,
+  Lock,
+  Bell,
+  EyeOff,
+  ArrowRight,
+  Calendar,
+  SlidersHorizontal,
+  ShieldCheck,
+} from 'lucide-react';
 import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
 import EvidenceBadge from '../../components/EvidenceBadge';
+import ScoreRing from '../../components/ScoreRing';
+import CurveChart from '../../components/CurveChart';
 
-export default function Dashboard() {
-  const { t } = useI18n();
-  const {
-    candidates,
-    shortlistCutoff,
-    setShortlistCutoff,
-    scoresLocked,
-    identitiesRevealed,
-  } = useBeyondCampus();
-
-  const [selectedId, setSelectedId] = useState(candidates[0]?.id || 'BC-101');
-  const sorted = [...candidates].sort((a, b) => b.rubricScore - a.rubricScore);
-  const selected = sorted.find((c) => c.id === selectedId) || sorted[0];
+function MiniRing({ value = 0, max = 100, tone = 'emerald' }) {
+  const r = 6.5;
+  const c = 2 * Math.PI * r;
+  const pct = Math.max(0, Math.min(1, max > 0 ? value / max : 0));
+  const strokeClass =
+    tone === 'emerald'
+      ? 'stroke-[#eb5e28]'
+      : tone === 'sky'
+      ? 'stroke-[#6a655e] dark:stroke-[#ccc5b9]'
+      : 'stroke-[#ab9f8b] dark:stroke-[#928c84]';
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-[#065f46] ring-1 ring-emerald-200">
-              <EyeOff className="h-3.5 w-3.5" /> {t.recruiter.blindActive}
-            </span>
-            {scoresLocked && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-3 py-1 text-xs font-semibold text-white">
-                <Lock className="h-3 w-3" /> {t.recruiter.step1Done}
-              </span>
-            )}
-          </div>
-          <h1 className="mt-2 flex items-center gap-2 text-2xl font-bold text-slate-900 sm:text-3xl">
-            <Users className="h-6 w-6 text-[#059669]" />
-            <span>{t.recruiter.dashboardTitle}</span>
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            {t.recruiter.dashboardSubtitle}
-          </p>
-        </div>
+    <svg width="16" height="16" viewBox="0 0 16 16" className="-rotate-90 shrink-0" aria-hidden="true">
+      <circle cx="8" cy="8" r={r} fill="none" strokeWidth="2" className="stroke-[#e0dcd4] dark:stroke-[#34312e]" />
+      <circle cx="8" cy="8" r={r} fill="none" strokeWidth="2" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - pct)} className={strokeClass} />
+    </svg>
+  );
+}
 
-        <div className="flex flex-wrap gap-2">
-          <Link
-            to="/recruiter/comparison"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#065f46] px-4 py-2 text-sm font-semibold text-white hover:bg-[#059669]"
-          >
-            <span>{t.recruiter.demoComparison}</span>
-            <ArrowRight className="h-4 w-4" />
-          </Link>
-          <Link
-            to="/recruiter/reveal"
-            className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
-          >
-            {t.recruiter.revealGate}
-          </Link>
-        </div>
-      </div>
+export default function Dashboard() {
+  const { candidates, shortlistCutoff: cutoff } = useBeyondCampus();
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('all');
+  const searchRef = useRef(null);
 
-      {/* Cutoff Control Bar */}
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 shadow-xs">
-        <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">
-          <SlidersHorizontal className="h-4 w-4 text-[#059669]" />
-          <span>
-            {t.recruiter.cutoffLabel}:{' '}
-            <strong className="text-[#065f46]">{shortlistCutoff}/100</strong>
-          </span>
-        </div>
-        <div className="flex items-center gap-3">
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === '/' && document.activeElement?.tagName !== 'INPUT') {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const filtered = useMemo(() => {
+    return candidates
+      .filter((c) => {
+        if (filter === 'shortlisted') return c.shortlisted;
+        if (filter === 'verified') return c.evidenceStatus === 'verified';
+        if (filter === 'cleared') return c.evidenceStatus === 'cleared';
+        return true;
+      })
+      .filter((c) => {
+        const q = query.trim().toLowerCase();
+        if (!q) return true;
+        return c.id.toLowerCase().includes(q) || c.label.toLowerCase().includes(q) || c.defenseRating.toLowerCase().includes(q);
+      })
+      .sort((a, b) => a.blindRank - b.blindRank);
+  }, [candidates, filter, query]);
+
+  const testsSum = candidates.reduce((acc, c) => acc + c.testsPassed, 0);
+  const testsCap = candidates.reduce((acc, c) => acc + c.testsTotal, 0) || 15;
+  const avgScore = candidates.length ? Math.round(candidates.reduce((acc, c) => acc + c.rubricScore, 0) / candidates.length) : 0;
+  const shortlistedCount = candidates.filter((c) => c.shortlisted).length;
+  const clearedCount = candidates.filter((c) => c.evidenceStatus === 'cleared').length;
+
+  const usageRows = [
+    { label: 'Hidden Tests Passed', value: `${testsSum} / ${testsCap}`, current: testsSum, max: testsCap, tone: 'emerald' },
+    { label: 'Avg Rubric Score', value: `${avgScore} / 100`, current: avgScore, max: 100, tone: 'neutral' },
+    { label: 'Shortlisted Blindly', value: `${shortlistedCount} / ${candidates.length || 3}`, current: shortlistedCount, max: candidates.length || 3, tone: 'sky' },
+  ];
+
+  return (
+    <div className="mx-auto max-w-[1280px] px-4 py-6 sm:px-6 lg:px-8">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#575757] dark:text-[#7a7a7a]" strokeWidth={1.6} aria-hidden="true" />
           <input
-            type="range"
-            min={50}
-            max={90}
-            step={5}
-            disabled={scoresLocked}
-            value={shortlistCutoff}
-            onChange={(e) => setShortlistCutoff(Number(e.target.value))}
-            aria-label="Shortlist rubric score cutoff"
-            className="accent-[#065f46] disabled:opacity-50"
+            ref={searchRef}
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search Candidates..."
+            aria-label="Search candidates"
+            className="lg-input h-10 w-full rounded-lg pl-10 pr-10 text-sm text-[#252422] placeholder:text-[#928c84] focus:border-[#eb5e28] focus:outline-none dark:text-[#fffcf2] dark:placeholder:text-[#807d76] dark:focus:border-[#ef7f53]"
           />
-          <span className="text-xs text-slate-500">
-            Shortlisted: {sorted.filter((c) => c.shortlisted).length}/{sorted.length}
-          </span>
+          <kbd className="font-mono-tabular pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-[#d6d0c6] px-1.5 py-0.5 text-[11px] text-[#6a655e] sm:inline-block dark:border-[#403d39] dark:text-[#928c84]">
+            /
+          </kbd>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="lg-group inline-flex h-10 items-center p-1">
+            {['all', 'shortlisted', 'verified', 'cleared'].map((opt) => (
+              <button
+                key={opt}
+                type="button"
+                onClick={() => setFilter(opt)}
+                className={`h-full rounded-full px-3 text-xs font-medium capitalize transition-colors ${
+                  filter === opt ? 'bg-[#eb5e28] text-[#fffcf2]' : 'text-[#6a655e] hover:text-[#252422] dark:text-[#aba8a4] dark:hover:text-[#fffcf2]'
+                }`}
+              >
+                {opt}
+              </button>
+            ))}
+          </div>
+
+          <Link to="/recruiter/comparison" className="lg-pill inline-flex h-10 items-center gap-2 px-4 text-xs font-medium whitespace-nowrap">
+            <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
+            <span>3-Candidate Demo</span>
+          </Link>
         </div>
       </div>
 
-      <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs lg:col-span-8">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-600">
-              <tr>
-                <th className="px-4 py-3">{t.recruiter.colId}</th>
-                <th className="px-4 py-3">{t.recruiter.colTests}</th>
-                <th className="px-4 py-3">{t.recruiter.colScore}</th>
-                <th className="px-4 py-3">{t.recruiter.colStatus}</th>
-                <th className="px-4 py-3">{t.recruiter.colDecision}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {sorted.map((c) => {
-                const isSelected = selected?.id === c.id;
+      <div className="mt-7 grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <aside className="space-y-6 lg:col-span-4">
+          <div>
+            <h2 className="font-display mb-2.5 text-sm font-semibold text-[#000000] dark:text-[#e4e4e4]">Metrics</h2>
+            <div className="lg-card overflow-hidden rounded-xl">
+              <div className="flex items-center justify-between gap-2 border-b border-[#e0dcd4] px-4 py-3 dark:border-[#34312e]">
+                <span className="inline-flex items-center gap-1.5 text-xs text-[#464646] dark:text-[#8f8f8f]">
+                  <Calendar className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                  Current Cohort
+                </span>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono-tabular text-[11px] font-medium text-[#343434] dark:text-[#a7a7a7]">Cutoff {cutoff}</span>
+                  <Link to="/recruiter/reveal" className="lg-pill-dark inline-flex h-7 items-center px-3 text-[11px] font-semibold">Reveal</Link>
+                </div>
+              </div>
+              <div className="divide-y divide-[#e0dcd4] dark:divide-[#34312e]">
+                {usageRows.map((row) => (
+                  <div key={row.label} className="flex items-center justify-between gap-3 px-4 py-3.5 text-[13px]">
+                    <span className="flex items-center gap-2.5 text-[#343434] dark:text-[#a7a7a7]">
+                      <MiniRing value={row.current} max={row.max} tone={row.tone} />
+                      <span>{row.label}</span>
+                    </span>
+                    <span className="font-mono-tabular text-xs font-medium text-[#000000] dark:text-[#e4e4e4]">{row.value}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <h2 className="font-display mb-2.5 text-sm font-semibold text-[#000000] dark:text-[#e4e4e4]">Alerts</h2>
+            <div className="lg-card flex flex-col items-center rounded-xl px-5 py-7 text-center">
+              <span className="lg-well inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#464646] dark:text-[#a7a7a7]">
+                <Bell className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+              </span>
+              <p className="mt-3 max-w-[240px] text-[13px] leading-relaxed text-[#464646] dark:text-[#7a7a7a]">
+                {clearedCount > 0 ? `${clearedCount} paste burst flag cleared after live defense review.` : 'No unresolved paste or tab-focus anomalies in this cohort.'}
+              </p>
+              <Link to="/reviewer/console" className="lg-pill mt-4 inline-flex h-8 items-center px-4 text-xs font-medium">Open Reviewer Console</Link>
+            </div>
+          </div>
+
+          <div>
+            <h2 className="font-display mb-2.5 text-sm font-semibold text-[#000000] dark:text-[#e4e4e4]">Identity Vault</h2>
+            <div className="lg-card flex flex-col items-center rounded-xl px-5 py-7 text-center">
+              <span className="lg-well inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#464646] dark:text-[#a7a7a7]">
+                <EyeOff className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+              </span>
+              <p className="mt-3 max-w-[240px] text-[13px] leading-relaxed text-[#464646] dark:text-[#7a7a7a]">
+                Real names, college names, and CGPA stay sealed until Reveal Gate confirmation.
+              </p>
+              <Link to="/recruiter/reveal" className="lg-pill mt-4 inline-flex h-8 items-center gap-1.5 px-4 text-xs font-medium">
+                <Lock className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                <span>Inspect Reveal Gate</span>
+              </Link>
+            </div>
+          </div>
+        </aside>
+
+        <section className="space-y-6 lg:col-span-8">
+          <div>
+            <div className="mb-2.5 flex items-center justify-between gap-2">
+              <h1 className="font-display text-sm font-semibold text-[#000000] dark:text-[#e4e4e4]">Blind Shortlist</h1>
+              <span className="font-mono-tabular text-xs text-[#575757] dark:text-[#7a7a7a]">{filtered.length} of {candidates.length} candidates</span>
+            </div>
+
+            <div className="space-y-3">
+              {filtered.map((c) => {
+                const isTop = c.shortlisted;
+                const ringTone = c.shortlisted ? 'emerald' : c.evidenceStatus === 'cleared' ? 'sky' : 'rose';
                 return (
-                  <tr
-                    key={c.id}
-                    onClick={() => setSelectedId(c.id)}
-                    className={`cursor-pointer transition-colors ${
-                      isSelected ? 'bg-emerald-50/50' : 'hover:bg-slate-50/70'
-                    }`}
-                  >
-                    <td className="px-4 py-3 font-bold text-slate-900">
-                      {c.id}
-                      {identitiesRevealed && (
-                        <span className="block text-xs font-normal text-slate-500">
-                          {c.identity.realName}
+                  <article key={c.id} className="lg-card rounded-xl p-5 transition-colors duration-150">
+                    <div className="flex flex-wrap items-start justify-between gap-4">
+                      <div className="flex min-w-0 items-start gap-3.5">
+                        <span className={`font-mono-tabular inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border text-xs font-semibold ${
+                          isTop ? 'border-[#eb5e28] bg-[#eb5e28] text-[#fffcf2]' : 'border-[#d6d0c6] bg-[#f5f3f1] text-[#403d39] dark:border-[#403d39] dark:bg-[#161615] dark:text-[#ccc5b9]'
+                        }`}>
+                          #{c.blindRank}
                         </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      {c.testsPassed}/{c.testsTotal}
-                    </td>
-                    <td className="px-4 py-3 font-semibold">
-                      {c.rubricScore}/100
-                    </td>
-                    <td className="px-4 py-3">
-                      <EvidenceBadge status={c.evidenceStatus} />
-                    </td>
-                    <td
-                      className={`px-4 py-3 font-semibold ${
-                        c.shortlisted ? 'text-[#065f46]' : 'text-slate-600'
-                      }`}
-                    >
-                      {c.blindShortlist}
-                    </td>
-                  </tr>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h2 className="font-display text-[15px] font-semibold tracking-[-0.01em] text-[#000000] dark:text-[#e4e4e4]">{c.id}</h2>
+                            <span className="text-xs text-[#575757] dark:text-[#7a7a7a]">{c.label}</span>
+                            <EvidenceBadge status={c.evidenceStatus} />
+                          </div>
+                          <p className="mt-1 text-[13px] text-[#464646] dark:text-[#8f8f8f]">{c.defenseRating} · {c.testsPassed}/{c.testsTotal} hidden tests passed</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <div className="text-right">
+                          <span className="font-mono-tabular block text-xs font-medium text-[#000000] dark:text-[#e4e4e4]">{c.blindShortlist}</span>
+                          <span className="font-mono-tabular block text-[11px] text-[#575757] dark:text-[#7a7a7a]">Paste max {c.telemetry.maxPasteLength}c</span>
+                        </div>
+                        <ScoreRing score={c.rubricScore} max={100} size={44} strokeWidth={4} tone={ringTone} />
+                      </div>
+                    </div>
+
+                    {isTop ? (
+                      <Link to="/recruiter/comparison" className="lg-pill-dark mt-4 flex h-9 w-full items-center justify-center gap-2 text-xs font-semibold">
+                        <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                        <span>Compare Against Résumé Baseline</span>
+                        <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                      </Link>
+                    ) : (
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#e0dcd4] pt-3 text-xs text-[#6a655e] dark:border-[#34312e] dark:text-[#928c84]">
+                        <span className="max-w-md truncate">{c.reviewerDecision.note}</span>
+                        <Link to="/reviewer/console" className="font-semibold text-[#eb5e28] hover:underline dark:text-[#ef7f53]">Audit</Link>
+                      </div>
+                    )}
+                  </article>
                 );
               })}
-            </tbody>
-          </table>
-        </div>
 
-        {/* Blind Dossier Sidebar */}
-        {selected && (
-          <aside className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-4">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-bold text-slate-900">
-                {selected.id} · Blind Dossier
-              </h2>
-              <EvidenceBadge status={selected.evidenceStatus} />
+              {filtered.length === 0 && (
+                <div className="lg-card rounded-xl px-6 py-10 text-center text-sm text-[#575757] dark:text-[#7a7a7a]">No candidates match your search filter.</div>
+              )}
             </div>
+          </div>
 
-            <div className="mt-4 space-y-3 text-xs">
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <span className="font-semibold text-slate-700">
-                  {t.recruiter.colDefense}: {selected.defenseRating}
-                </span>
-                <p className="mt-1 leading-relaxed text-slate-600">
-                  {selected.vivaSummary}
-                </p>
+          <div className="lg-card rounded-xl p-5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-display text-sm font-semibold text-[#000000] dark:text-[#e4e4e4]">Score Trajectories</h2>
+                <p className="mt-0.5 text-xs text-[#575757] dark:text-[#7a7a7a]">Evaluation stage progression vs. blind shortlist cutoff ({cutoff})</p>
               </div>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <span className="font-semibold text-slate-700">
-                  Reviewer Decision Note
-                </span>
-                <p className="mt-1 leading-relaxed text-slate-600">
-                  {selected.reviewerDecision.note}
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-dashed border-slate-300 p-3 text-slate-500">
-                {identitiesRevealed ? (
-                  <p className="font-medium text-slate-800">
-                    {selected.identity.realName} · {selected.identity.college} (
-                    {selected.identity.cgpa})
-                  </p>
-                ) : (
-                  <p>
-                    Name, college tier, and CGPA stay locked until Reveal Gate
-                    confirmation.
-                  </p>
-                )}
-              </div>
+              <span className="font-mono-tabular text-xs font-semibold text-[#000000] dark:text-[#e4e4e4]">+48 pts vs résumé #1</span>
             </div>
-          </aside>
-        )}
+            <div className="lg-well rounded-lg p-4">
+              <CurveChart />
+            </div>
+          </div>
+        </section>
       </div>
     </div>
   );

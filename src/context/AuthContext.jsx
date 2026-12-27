@@ -1,0 +1,247 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+import { supabase } from '../services/supabaseClient';
+import { ENV, isSupabaseConfigured } from '../services/env';
+
+const AuthContext = createContext(null);
+const SESSION_KEY = 'bc_demo_session';
+const VALID_ROLES = new Set(['candidate', 'reviewer', 'recruiter']);
+
+function normalizeRole(role) {
+  return VALID_ROLES.has(role) ? role : 'candidate';
+}
+
+function readStoredSession() {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(SESSION_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function generateBlindId(seed = '') {
+  let hash = 104;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash = (hash + seed.charCodeAt(i) * (i + 3)) % 890;
+  }
+  const num = 104 + (hash % 890);
+  return `BC-${num}`;
+}
+
+export function AuthProvider({ children }) {
+  const useSupabase = Boolean(supabase && isSupabaseConfigured && ENV.authMode !== 'demo');
+
+  const [session, setSession] = useState(readStoredSession);
+  const [loading, setLoading] = useState(useSupabase);
+
+  const hydrateSupabaseSession = useCallback(async (sbSession) => {
+    if (!supabase || !sbSession?.user) {
+      // Preserve explicit local demo session if user switched to Demo Mode
+      setSession((prev) => (prev?.isDemo ? prev : null));
+      setLoading(false);
+      return;
+    }
+
+    const authUser = sbSession.user;
+    // Never read role from user_metadata (user-editable). Use app_metadata or RLS-protected profiles.
+    let resolvedRole = normalizeRole(authUser.app_metadata?.role);
+    let anonymousCode = null;
+
+    try {
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('role, anonymous_code')
+        .eq('id', authUser.id)
+        .maybeSingle();
+
+      if (profile?.role) resolvedRole = normalizeRole(profile.role);
+      if (profile?.anonymous_code) anonymousCode = profile.anonymous_code;
+    } catch {
+      // Keep app_metadata role if profiles lookup fails
+    }
+
+    const displayId =
+      resolvedRole === 'candidate'
+        ? anonymousCode || generateBlindId(authUser.id || authUser.email || 'bc')
+        : resolvedRole === 'reviewer'
+        ? 'REV-01'
+        : 'REC-01';
+
+    setSession({
+      id: displayId,
+      userId: authUser.id,
+      role: resolvedRole,
+      email: authUser.email || '',
+      fullName: authUser.email?.split('@')[0] || 'Verified User',
+      accessToken: sbSession.access_token || null,
+      isDemo: false,
+      createdAt: authUser.created_at || new Date().toISOString(),
+    });
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    if (!useSupabase || !supabase) {
+      setLoading(false);
+      return undefined;
+    }
+
+    let active = true;
+    (async () => {
+      try {
+        if (typeof supabase.auth.getClaims === 'function') {
+          const { data: claimsData } = await supabase.auth.getClaims();
+          if (!claimsData?.claims) {
+            if (active) await hydrateSupabaseSession(null);
+            return;
+          }
+        }
+        const { data } = await supabase.auth.getSession();
+        if (active) await hydrateSupabaseSession(data?.session || null);
+      } catch {
+        if (active) await hydrateSupabaseSession(null);
+      }
+    })();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (active) hydrateSupabaseSession(nextSession);
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, [useSupabase, hydrateSupabaseSession]);
+
+  useEffect(() => {
+    try {
+      if (session?.isDemo) {
+        window.localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+      } else if (!session) {
+        window.localStorage.removeItem(SESSION_KEY);
+      }
+    } catch {
+      // Ignore storage access restrictions
+    }
+  }, [session]);
+
+  const signInDemo = useCallback(({ role, email, fullName, college, organization, specialty }) => {
+    const normalizedRole = normalizeRole(role);
+    const displayId =
+      normalizedRole === 'candidate'
+        ? email
+          ? generateBlindId(email)
+          : 'BC-104'
+        : normalizedRole === 'reviewer'
+        ? 'REV-07'
+        : 'REC-01';
+
+    const next = {
+      id: displayId,
+      role: normalizedRole,
+      email: email || `${normalizedRole}@beyondcampus.demo`,
+      fullName:
+        fullName ||
+        (normalizedRole === 'candidate'
+          ? 'Demo Candidate'
+          : normalizedRole === 'reviewer'
+          ? 'Demo Reviewer'
+          : 'Demo Recruiter'),
+      college: college || '',
+      organization: organization || '',
+      specialty: specialty || '',
+      isDemo: true,
+      createdAt: new Date().toISOString(),
+    };
+    setSession(next);
+    return { session: next, error: null, requiresConfirmation: false };
+  }, []);
+
+  const signUp = useCallback(
+    async (payload) => {
+      if (!useSupabase || !supabase) {
+        return signInDemo(payload);
+      }
+      const { data, error } = await supabase.auth.signUp({
+        email: payload.email,
+        password: payload.password,
+      });
+      if (error) {
+        return { session: null, error, requiresConfirmation: false };
+      }
+      if (!data?.session) {
+        return { session: null, error: null, requiresConfirmation: true };
+      }
+      await hydrateSupabaseSession(data.session);
+      return { session: data.session, error: null, requiresConfirmation: false };
+    },
+    [useSupabase, signInDemo, hydrateSupabaseSession]
+  );
+
+  const signIn = useCallback(
+    async ({ role, email, password }) => {
+      if (!useSupabase || !supabase) {
+        return signInDemo({ role, email });
+      }
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
+      if (error) {
+        return { session: null, error };
+      }
+      if (data?.session) {
+        await hydrateSupabaseSession(data.session);
+      }
+      return { session: data?.session || null, error: null };
+    },
+    [useSupabase, signInDemo, hydrateSupabaseSession]
+  );
+
+  const signOut = useCallback(async () => {
+    if (useSupabase && supabase) {
+      await supabase.auth.signOut().catch(() => {});
+    }
+    try {
+      window.localStorage.removeItem(SESSION_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+    setSession(null);
+  }, [useSupabase]);
+
+  const value = useMemo(
+    () => ({
+      session,
+      role: session?.role || 'candidate',
+      loading,
+      isAuthenticated: Boolean(session),
+      isSupabaseAuth: useSupabase,
+      signUp,
+      signIn,
+      signInDemo,
+      signOut,
+    }),
+    [session, loading, useSupabase, signUp, signIn, signInDemo, signOut]
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) {
+    throw new Error('useAuth must be used inside <AuthProvider>');
+  }
+  return ctx;
+}

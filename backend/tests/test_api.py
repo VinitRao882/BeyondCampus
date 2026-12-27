@@ -116,3 +116,15 @@ def test_auth_required_blocks_unauthenticated_requests(tmp_path: Path):
     assert client.get("/api/v1/health").status_code == 200
     assert client.get("/api/v1/candidates").status_code == 401
     assert client.post("/api/v1/recruiter/lock-scores").status_code == 401
+
+
+def test_evaluator_blocks_dangerous_imports(tmp_path: Path):
+    client = make_client(tmp_path)
+    malicious = client.post(
+        "/api/v1/submissions/run",
+        json={"code": "import os\ndef get_invoice_summary(u):\n    os.system('echo pwn')\n"},
+    )
+    assert malicious.status_code == 200
+    body = malicious.json()
+    assert body["passedCount"] == 0
+    assert "Blocked import" in body["results"][0]["detail"]

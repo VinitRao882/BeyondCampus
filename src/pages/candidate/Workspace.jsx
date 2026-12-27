@@ -1,27 +1,74 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  ArrowLeft,
-  ArrowRight,
-  Play,
-  RotateCcw,
-  Lightbulb,
-  Activity,
-  Keyboard,
-  ClipboardPaste,
-  AppWindow,
-  CheckCircle2,
-  XCircle,
-  Cloud,
-  CloudOff,
-  Loader2,
-} from 'lucide-react';
+import { ArrowRight, Play, RotateCcw, Lightbulb, CheckCircle2, XCircle, Loader2, Clock, Lock } from 'lucide-react';
 import { useI18n } from '../../hooks/useI18n';
 import { useTelemetry } from '../../hooks/useTelemetry';
 import { useOfflineSync } from '../../hooks/useOfflineSync';
 import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
 import { fetchTaskBrief, runHiddenTests } from '../../services/api';
 import EvidenceBadge from '../../components/EvidenceBadge';
+import StepRail from '../../components/StepRail';
+
+const PY_TOKEN_RE =
+  /(#.*$|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|@\w+(?:\.\w+)*|\b(?:from|import|def|return|if|elif|else|for|in|not|and|or|raise|try|except|None|True|False)\b|\b(?:FastAPI|HTTPException|len|sum|round|str|int|float|dict|list)\b|\b[a-zA-Z_]\w*(?=\()|\b\d+(?:\.\d+)?\b)/;
+
+function renderHighlightedLine(line, lineIndex) {
+  if (!line) return '\n';
+  const parts = line.split(PY_TOKEN_RE);
+  return parts.map((part, idx) => {
+    if (!part) return null;
+    if (part.startsWith('#')) {
+      return (
+        <span key={`${lineIndex}-${idx}`} className="italic text-[#008000] dark:text-[#6a9955]">
+          {part}
+        </span>
+      );
+    }
+    if (part.startsWith('"') || part.startsWith("'")) {
+      return (
+        <span key={`${lineIndex}-${idx}`} className="text-[#a31515] dark:text-[#ce9178]">
+          {part}
+        </span>
+      );
+    }
+    if (part.startsWith('@')) {
+      return (
+        <span key={`${lineIndex}-${idx}`} className="text-[#795e26] dark:text-[#dcdcaa]">
+          {part}
+        </span>
+      );
+    }
+    if (/^(?:from|import|def|return|if|elif|else|for|in|not|and|or|raise|try|except|None|True|False)$/.test(part)) {
+      return (
+        <span key={`${lineIndex}-${idx}`} className="font-medium text-[#0000ff] dark:text-[#569cd6]">
+          {part}
+        </span>
+      );
+    }
+    if (/^(?:FastAPI|HTTPException|len|sum|round|str|int|float|dict|list)$/.test(part)) {
+      return (
+        <span key={`${lineIndex}-${idx}`} className="text-[#267f99] dark:text-[#4ec9b0]">
+          {part}
+        </span>
+      );
+    }
+    if (/^\d+(?:\.\d+)?$/.test(part)) {
+      return (
+        <span key={`${lineIndex}-${idx}`} className="text-[#098658] dark:text-[#b5cea8]">
+          {part}
+        </span>
+      );
+    }
+    if (/^[a-zA-Z_]\w*$/.test(part) && parts[idx + 1]?.startsWith('(')) {
+      return (
+        <span key={`${lineIndex}-${idx}`} className="text-[#795e26] dark:text-[#dcdcaa]">
+          {part}
+        </span>
+      );
+    }
+    return <span key={`${lineIndex}-${idx}`}>{part}</span>;
+  });
+}
 
 export default function Workspace() {
   const { lang, t } = useI18n();
@@ -31,35 +78,20 @@ export default function Workspace() {
   const [showHint, setShowHint] = useState(false);
   const [running, setRunning] = useState(false);
   const [testReport, setTestReport] = useState(null);
+  const [selectedTestId, setSelectedTestId] = useState(null);
+  const highlightRef = useRef(null);
+  const gutterRef = useRef(null);
 
-  const {
-    telemetryLogs,
-    recordEdit,
-    recordPaste,
-    hydrate,
-    resetTelemetry,
-    pasteThreshold,
-  } = useTelemetry();
+  const { telemetryLogs, recordEdit, recordPaste, hydrate, resetTelemetry, pasteThreshold } = useTelemetry();
 
-  const handleRestore = useCallback(
-    (saved) => {
-      if (typeof saved.code === 'string' && saved.code.length > 0) {
-        setCode(saved.code);
-      }
-      if (saved.telemetryLogs) {
-        hydrate(saved.telemetryLogs);
-      }
-    },
-    [hydrate]
-  );
+  const handleRestore = useCallback((saved) => {
+    if (typeof saved.code === 'string' && saved.code.length > 0) setCode(saved.code);
+    if (saved.telemetryLogs) hydrate(saved.telemetryLogs);
+  }, [hydrate]);
 
-  const { isOnline, syncStatus, lastSavedAt, restoredFromCache, saveNow } =
-    useOfflineSync({
-      taskId: task?.id,
-      code,
-      telemetryLogs,
-      onRestore: handleRestore,
-    });
+  const { isOnline, syncStatus, lastSavedAt, restoredFromCache, saveNow } = useOfflineSync({
+    taskId: task?.id, code, telemetryLogs, onRestore: handleRestore,
+  });
 
   useEffect(() => {
     let active = true;
@@ -68,28 +100,22 @@ export default function Workspace() {
       setTask(data);
       setCode((current) => (current ? current : data.starterCode));
     });
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, []);
 
-  const handleCodeChange = (e) => {
-    setCode(e.target.value);
-    recordEdit();
-  };
+  const codeLines = useMemo(() => code.split('\n'), [code]);
 
-  const handlePaste = (e) => {
-    // Metadata only: measure pasted character length without storing raw text
-    const pastedText = e.clipboardData?.getData('text') || '';
-    if (pastedText.length > 0) {
-      recordPaste(pastedText.length);
-    }
+  const handleEditorScroll = (e) => {
+    const { scrollTop, scrollLeft } = e.target;
+    if (highlightRef.current) { highlightRef.current.scrollTop = scrollTop; highlightRef.current.scrollLeft = scrollLeft; }
+    if (gutterRef.current) gutterRef.current.scrollTop = scrollTop;
   };
 
   const handleReset = () => {
     if (!task) return;
     setCode(task.starterCode);
     setTestReport(null);
+    setSelectedTestId(null);
     resetTelemetry();
   };
 
@@ -98,16 +124,11 @@ export default function Workspace() {
     setRunning(true);
     try {
       await saveNow();
-      const report = await runHiddenTests({
-        taskId: task.id,
-        code,
-        telemetryLogs,
-      });
+      const report = await runHiddenTests({ taskId: task.id, code, telemetryLogs });
       setTestReport(report);
+      setSelectedTestId(report.results?.[0]?.id ?? null);
       recordTestSubmission(report, telemetryLogs);
-    } finally {
-      setRunning(false);
-    }
+    } finally { setRunning(false); }
   };
 
   const handleEditorKeyDown = (e) => {
@@ -116,8 +137,7 @@ export default function Workspace() {
       const target = e.target;
       const start = target.selectionStart;
       const end = target.selectionEnd;
-      const updated = `${code.slice(0, start)}    ${code.slice(end)}`;
-      setCode(updated);
+      setCode(`${code.slice(0, start)}    ${code.slice(end)}`);
       recordEdit();
       requestAnimationFrame(() => {
         target.selectionStart = target.selectionEnd = start + 4;
@@ -127,324 +147,239 @@ export default function Workspace() {
 
   const formatTime = (iso) => {
     if (!iso) return '';
-    try {
-      return new Date(iso).toLocaleTimeString([], {
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-      });
-    } catch {
-      return '';
-    }
+    try { return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }); } catch { return ''; }
   };
 
   if (!task) {
     return (
-      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-        <div className="h-72 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+      <div className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6 lg:px-8">
+        <StepRail current="workspace" />
+        <div className="lg-card h-80 rounded-xl" />
       </div>
     );
   }
 
-  const syncLabel =
-    syncStatus === 'saving'
-      ? t.status.saving
-      : isOnline
-      ? t.status.online
-      : t.status.savedLocal;
-
+  const syncLabel = syncStatus === 'saving' ? t.status.saving : isOnline ? t.status.online : t.status.savedLocal;
   const trustStatus = telemetryLogs.flaggedPastes > 0 ? 'flagged' : 'verified';
+  const activeTest = testReport?.results?.find((r) => r.id === selectedTestId) || testReport?.results?.[0] || null;
+  const cadencePct = Math.min(100, (telemetryLogs.editsInWindow / 60) * 100);
+  const maxPasteLen = telemetryLogs.pasteEvents.reduce((max, ev) => Math.max(max, ev.chars), 0);
+  const pastePct = Math.min(100, (maxPasteLen / 120) * 100);
+  const tabPct = Math.min(100, (telemetryLogs.tabSwitches / 5) * 100);
+  const cadenceHistory = telemetryLogs.windowHistory.slice(-8);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-      {/* Top Toolbar */}
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+    <div className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6 lg:px-8">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <Link
-            to="/candidate/task"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            <span>{t.workspace.backBrief}</span>
-          </Link>
-          <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl">
-            {task.title[lang]}
-          </h1>
+          <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#e4e4e4]">{task.title[lang]}</h1>
+          <p className="mt-1 text-xs text-[#575757] dark:text-[#7a7a7a]">
+            {restoredFromCache ? `${t.workspace.restoredNote} · ` : ''}
+            <span className="font-mono-tabular">{syncLabel}</span>{lastSavedAt ? ` (${formatTime(lastSavedAt)})` : ''}
+          </p>
         </div>
-
-        {/* Offline / Sync Status Pill */}
         <div className="flex flex-wrap items-center gap-2">
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
-              isOnline
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                : 'border-amber-300 bg-amber-50 text-amber-900'
-            }`}
-          >
-            {isOnline ? (
-              <Cloud className="h-3.5 w-3.5" />
-            ) : (
-              <CloudOff className="h-3.5 w-3.5" />
-            )}
-            <span>{syncLabel}</span>
-            {lastSavedAt && (
-              <span className="font-normal opacity-75">
-                · {formatTime(lastSavedAt)}
-              </span>
-            )}
+          <span className="lg-well font-mono-tabular inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-medium text-[#343434] dark:text-[#a7a7a7]">
+            <Clock className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
+            {task.durationMinutes} min
           </span>
           <EvidenceBadge status={trustStatus} />
         </div>
       </div>
 
-      {restoredFromCache && (
-        <p className="mt-3 text-xs font-medium text-emerald-800">
-          ✓ {t.workspace.restoredNote}
-        </p>
-      )}
+      <StepRail current="workspace" />
 
-      {/* Main Split Layout: Lightweight Code Editor + Telemetry Sidebar */}
-      <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Code Editor Column */}
-        <section className="flex flex-col lg:col-span-8">
-          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5">
-              <span className="text-xs font-semibold text-slate-800">
-                {t.workspace.editorTitle}
-              </span>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <section className="flex flex-col gap-4 lg:col-span-8">
+          <div className="lg-card overflow-hidden rounded-xl">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e0dcd4] bg-[#f5f3f1] px-4 py-2.5 dark:border-[#34312e] dark:bg-[#161615]">
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowHint((prev) => !prev)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-emerald-300 hover:text-emerald-900"
-                >
-                  <Lightbulb className="h-3.5 w-3.5 text-amber-600" />
-                  <span>
-                    {showHint ? t.workspace.hideHint : t.workspace.hintToggle}
-                  </span>
+                <span className="font-mono-tabular text-xs font-semibold text-[#252422] dark:text-[#fffcf2]">{t.workspace.editorTitle}</span>
+                <span className="font-mono-tabular rounded border border-[#d6d0c6] bg-[#fffefc] px-1.5 py-0.5 text-[10px] text-[#403d39] dark:border-[#403d39] dark:bg-[#252422] dark:text-[#b6b2ad]">Python 3.11</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button type="button" onClick={() => setShowHint((p) => !p)} className="lg-pill inline-flex h-7 items-center gap-1.5 px-3 text-[11px] font-medium">
+                  <Lightbulb className="h-3 w-3" strokeWidth={1.6} aria-hidden="true" />
+                  <span>{showHint ? t.workspace.hideHint : t.workspace.hintToggle}</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={handleReset}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
+                <button type="button" onClick={handleReset} className="lg-pill inline-flex h-7 items-center gap-1.5 px-3 text-[11px] font-medium">
+                  <RotateCcw className="h-3 w-3" strokeWidth={1.6} aria-hidden="true" />
                   <span>{t.workspace.resetCode}</span>
                 </button>
               </div>
             </div>
 
             {showHint && (
-              <div className="border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-xs leading-relaxed text-amber-950">
+              <div className="border-b border-[#f39f7e]/70 bg-[#fbdfd4]/45 px-4 py-2.5 text-xs leading-relaxed text-[#403d39] dark:border-[#652309] dark:bg-[#321205]/45 dark:text-[#f7bfa9]">
                 {task.solutionHint[lang]}
               </div>
             )}
 
-            <label htmlFor="bc-code-editor" className="sr-only">
-              Python FastAPI code editor
-            </label>
-            <textarea
-              id="bc-code-editor"
-              value={code}
-              onChange={handleCodeChange}
-              onKeyDown={handleEditorKeyDown}
-              onPaste={handlePaste}
-              spellCheck={false}
-              autoCapitalize="off"
-              autoCorrect="off"
-              rows={20}
-              className="code-editor block w-full resize-y border-0 bg-slate-950 p-4 text-sm leading-6 text-slate-100 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#059669]"
-            />
+            <div className="relative flex h-[420px] overflow-hidden bg-[#ffffff] dark:bg-[#1e1e1e]">
+              <div ref={gutterRef} aria-hidden="true" className="code-editor w-11 shrink-0 select-none overflow-hidden border-r border-[#d2dbe7] bg-[#f6f8fa] py-4 pr-2.5 text-right text-[13px] leading-6 text-[#6e7781] dark:border-[#2d2d2d] dark:bg-[#181818] dark:text-[#858585]">
+                {codeLines.map((_, idx) => <div key={idx} className="tabular-nums">{idx + 1}</div>)}
+              </div>
+              <div className="relative flex-1 overflow-hidden">
+                <pre ref={highlightRef} aria-hidden="true" className="code-editor pointer-events-none m-0 h-full w-full overflow-hidden whitespace-pre p-4 text-[13px] leading-6 text-[#24292f] dark:text-[#d4d4d4]">
+                  {codeLines.map((line, idx) => <div key={idx}>{renderHighlightedLine(line, idx)}{line.length === 0 ? ' ' : null}</div>)}
+                </pre>
+                <label htmlFor="bc-code-editor" className="sr-only">Python FastAPI code editor</label>
+                <textarea
+                  id="bc-code-editor"
+                  value={code}
+                  onChange={(e) => { setCode(e.target.value); recordEdit(); }}
+                  onKeyDown={handleEditorKeyDown}
+                  onPaste={(e) => { const txt = e.clipboardData?.getData('text') || ''; if (txt.length > 0) recordPaste(txt.length); }}
+                  onScroll={handleEditorScroll}
+                  spellCheck={false}
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  wrap="off"
+                  className="code-editor absolute inset-0 h-full w-full resize-none overflow-auto whitespace-pre border-0 bg-transparent p-4 text-[13px] leading-6 text-transparent caret-[#0b132b] selection:bg-[#3154bd]/25 focus:outline-none focus:ring-1 focus:ring-inset focus:ring-[#3154bd]/50 dark:caret-[#aeafad] dark:selection:bg-[#264f78]/70"
+                />
+              </div>
+            </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-4 py-3">
-              <span className="text-xs text-slate-500">
-                {code.split('\n').length} lines · Auto-saves every 5s
-              </span>
-              <button
-                type="button"
-                onClick={handleRunAndSubmit}
-                disabled={running}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#065f46] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#059669] disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {running ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>{t.workspace.running}</span>
-                  </>
-                ) : (
-                  <>
-                    <Play className="h-4 w-4" />
-                    <span>{t.workspace.runSubmit}</span>
-                  </>
-                )}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e0dcd4] bg-[#f5f3f1] px-4 py-2.5 dark:border-[#34312e] dark:bg-[#161615]">
+              <div className="font-mono-tabular flex flex-wrap items-center gap-3 text-[11px] text-[#6a655e] dark:text-[#928c84]">
+                <span>{codeLines.length} lines</span><span aria-hidden="true">·</span><span>Spaces 4</span><span aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-[#eb5e28]" aria-hidden="true" />Auto-save 5s</span>
+              </div>
+              <button type="button" onClick={handleRunAndSubmit} disabled={running} className="lg-pill-primary inline-flex h-8 items-center gap-1.5 px-4 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60">
+                {running ? <><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /><span>{t.workspace.running}</span></> : <><Play className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" /><span>{t.workspace.runSubmit}</span></>}
               </button>
             </div>
           </div>
 
-          {/* Simulated Judge0 Test Results */}
-          {testReport && (
-            <div className="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-base font-bold text-slate-900">
-                    {t.workspace.testResultsTitle}
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    ID: {testReport.submissionId} ·{' '}
-                    {formatTime(testReport.submittedAt)}
-                  </p>
-                </div>
+          <div className={`lg-card overflow-hidden rounded-xl ${testReport ? (testReport.passedCount === testReport.totalCount ? 'border-[#eb5e28]' : 'border-dashed border-[#ca4713] dark:border-[#ef7f53]') : ''}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e0dcd4] bg-[#f5f3f1] px-4 py-2.5 dark:border-[#34312e] dark:bg-[#161615]">
+              <div className="flex items-center gap-2.5">
+                <h2 className="text-xs font-semibold text-[#000000] dark:text-[#e4e4e4]">{t.workspace.testResultsTitle}</h2>
+                {testReport && <span className="font-mono-tabular text-[11px] text-[#575757] dark:text-[#7a7a7a]">{testReport.submissionId}</span>}
+              </div>
+              {testReport && (
                 <div className="flex items-center gap-2">
-                  <span
-                    className={`rounded-full px-3 py-1 text-sm font-bold ${
-                      testReport.passedCount === testReport.totalCount
-                        ? 'bg-emerald-50 text-[#065f46] ring-1 ring-emerald-200'
-                        : 'bg-amber-50 text-amber-900 ring-1 ring-amber-200'
-                    }`}
-                  >
-                    {testReport.passedCount}/{testReport.totalCount}{' '}
-                    {t.workspace.passed}
-                  </span>
+                  <span className="lg-well font-mono-tabular rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-[#000000] dark:text-[#e4e4e4]">{testReport.passedCount}/{testReport.totalCount} {t.workspace.passed}</span>
                   <EvidenceBadge status={testReport.trustSignal} />
                 </div>
-              </div>
-
-              <ul className="mt-4 space-y-2">
-                {testReport.results.map((res) => (
-                  <li
-                    key={res.id}
-                    className={`flex items-start gap-2.5 rounded-xl border p-3 text-sm ${
-                      res.passed
-                        ? 'border-emerald-200 bg-emerald-50/50 text-emerald-950'
-                        : 'border-slate-200 bg-slate-50 text-slate-800'
-                    }`}
-                  >
-                    {res.passed ? (
-                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#059669]" />
-                    ) : (
-                      <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-                    )}
-                    <div>
-                      <p className="font-semibold">{res.name}</p>
-                      <p className="mt-0.5 text-xs opacity-80">{res.detail}</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-
-              <div className="mt-4 flex justify-end">
-                <Link
-                  to="/candidate/viva"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-slate-800"
-                >
-                  <span>{t.workspace.nextViva}</span>
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              </div>
+              )}
             </div>
-          )}
+
+            {!testReport ? (
+              <div className="flex items-center gap-2.5 px-4 py-5 text-xs text-[#575757] dark:text-[#7a7a7a]">
+                <Lock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                <span>5 hidden unit tests evaluate your FastAPI endpoint on submit</span>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 divide-y divide-[#e0dcd4] md:grid-cols-12 md:divide-x md:divide-y-0 dark:divide-[#34312e]">
+                <ul className="divide-y divide-[#e0dcd4] md:col-span-5 dark:divide-[#34312e]">
+                  {testReport.results.map((res, idx) => (
+                    <li key={res.id}>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedTestId(res.id)}
+                        className={`flex w-full items-center justify-between gap-2 px-4 py-2.5 text-left text-xs transition-colors ${
+                          activeTest?.id === res.id ? 'bg-[#fbdfd4]/45 text-[#252422] dark:bg-[#321205]/45 dark:text-[#fffcf2]' : 'text-[#403d39] hover:bg-[#f5f3f1] dark:text-[#aba8a4] dark:hover:bg-[#252422]'
+                        }`}
+                      >
+                        <span className="flex min-w-0 items-center gap-2 font-medium">
+                          {res.passed ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#16a34a] dark:text-[#4ade80]" strokeWidth={1.9} aria-hidden="true" /> : <XCircle className="h-3.5 w-3.5 shrink-0 text-[#dc2626] dark:text-[#f87171]" strokeWidth={1.9} aria-hidden="true" />}
+                          <span className="truncate">Test Case {idx + 1}</span>
+                        </span>
+                        <Lock className="h-3 w-3 shrink-0 opacity-50" strokeWidth={1.5} aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {activeTest && (
+                  <div className="flex flex-col justify-between gap-4 p-4 md:col-span-7">
+                    <div>
+                      <p className="text-[11px] text-[#575757] dark:text-[#8a9bcd]">Assertion</p>
+                      <p className="mt-1 text-[13px] font-medium text-[#0b132b] dark:text-[#e4e4e4]">{activeTest.name}</p>
+                      <div className="lg-well mt-3 rounded-lg p-3">
+                        <p className={`code-editor text-xs leading-relaxed ${activeTest.passed ? 'text-[#15803d] dark:text-[#86efac]' : 'text-[#b91c1c] dark:text-[#fca5a5]'}`}>{activeTest.detail}</p>
+                      </div>
+                    </div>
+                    <div className="flex justify-end">
+                      <Link to="/candidate/viva" className="lg-pill-dark inline-flex h-8 items-center gap-1.5 px-4 text-xs font-semibold">
+                        <span>{t.workspace.nextViva}</span>
+                        <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                      </Link>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </section>
 
-        {/* Process Telemetry Sidebar */}
-        <aside className="lg:col-span-4">
-          <div className="sticky top-20 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+        <aside className="flex flex-col gap-4 lg:col-span-4">
+          <div className="lg-card rounded-xl p-5">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-                <Activity className="h-4 w-4 text-[#059669]" />
-                <span>{t.workspace.telemetryTitle}</span>
-              </h2>
+              <p className="text-xs text-[#575757] dark:text-[#7a7a7a]">{t.workspace.keystrokesLabel}</p>
+              <span className="h-1.5 w-1.5 rounded-full bg-[#eb5e28]" aria-hidden="true" />
             </div>
-            <p className="mt-1 text-xs leading-relaxed text-slate-500">
-              {t.workspace.telemetryNote}
-            </p>
+            <p className="font-display tabular-nums mt-2 text-[30px] font-semibold leading-none text-[#252422] dark:text-[#fffcf2]">{telemetryLogs.editsInWindow}</p>
+            <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-[#e0dcd4] dark:bg-[#34312e]">
+              <div className="h-full rounded-full bg-[#eb5e28] transition-[transform] duration-200" style={{ width: '100%', transformOrigin: 'left center', transform: `scaleX(${Math.max(0.02, cadencePct / 100)})` }} />
+            </div>
+            <p className="font-mono-tabular mt-2 text-[11px] text-[#575757] dark:text-[#7a7a7a]">{t.workspace.keystrokesTotalLabel}: {telemetryLogs.totalEdits}</p>
+          </div>
 
-            {/* Metric Cards */}
-            <div className="mt-4 grid grid-cols-2 gap-3">
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
-                  <Keyboard className="h-3.5 w-3.5 text-[#059669]" />
-                  <span>{t.workspace.keystrokesLabel}</span>
-                </div>
-                <p className="mt-1 text-2xl font-bold text-slate-900">
-                  {telemetryLogs.editsInWindow}
-                </p>
-                <p className="text-[11px] text-slate-500">
-                  {t.workspace.keystrokesTotalLabel}: {telemetryLogs.totalEdits}
-                </p>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="lg-card rounded-xl p-4">
+              <p className="text-xs text-[#575757] dark:text-[#7a7a7a]">Paste bursts</p>
+              <p className="font-display tabular-nums mt-2 text-[26px] font-semibold leading-none text-[#000000] dark:text-[#e4e4e4]">{String(telemetryLogs.pasteEvents.length).padStart(2, '0')}</p>
+              <div className="relative mt-3 h-1 w-full rounded-full bg-[#e0dcd4] dark:bg-[#34312e]">
+                <div className={`h-full rounded-full transition-[transform] duration-200 ${telemetryLogs.flaggedPastes > 0 ? 'bg-[#ca4713] dark:bg-[#ef7f53]' : 'bg-[#6a655e] dark:bg-[#ccc5b9]'}`} style={{ width: '100%', transformOrigin: 'left center', transform: `scaleX(${Math.max(0, pastePct / 100)})` }} />
               </div>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
-                  <AppWindow className="h-3.5 w-3.5 text-[#059669]" />
-                  <span>{t.workspace.tabSwitchLabel}</span>
-                </div>
-                <p className="mt-1 text-2xl font-bold text-slate-900">
-                  {telemetryLogs.tabSwitches}
-                </p>
-                <p className="text-[11px] text-slate-500">visibilitychange</p>
-              </div>
+              <p className="font-mono-tabular mt-2 text-[11px] text-[#575757] dark:text-[#7a7a7a]">&gt;{pasteThreshold}c: {telemetryLogs.flaggedPastes}</p>
             </div>
 
-            {/* Paste Burst Summary */}
-            <div
-              className={`mt-3 rounded-xl border p-3 ${
-                telemetryLogs.flaggedPastes > 0
-                  ? 'border-amber-300 bg-amber-50'
-                  : 'border-slate-200 bg-slate-50'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-                  <ClipboardPaste className="h-3.5 w-3.5 text-[#059669]" />
-                  {t.workspace.pasteLabel}
-                </span>
-                <span className="text-sm font-bold text-slate-900">
-                  {telemetryLogs.pasteEvents.length}
-                </span>
+            <div className="lg-card rounded-xl p-4">
+              <p className="text-xs text-[#575757] dark:text-[#7a7a7a]">{t.workspace.tabSwitchLabel}</p>
+              <p className="font-display tabular-nums mt-2 text-[26px] font-semibold leading-none text-[#000000] dark:text-[#e4e4e4]">{String(telemetryLogs.tabSwitches).padStart(2, '0')}</p>
+              <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-[#e0dcd4] dark:bg-[#34312e]">
+                <div className="h-full rounded-full bg-[#6a655e] transition-[transform] duration-200 dark:bg-[#b6b2ad]" style={{ width: '100%', transformOrigin: 'left center', transform: `scaleX(${Math.max(0, tabPct / 100)})` }} />
               </div>
-              <p className="mt-1 text-[11px] text-slate-600">
-                Threshold: &gt;{pasteThreshold} chars · Flagged:{' '}
-                <strong>{telemetryLogs.flaggedPastes}</strong>
-              </p>
+              <p className="mt-2 text-[11px] text-[#575757] dark:text-[#7a7a7a]">Focus events</p>
             </div>
+          </div>
 
-            {/* Recent Events Feed */}
-            <div className="mt-5">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                {t.workspace.recentEvents}
-              </h3>
-
-              {telemetryLogs.pasteEvents.length === 0 &&
-              telemetryLogs.totalEdits === 0 ? (
-                <p className="mt-2 rounded-lg border border-dashed border-slate-200 p-3 text-xs text-slate-500">
-                  {t.workspace.noEvents}
-                </p>
+          <div className="lg-card rounded-xl p-5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs font-semibold text-[#000000] dark:text-[#e4e4e4]">Cadence history (30s)</h2>
+              <span className="text-[11px] text-[#575757] dark:text-[#7a7a7a]">Metadata only</span>
+            </div>
+            <div className="lg-well mt-3 flex h-14 items-end gap-1.5 rounded-lg p-2">
+              {Array.from({ length: 8 }).map((_, idx) => {
+                const slot = cadenceHistory[idx];
+                const isCurrent = idx === 7;
+                const value = isCurrent ? telemetryLogs.editsInWindow : slot?.count ?? 0;
+                const hPct = Math.max(12, Math.min(100, (value / 40) * 100));
+                return (
+                  <div key={idx} className="flex h-full flex-1 items-end" title={`${value} edits`}>
+                    <div className={`w-full rounded-[2px] ${isCurrent ? 'bg-[#eb5e28]' : value > 0 ? 'bg-[#6a655e] dark:bg-[#928c84]' : 'bg-[#e0dcd4] dark:bg-[#34312e]'}`} style={{ height: `${hPct}%` }} />
+                  </div>
+                );
+              })}
+            </div>
+            <div className="mt-4 border-t border-[#e0dcd4] pt-3.5 dark:border-[#34312e]">
+              <h3 className="text-xs font-medium text-[#575757] dark:text-[#7a7a7a]">{t.workspace.recentEvents}</h3>
+              {telemetryLogs.pasteEvents.length === 0 && telemetryLogs.totalEdits === 0 ? (
+                <p className="mt-2 text-xs text-[#575757] dark:text-[#7a7a7a]">{t.workspace.noEvents}</p>
               ) : (
-                <ul className="mt-2 max-h-56 space-y-2 overflow-y-auto pr-1">
+                <ul className="mt-2 max-h-40 space-y-1.5 overflow-y-auto">
                   {telemetryLogs.pasteEvents.map((ev) => (
-                    <li
-                      key={ev.id}
-                      className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${
-                        ev.flagged
-                          ? 'border-amber-300 bg-amber-50 text-amber-950'
-                          : 'border-slate-200 bg-white text-slate-700'
-                      }`}
-                    >
-                      <span className="font-medium">
-                        Paste: {ev.chars} chars
-                        {ev.flagged ? ' (flagged)' : ''}
-                      </span>
-                      <span className="text-[11px] opacity-70">
-                        {formatTime(ev.timestamp)}
-                      </span>
+                    <li key={ev.id} className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-xs ${ev.flagged ? 'border-dashed border-[#ca4713] bg-[#fbdfd4]/45 text-[#652309] dark:border-[#ef7f53] dark:bg-[#321205]/45 dark:text-[#f7bfa9]' : 'lg-well text-[#252422] dark:text-[#fffcf2]'}`}>
+                      <span className="font-mono-tabular">Paste {ev.chars}c</span>
+                      <span className="font-mono-tabular text-[11px] opacity-75">{formatTime(ev.timestamp)}</span>
                     </li>
                   ))}
                   {telemetryLogs.totalEdits > 0 && (
-                    <li className="flex items-center justify-between gap-2 rounded-lg border border-emerald-100 bg-emerald-50/50 px-3 py-2 text-xs text-emerald-900">
-                      <span className="font-medium">
-                        Active edit cadence ({telemetryLogs.totalEdits} total)
-                      </span>
-                      <span className="text-[11px] opacity-70">Live</span>
+                    <li className="lg-well flex items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-xs text-[#000000] dark:text-[#e4e4e4]">
+                      <span>Active edits ({telemetryLogs.totalEdits})</span>
+                      <span className="font-mono-tabular text-[11px] font-semibold">Live</span>
                     </li>
                   )}
                 </ul>

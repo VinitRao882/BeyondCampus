@@ -1,0 +1,16 @@
+{
+  "name": "BeyondCampus — Proof Over Pedigree",
+  "short_name": "BeyondCampus",
+  "description": "Blind, skill-first hiring engine. Judge the skill, not the college.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fffcf2",
+  "theme_color": "#eb5e28",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

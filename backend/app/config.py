@@ -34,8 +34,16 @@ class Settings(BaseSettings):
         return (self.supabase_secret_key or self.supabase_service_role_key).strip()
 
     @property
+    def auth_verification_key(self) -> str:
+        return self.effective_service_key or self.supabase_anon_key.strip()
+
+    @property
     def supabase_enabled(self) -> bool:
         return bool(self.supabase_url.strip() and self.effective_service_key)
+
+    @property
+    def supabase_auth_enabled(self) -> bool:
+        return bool(self.supabase_url.strip() and self.auth_verification_key)
 
 
 @lru_cache

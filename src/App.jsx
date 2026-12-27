@@ -1,12 +1,17 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { I18nProvider } from './hooks/useI18n';
-import { AuthProvider } from './hooks/useAuth';
+import { useEffect, useState } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, Link } from 'react-router-dom';
+import { ThemeProvider } from './context/ThemeContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { BeyondCampusProvider } from './hooks/useBeyondCampusState';
+import { I18nProvider, useI18n } from './hooks/useI18n';
+import Sidebar from './components/Sidebar';
 import Navbar from './components/Navbar';
 import OfflineBanner from './components/OfflineBanner';
 import ProtectedRoute from './components/ProtectedRoute';
+import ThemeToggle from './components/ThemeToggle';
+import BrandLogo from './components/BrandLogo';
 import Landing from './pages/Landing';
-import Login from './pages/Login';
+import Auth from './pages/Auth';
 import TaskBrief from './pages/candidate/TaskBrief';
 import Workspace from './pages/candidate/Workspace';
 import LiveViva from './pages/candidate/LiveViva';
@@ -16,90 +21,232 @@ import Dashboard from './pages/recruiter/Dashboard';
 import Comparison from './pages/recruiter/Comparison';
 import RevealGate from './pages/recruiter/RevealGate';
 
+function LandingTopBar({ isOnline }) {
+  const { lang, setLang, t } = useI18n();
+  const { session } = useAuth();
+
+  return (
+    <header className="lg-chrome sticky top-0 z-40 border-b">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+        <Link to="/" aria-label="BeyondCampus Home" className="inline-flex shrink-0 items-center rounded-md py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#575757]">
+          <BrandLogo size="md" showDivider />
+        </Link>
+
+        <div className="flex items-center gap-2">
+          <span
+            title={isOnline ? t.status.online : t.status.offline}
+            aria-live="polite"
+            className={`hidden h-8 items-center gap-2 px-3 text-xs font-medium whitespace-nowrap sm:inline-flex ${isOnline ? 'lg-pill' : 'lg-pill-amber'}`}
+          >
+            <span className={`h-1.5 w-1.5 rounded-full ${isOnline ? 'bg-[#eb5e28]' : 'bg-[#ca4713] dark:bg-[#ef7f53]'}`} aria-hidden="true" />
+            <span>{isOnline ? t.status.online : t.status.savedLocal}</span>
+          </span>
+
+          <div role="group" aria-label="Language" className="lg-group inline-flex h-8 items-center p-0.5">
+            <button
+              type="button"
+              onClick={() => setLang('en')}
+              aria-pressed={lang === 'en'}
+              className={`inline-flex h-full items-center rounded-full px-2.5 text-[11px] font-semibold transition-colors ${
+                lang === 'en' ? 'bg-[#eb5e28] text-[#fffcf2]' : 'text-[#6a655e] hover:text-[#252422] dark:text-[#aba8a4] dark:hover:text-[#fffcf2]'
+              }`}
+            >
+              EN
+            </button>
+            <span className="lg-divider" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={() => setLang('hi')}
+              aria-pressed={lang === 'hi'}
+              className={`inline-flex h-full items-center rounded-full px-2.5 text-[11px] font-semibold transition-colors ${
+                lang === 'hi' ? 'bg-[#eb5e28] text-[#fffcf2]' : 'text-[#6a655e] hover:text-[#252422] dark:text-[#aba8a4] dark:hover:text-[#fffcf2]'
+              }`}
+            >
+              हिं
+            </button>
+          </div>
+
+          <ThemeToggle />
+
+          {session ? (
+            <Link
+              to={session.role === 'reviewer' ? '/reviewer/console' : session.role === 'recruiter' ? '/recruiter/dashboard' : '/candidate/task'}
+              className="lg-pill hidden h-8 items-center gap-1.5 px-3.5 text-xs font-semibold whitespace-nowrap sm:inline-flex"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-[#eb5e28]" aria-hidden="true" />
+              <span className="font-mono-tabular">{session.id}</span>
+            </Link>
+          ) : (
+            <div className="flex items-center gap-2">
+              <Link to="/login" className="lg-pill hidden h-8 items-center px-3.5 text-xs font-medium whitespace-nowrap md:inline-flex">
+                Sign in
+              </Link>
+              <Link to="/signup" className="lg-pill-primary inline-flex h-8 items-center px-4 text-xs font-semibold whitespace-nowrap">
+                Sign up
+              </Link>
+            </div>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}
+
+function AppLayout() {
+  const { pathname } = useLocation();
+  const isLanding = pathname === '/';
+  const isAuthPage = pathname === '/auth' || pathname === '/signup' || pathname === '/login';
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      return window.localStorage.getItem('bc_sidebar_collapsed') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('bc_sidebar_collapsed', sidebarCollapsed ? 'true' : 'false');
+    } catch {
+      // Ignore storage errors
+    }
+  }, [sidebarCollapsed]);
+
+  const handleToggleSidebar = () => {
+    if (window.matchMedia('(min-width: 1024px)').matches) {
+      setSidebarCollapsed((prev) => !prev);
+    } else {
+      setSidebarOpen((prev) => !prev);
+    }
+  };
+
+  useEffect(() => {
+    if (isLanding || isAuthPage) return undefined;
+    const onKeyDown = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        handleToggleSidebar();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isLanding, isAuthPage]);
+
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  if (isLanding || isAuthPage) {
+    return (
+      <div className="lg-backdrop flex min-h-screen flex-col text-[#252422] dark:text-[#fffcf2]">
+        <LandingTopBar isOnline={isOnline} />
+        <OfflineBanner isOnline={isOnline} />
+        <main className="flex-1">{isLanding ? <Landing /> : <Auth defaultMode={pathname === '/login' ? 'signin' : 'signup'} />}</main>
+      </div>
+    );
+  }
+
+  return (
+    <div className="vercel-canvas flex min-h-screen text-[#252422] dark:text-[#fffcf2]">
+      <Sidebar open={sidebarOpen} collapsed={sidebarCollapsed} onClose={() => setSidebarOpen(false)} isOnline={isOnline} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <Navbar sidebarOpen={sidebarOpen} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={handleToggleSidebar} isOnline={isOnline} />
+        <OfflineBanner isOnline={isOnline} />
+        <main className="flex-1">
+          <Routes>
+            <Route
+              path="/candidate/task"
+              element={
+                <ProtectedRoute allowedRoles={['candidate']}>
+                  <TaskBrief />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/candidate/workspace"
+              element={
+                <ProtectedRoute allowedRoles={['candidate']}>
+                  <Workspace />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/candidate/viva"
+              element={
+                <ProtectedRoute allowedRoles={['candidate']}>
+                  <LiveViva />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/candidate/proof-card"
+              element={
+                <ProtectedRoute allowedRoles={['candidate']}>
+                  <ProofCard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/reviewer/console"
+              element={
+                <ProtectedRoute allowedRoles={['reviewer']}>
+                  <Console />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/recruiter/dashboard"
+              element={
+                <ProtectedRoute allowedRoles={['recruiter']}>
+                  <Dashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/recruiter/comparison"
+              element={
+                <ProtectedRoute allowedRoles={['recruiter']}>
+                  <Comparison />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/recruiter/reveal"
+              element={
+                <ProtectedRoute allowedRoles={['recruiter']}>
+                  <RevealGate />
+                </ProtectedRoute>
+              }
+            />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </main>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   return (
-    <I18nProvider>
+    <ThemeProvider>
       <AuthProvider>
-        <BeyondCampusProvider>
-          <BrowserRouter>
-            <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
-              <Navbar />
-              <OfflineBanner />
-              <main className="flex-1">
-                <Routes>
-                  <Route path="/" element={<Landing />} />
-                  <Route path="/login" element={<Login />} />
-                  <Route
-                    path="/candidate/task"
-                    element={
-                      <ProtectedRoute allowedRoles={['candidate']}>
-                        <TaskBrief />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="/candidate/workspace"
-                    element={
-                      <ProtectedRoute allowedRoles={['candidate']}>
-                        <Workspace />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="/candidate/viva"
-                    element={
-                      <ProtectedRoute allowedRoles={['candidate']}>
-                        <LiveViva />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="/candidate/proof-card"
-                    element={
-                      <ProtectedRoute allowedRoles={['candidate']}>
-                        <ProofCard />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="/reviewer/console"
-                    element={
-                      <ProtectedRoute allowedRoles={['reviewer']}>
-                        <Console />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="/recruiter/dashboard"
-                    element={
-                      <ProtectedRoute allowedRoles={['recruiter']}>
-                        <Dashboard />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="/recruiter/comparison"
-                    element={
-                      <ProtectedRoute allowedRoles={['recruiter']}>
-                        <Comparison />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="/recruiter/reveal"
-                    element={
-                      <ProtectedRoute allowedRoles={['recruiter']}>
-                        <RevealGate />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route path="*" element={<Navigate to="/" replace />} />
-                </Routes>
-              </main>
-            </div>
-          </BrowserRouter>
-        </BeyondCampusProvider>
+        <I18nProvider>
+          <BeyondCampusProvider>
+            <BrowserRouter>
+              <AppLayout />
+            </BrowserRouter>
+          </BeyondCampusProvider>
+        </I18nProvider>
       </AuthProvider>
-    </I18nProvider>
+    </ThemeProvider>
   );
 }

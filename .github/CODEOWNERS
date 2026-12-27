@@ -1,33 +1,32 @@
 # BeyondCampus 4-Member Code Ownership
-# Replace @member3-github and @member4-github with your other two teammates' GitHub usernames.
 
 # Default fallback owner
 * @VinitRao882
 
-# Track 1: Backend (FastAPI + Supabase), Auth, Shared State, Services & Tests
+# Track 1 (Janhavi): FastAPI + Supabase Backend, Auth, Shared State, Services & Tests
 /backend/ @janhavi2275
 /src/services/ @janhavi2275
-/src/hooks/useAuth.jsx @janhavi2275
-/src/hooks/useBeyondCampusState.js @janhavi2275
+/src/context/AuthContext.jsx @janhavi2275
 /src/components/ProtectedRoute.jsx @janhavi2275
-/src/pages/Login.jsx @janhavi2275
+/src/pages/Auth.jsx @janhavi2275
+/src/hooks/useBeyondCampusState.js @janhavi2275
 /tests/ @janhavi2275
 
-# Track 2: Landing Redesign, Modular Deck UI, CI & Repo Config
+# Track 2 (Vinit): Design System, Landing, Theme/Sidebar/Charts, CI & Repo Config
 /src/pages/Landing.jsx @VinitRao882
-/src/components/DeckCard.jsx @VinitRao882
-/src/components/InteractiveGridBg.jsx @VinitRao882
+/src/components/ @VinitRao882
+/src/context/ThemeContext.jsx @VinitRao882
 /src/index.css @VinitRao882
 /.github/ @VinitRao882 @janhavi2275
 /package.json @VinitRao882 @janhavi2275
 /vite.config.js @VinitRao882
 
-# Track 3: Candidate PWA, Task Brief, Workspace Telemetry, Live Viva & Proof Card
-/src/pages/candidate/ @member3-github
-/src/hooks/useOfflineSync.js @member3-github
-/src/hooks/useTelemetry.js @member3-github
-/src/hooks/useI18n.js @member3-github
+# Track 3 (Ziyan): Candidate PWA, Task Brief, Workspace, Live Viva, Proof Card & i18n
+/src/pages/candidate/ @ziyandevnikar
+/src/hooks/useOfflineSync.js @ziyandevnikar
+/src/hooks/useTelemetry.js @ziyandevnikar
+/src/hooks/useI18n.js @ziyandevnikar
 
-# Track 4: Reviewer Console & Recruiter Portal
-/src/pages/reviewer/ @member4-github
-/src/pages/recruiter/ @member4-github
+# Track 4 (Shivraj): Reviewer Console & Recruiter Portal
+/src/pages/reviewer/ @shivkalyankar18
+/src/pages/recruiter/ @shivkalyankar18

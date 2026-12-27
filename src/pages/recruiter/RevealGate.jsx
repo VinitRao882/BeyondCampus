@@ -1,203 +1,116 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Lock, Unlock, ArrowLeft, CheckCircle2, RotateCcw, ShieldCheck } from 'lucide-react';
-import { useI18n } from '../../hooks/useI18n';
+import { Lock, Unlock, ShieldCheck, RotateCcw } from 'lucide-react';
 import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
 import EvidenceBadge from '../../components/EvidenceBadge';
 
 export default function RevealGate() {
-  const { t } = useI18n();
   const {
     candidates,
     scoresLocked,
-    lockedAt,
     identitiesRevealed,
-    revealedAt,
     auditLog,
     lockScores,
     revealIdentities,
     resetDemoWorkflow,
   } = useBeyondCampus();
+  const [confirmedLock, setConfirmedLock] = useState(scoresLocked);
 
-  const [reason, setReason] = useState('Final interview panel shortlist');
+  const ordered = [...candidates].sort((a, b) => a.blindRank - b.blindRank);
+
+  const handleUnlock = () => {
+    if (!confirmedLock) return;
+    if (!scoresLocked) lockScores();
+    revealIdentities('Final interview panel shortlist');
+  };
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link
-          to="/recruiter/comparison"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          <span>Back to Comparison</span>
-        </Link>
-        <button
-          type="button"
-          onClick={resetDemoWorkflow}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
-          <span>{t.reviewer.resetDemo}</span>
-        </button>
-      </div>
-
-      <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
-        <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="mx-auto max-w-[1040px] px-4 py-6 sm:px-6 lg:px-8">
+      <section className="bc-enter lg-card rounded-xl p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#e0dcd4] pb-5 dark:border-[#34312e]">
           <div>
-            <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900">
-              {identitiesRevealed ? (
-                <Unlock className="h-6 w-6 text-[#059669]" />
-              ) : (
-                <Lock className="h-6 w-6 text-slate-700" />
-              )}
-              <span>{t.recruiter.revealTitle}</span>
+            <h1 className="font-display flex items-center gap-2 text-2xl font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#e4e4e4]">
+              {identitiesRevealed ? <Unlock className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" /> : <Lock className="h-5 w-5 text-[#575757] dark:text-[#7a7a7a]" strokeWidth={1.5} aria-hidden="true" />}
+              <span>Reveal Gate</span>
             </h1>
-            <p className="mt-1 text-sm text-slate-600">
-              {t.recruiter.revealSubtitle}
-            </p>
+            <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">Lock blind rubric scores before exposing candidate names, colleges, and CGPA</p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {identitiesRevealed && (
+              <button type="button" onClick={resetDemoWorkflow} className="lg-pill inline-flex h-9 items-center gap-1.5 px-4 text-xs font-medium">
+                <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                <span>Re-lock &amp; Reset</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleUnlock}
+              disabled={identitiesRevealed || !confirmedLock}
+              className="lg-pill-primary inline-flex h-9 items-center gap-1.5 px-5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <Unlock className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+              <span>{identitiesRevealed ? 'Identities Revealed' : 'Lock & Reveal Identities'}</span>
+            </button>
           </div>
         </div>
 
-        {/* Two-Step Integrity Controls */}
-        <div className="mt-6 grid grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
-          <div className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
-            <div>
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                1 · Immutable Freeze
-              </span>
-              <p className="mt-1 text-sm font-bold text-slate-900">
-                {t.recruiter.step1}
-              </p>
-              {lockedAt && (
-                <p className="mt-1 text-xs text-emerald-700">
-                  Locked at {new Date(lockedAt).toLocaleTimeString()}
-                </p>
-              )}
-            </div>
-            <button
-              type="button"
-              disabled={scoresLocked}
-              onClick={lockScores}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold ${
-                scoresLocked
-                  ? 'bg-emerald-50 text-[#065f46] ring-1 ring-emerald-200'
-                  : 'bg-slate-900 text-white hover:bg-slate-800'
-              }`}
-            >
-              {scoresLocked ? (
-                <>
-                  <CheckCircle2 className="h-4 w-4" />
-                  <span>{t.recruiter.step1Done}</span>
-                </>
-              ) : (
-                <>
-                  <Lock className="h-4 w-4" />
-                  <span>{t.recruiter.step1}</span>
-                </>
-              )}
-            </button>
-          </div>
+        {!identitiesRevealed && (
+          <label className="lg-well mt-5 flex cursor-pointer items-start gap-3 rounded-lg p-3.5 text-xs text-[#343434] dark:text-[#a7a7a7]">
+            <input type="checkbox" checked={confirmedLock || scoresLocked} onChange={(e) => setConfirmedLock(e.target.checked)} className="mt-0.5 h-3.5 w-3.5 accent-[#eb5e28]" />
+            <span>I confirm blind rubric scores and shortlist decisions are finalized before revealing identity data</span>
+          </label>
+        )}
 
-          <div className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
-            <div>
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                2 · Audited Reveal
-              </span>
-              <label
-                htmlFor="reveal-reason"
-                className="mt-1 block text-xs font-medium text-slate-600"
+        <div className="mt-5 space-y-2.5">
+          {ordered.map((c) => {
+            const identity = c.identity;
+            const showIdentity = identitiesRevealed && identity;
+            return (
+              <div
+                key={c.id}
+                className={`flex flex-wrap items-center justify-between gap-4 rounded-lg border p-4 text-sm ${
+                  identitiesRevealed && c.shortlisted ? 'border-[#eb5e28] bg-[#fbdfd4]/45 dark:border-[#eb5e28] dark:bg-[#321205]/50' : 'border-[#e0dcd4] bg-[#fffefc] dark:border-[#34312e] dark:bg-[#161615]'
+                }`}
               >
-                {t.recruiter.reasonLabel}
-              </label>
-              <input
-                id="reveal-reason"
-                type="text"
-                disabled={identitiesRevealed}
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900 disabled:bg-slate-100"
-              />
-              {revealedAt && (
-                <p className="mt-1 text-xs text-emerald-700">
-                  Revealed at {new Date(revealedAt).toLocaleTimeString()}
-                </p>
-              )}
-            </div>
-            <button
-              type="button"
-              disabled={!scoresLocked || identitiesRevealed}
-              onClick={() => revealIdentities(reason)}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold ${
-                identitiesRevealed
-                  ? 'bg-emerald-50 text-[#065f46] ring-1 ring-emerald-200'
-                  : 'bg-[#065f46] text-white hover:bg-[#059669] disabled:cursor-not-allowed disabled:opacity-40'
-              }`}
-            >
-              <ShieldCheck className="h-4 w-4" />
-              <span>
-                {identitiesRevealed ? t.recruiter.step2Done : t.recruiter.step2}
-              </span>
-            </button>
-          </div>
-        </div>
-
-        {/* Candidate Identity Vault List */}
-        <div className="mt-6 space-y-3">
-          {candidates.map((c) => (
-            <div
-              key={c.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm"
-            >
-              <div>
-                <div className="flex items-center gap-2">
-                  <p className="font-bold text-slate-900">
-                    {c.id}{' '}
-                    {identitiesRevealed
-                      ? `— ${c.identity.realName}`
-                      : `— [${t.recruiter.identityLocked}]`}
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono-tabular font-semibold text-[#000000] dark:text-[#e4e4e4]">{c.id}</span>
+                    <span className="text-[13px] text-[#464646] dark:text-[#a7a7a7]">{showIdentity ? identity.realName : '[Identity locked]'}</span>
+                  </div>
+                  <p className="mt-1 text-xs text-[#575757] dark:text-[#7a7a7a]">
+                    {showIdentity ? `${identity.college} · ${identity.collegeTier} · CGPA ${identity.cgpa}` : 'College name, tier, and CGPA remain sealed'}
                   </p>
-                  <EvidenceBadge status={c.evidenceStatus} />
                 </div>
-                <p className="mt-0.5 text-xs text-slate-600">
-                  {identitiesRevealed
-                    ? `${c.identity.college} (${c.identity.collegeTier}) · CGPA ${c.identity.cgpa}`
-                    : t.recruiter.collegeHidden}
-                </p>
+                <div className="flex items-center gap-3">
+                  <EvidenceBadge status={c.evidenceStatus} />
+                  <span className="font-mono-tabular text-xs font-semibold text-[#000000] dark:text-[#e4e4e4]">{c.rubricScore}/100 · {c.blindShortlist}</span>
+                </div>
               </div>
-              <div className="text-right">
-                <span className="block text-xs text-slate-500">
-                  Rubric {c.rubricScore}/100
-                </span>
-                <span className="font-semibold text-[#065f46]">
-                  {c.blindShortlist}
-                </span>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
-        {/* Audit Log */}
+        {identitiesRevealed && (
+          <div className="mt-5 flex items-start gap-2.5 rounded-lg border border-[#f39f7e] bg-[#fbdfd4]/50 p-3.5 text-xs leading-relaxed text-[#652309] dark:border-[#97350e] dark:bg-[#321205]/60 dark:text-[#f7bfa9]">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+            <span>Bias audit: BC-101 (Unranked college, CGPA 7.4) ranked #1 blindly with 5/5 tests passed and 92/100 rubric score, while BC-102 (Tier-1, CGPA 8.9) passed 2/5 tests despite being shortlisted by résumé screening.</span>
+          </div>
+        )}
+
         {auditLog.length > 0 && (
-          <div className="mt-6 border-t border-slate-100 pt-4">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              {t.recruiter.auditTitle}
-            </h2>
-            <ul className="mt-2 space-y-1.5 text-xs text-slate-600">
-              {auditLog.map((entry) => (
-                <li
-                  key={entry.id}
-                  className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-1.5"
-                >
+          <div className="mt-5 border-t border-[#e0dcd4] pt-4 dark:border-[#34312e]">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-[#575757] dark:text-[#7a7a7a]">Audit Log</h2>
+            <ul className="mt-2 space-y-1.5 text-xs text-[#464646] dark:text-[#a7a7a7]">
+              {auditLog.slice(0, 6).map((entry) => (
+                <li key={entry.id} className="lg-well flex items-center justify-between gap-2 rounded-lg px-3 py-1.5">
                   <span>{entry.action}</span>
-                  <span className="font-mono text-[11px] text-slate-400">
-                    {new Date(entry.timestamp).toLocaleTimeString()}
-                  </span>
+                  <span className="font-mono-tabular text-[11px]">{new Date(entry.timestamp).toLocaleTimeString()}</span>
                 </li>
               ))}
             </ul>
           </div>
         )}
-      </div>
+      </section>
     </div>
   );
 }

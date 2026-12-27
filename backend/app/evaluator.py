@@ -1,3 +1,4 @@
+import ast
 import json
 import subprocess
 import sys
@@ -6,12 +7,59 @@ from pathlib import Path
 from typing import Any
 
 
+MAX_CODE_CHARS = 16_000
+BLOCKED_MODULES = {
+    "os",
+    "subprocess",
+    "sys",
+    "socket",
+    "http",
+    "urllib",
+    "pathlib",
+    "shutil",
+    "ctypes",
+    "importlib",
+    "multiprocessing",
+    "threading",
+    "pty",
+    "builtins",
+}
+BLOCKED_CALLS = {"open", "eval", "exec", "__import__", "compile", "breakpoint", "input"}
+
+
+def validate_safe_python(code: str) -> str | None:
+    """AST static safety check before executing candidate code in subprocess."""
+    if not isinstance(code, str) or not code.strip():
+        return "Submission code cannot be empty."
+    if len(code) > MAX_CODE_CHARS:
+        return f"Submission exceeds {MAX_CODE_CHARS} character limit."
+
+    try:
+        tree = ast.parse(code)
+    except SyntaxError as exc:
+        return f"Syntax error on line {exc.lineno}: {exc.msg}"
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                root_pkg = alias.name.split(".")[0]
+                if root_pkg in BLOCKED_MODULES:
+                    return f"Blocked import '{root_pkg}' is not permitted in the assessment sandbox."
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            root_pkg = node.module.split(".")[0]
+            if root_pkg in BLOCKED_MODULES:
+                return f"Blocked import from '{root_pkg}' is not permitted in the assessment sandbox."
+        elif isinstance(node, ast.Call):
+            if isinstance(node.func, ast.Name) and node.func.id in BLOCKED_CALLS:
+                return f"Blocked built-in '{node.func.id}()' is not permitted in the assessment sandbox."
+    return None
+
+
 _HARNESS_TEMPLATE = '''
 import json
 import sys
 import types
 
-# Provide lightweight FastAPI shim if candidate runs in an environment without fastapi
 try:
     from fastapi import FastAPI, HTTPException  # noqa: F401
 except Exception:
@@ -80,7 +128,6 @@ users_db["u_104"] = [
     {"amount": 350.0, "status": "paid"},
 ]
 
-# Test 1: Mixed paid/pending
 try:
     out = fn("u_101")
     ok = isinstance(out, dict) and out.get("paid_count") == 2 and out.get("total_paid") == 2000.0 and out.get("average_invoice") == 1000.0
@@ -93,7 +140,6 @@ try:
 except Exception as exc:
     results.append({"id": "t1", "name": "Valid user with mixed paid/pending invoices", "passed": False, "detail": repr(exc)})
 
-# Test 2: Unknown user -> 404
 try:
     out = fn("u_missing_999")
     results.append({
@@ -112,7 +158,6 @@ except Exception as exc:
         "detail": "Raised HTTPException(status_code=404)" if ok else f"Raised {type(exc).__name__} instead of HTTP 404",
     })
 
-# Test 3: Empty invoice list
 try:
     out = fn("u_102")
     ok = isinstance(out, dict) and out.get("paid_count") == 0 and out.get("total_paid") == 0.0 and out.get("average_invoice") == 0.0
@@ -125,7 +170,6 @@ try:
 except Exception as exc:
     results.append({"id": "t3", "name": "User with empty invoice list returns 0.0 average", "passed": False, "detail": repr(exc)})
 
-# Test 4: Only refunded invoices
 try:
     out = fn("u_103")
     ok = isinstance(out, dict) and out.get("paid_count") == 0 and out.get("total_paid") == 0.0 and out.get("average_invoice") == 0.0
@@ -138,7 +182,6 @@ try:
 except Exception as exc:
     results.append({"id": "t4", "name": "User with only refunded invoices", "passed": False, "detail": repr(exc)})
 
-# Test 5: Rounding precision & schema keys
 try:
     out = fn("u_104")
     required = {"user_id", "paid_count", "total_paid", "average_invoice"}
@@ -156,8 +199,28 @@ print(json.dumps(results))
 '''
 
 
+def _failed_suite(detail: str) -> list[dict[str, Any]]:
+    return [
+        {"id": f"t{idx}", "name": label, "passed": False, "detail": detail}
+        for idx, label in enumerate(
+            [
+                "Valid user with mixed paid/pending invoices",
+                "Unknown user_id returns HTTP 404 (not 500)",
+                "User with empty invoice list returns 0.0 average",
+                "User with only refunded invoices",
+                "Rounding precision & response schema check",
+            ],
+            start=1,
+        )
+    ]
+
+
 def evaluate_fastapi_submission(code: str) -> list[dict[str, Any]]:
-    """Execute the candidate's FastAPI solution against 5 unit tests in an isolated subprocess."""
+    """Validate AST safety and execute the candidate's FastAPI solution in an isolated subprocess."""
+    violation = validate_safe_python(code)
+    if violation:
+        return _failed_suite(violation)
+
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp = Path(tmpdir)
         candidate_file = tmp / "solution.py"
@@ -179,19 +242,7 @@ def evaluate_fastapi_submission(code: str) -> list[dict[str, Any]]:
         except subprocess.TimeoutExpired:
             err = "Execution timed out after 4 seconds"
 
-    return [
-        {"id": f"t{idx}", "name": label, "passed": False, "detail": err}
-        for idx, label in enumerate(
-            [
-                "Valid user with mixed paid/pending invoices",
-                "Unknown user_id returns HTTP 404 (not 500)",
-                "User with empty invoice list returns 0.0 average",
-                "User with only refunded invoices",
-                "Rounding precision & response schema check",
-            ],
-            start=1,
-        )
-    ]
+    return _failed_suite(err)
 
 
 def compute_rubric_score(passed_count: int, total_count: int, viva_score: int) -> int:
