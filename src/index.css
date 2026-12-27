@@ -9,7 +9,7 @@
   --color-mint-soft: #dcfce7;
   --color-canvas: #f8faf9;
   --color-slate-ink: #0f172a;
-  --ease-ui: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-deck: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @layer base {
@@ -39,18 +39,96 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Soft mint ambient glow strictly behind the 3-card showcase */
-.bc-mint-glow {
-  background:
-    radial-gradient(ellipse 46% 52% at 50% 62%, rgba(187, 247, 208, 0.78), rgba(220, 252, 231, 0.45) 48%, rgba(248, 250, 249, 0) 76%),
-    radial-gradient(ellipse 32% 40% at 24% 68%, rgba(220, 252, 231, 0.72), rgba(248, 250, 249, 0) 72%),
-    radial-gradient(ellipse 32% 40% at 76% 68%, rgba(167, 243, 208, 0.48), rgba(248, 250, 249, 0) 72%);
+/* Transparent architectural hairline grid fading cleanly toward edges */
+.bc-bg-grid {
+  background-image:
+    linear-gradient(to right, rgba(6, 78, 59, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(6, 78, 59, 0.055) 1px, transparent 1px);
+  background-size: 44px 44px;
+  -webkit-mask-image: radial-gradient(
+    ellipse 86% 76% at 50% 45%,
+    #000 32%,
+    rgba(0, 0, 0, 0.45) 70%,
+    transparent 96%
+  );
+  mask-image: radial-gradient(
+    ellipse 86% 76% at 50% 45%,
+    #000 32%,
+    rgba(0, 0, 0, 0.45) 70%,
+    transparent 96%
+  );
 }
 
+/* Cursor-reactive brighter emerald grid revealed smoothly via radial lens mask */
+.bc-bg-grid-active {
+  --mx: 50%;
+  --my: 62%;
+  opacity: 0.18;
+  background-image:
+    linear-gradient(to right, rgba(5, 150, 105, 0.28) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(5, 150, 105, 0.28) 1px, transparent 1px);
+  background-size: 44px 44px;
+  -webkit-mask-image: radial-gradient(
+    240px circle at var(--mx) var(--my),
+    #000 0%,
+    rgba(0, 0, 0, 0.5) 45%,
+    transparent 100%
+  );
+  mask-image: radial-gradient(
+    240px circle at var(--mx) var(--my),
+    #000 0%,
+    rgba(0, 0, 0, 0.5) 45%,
+    transparent 100%
+  );
+}
+
+/* Soft radial mint spotlight tracking pointer */
+.bc-cursor-spot {
+  --mx: 50%;
+  --my: 62%;
+  opacity: 0;
+  background: radial-gradient(
+    280px circle at var(--mx) var(--my),
+    rgba(167, 243, 208, 0.34),
+    rgba(220, 252, 231, 0.14) 48%,
+    transparent 76%
+  );
+}
+
+/* Fine dot matrix concentrated gently behind the card deck */
+.bc-bg-dots {
+  background-image: radial-gradient(
+    rgba(6, 78, 59, 0.16) 1px,
+    transparent 1px
+  );
+  background-size: 22px 22px;
+  -webkit-mask-image: radial-gradient(
+    ellipse 64% 56% at 50% 62%,
+    #000 10%,
+    rgba(0, 0, 0, 0.3) 55%,
+    transparent 86%
+  );
+  mask-image: radial-gradient(
+    ellipse 64% 56% at 50% 62%,
+    #000 10%,
+    rgba(0, 0, 0, 0.3) 55%,
+    transparent 86%
+  );
+}
+
+/* Soft diffuse mint ambient glow strictly behind the 3-card showcase */
+.bc-mint-glow {
+  background:
+    radial-gradient(ellipse 46% 52% at 50% 58%, rgba(187, 247, 208, 0.78), rgba(220, 252, 231, 0.44) 48%, rgba(248, 250, 249, 0) 76%),
+    radial-gradient(ellipse 32% 40% at 24% 66%, rgba(220, 252, 231, 0.7), rgba(248, 250, 249, 0) 72%),
+    radial-gradient(ellipse 32% 40% at 76% 66%, rgba(167, 243, 208, 0.48), rgba(248, 250, 249, 0) 72%);
+}
+
+/* Seamless hero text rise */
 @keyframes bc-hero-rise {
   from {
     opacity: 0;
-    transform: translate3d(0, 18px, 0);
+    transform: translate3d(0, 14px, 0);
   }
   to {
     opacity: 1;
@@ -58,36 +136,15 @@
   }
 }
 
-@keyframes bc-fan-center {
+/* Unified deck reveal: opacity + gentle vertical lift; fanning runs smoothly on the inner card transform */
+@keyframes bc-deck-reveal {
   from {
     opacity: 0;
-    transform: translate3d(0, 28px, 0) scale(0.95);
+    transform: translate3d(0, 22px, 0) scale(0.975);
   }
   to {
     opacity: 1;
     transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-
-@keyframes bc-fan-left {
-  from {
-    opacity: 0;
-    transform: translate3d(48px, 24px, 0) rotate(0deg) scale(0.94);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
-  }
-}
-
-@keyframes bc-fan-right {
-  from {
-    opacity: 0;
-    transform: translate3d(-48px, 24px, 0) rotate(0deg) scale(0.94);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
   }
 }
 
@@ -104,42 +161,55 @@
 }
 
 .bc-hero-rise {
-  animation: bc-hero-rise 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: bc-hero-rise 540ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .bc-delay-1 {
-  animation-delay: 90ms;
+  animation-delay: 70ms;
 }
 
 .bc-delay-2 {
-  animation-delay: 170ms;
+  animation-delay: 140ms;
 }
 
-.bc-fan-center {
-  animation: bc-fan-center 640ms cubic-bezier(0.22, 1, 0.36, 1) 240ms both;
-}
-
-.bc-fan-left {
-  animation: bc-fan-left 680ms cubic-bezier(0.22, 1, 0.36, 1) 310ms both;
-}
-
-.bc-fan-right {
-  animation: bc-fan-right 680ms cubic-bezier(0.22, 1, 0.36, 1) 310ms both;
+.bc-deck-enter {
+  animation: bc-deck-reveal 620ms cubic-bezier(0.16, 1, 0.3, 1) 180ms both;
 }
 
 .bc-glow-drift {
-  animation: bc-glow-drift 12s ease-in-out infinite alternate;
+  animation: bc-glow-drift 14s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+/* Seamless GPU-composited card deck motion (single transition property, one unified curve) */
+.bc-deck-slot {
+  transition:
+    transform 440ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 320ms cubic-bezier(0.16, 1, 0.3, 1);
+  transform-origin: center bottom;
+  will-change: transform;
+}
+
+.bc-deck-card {
+  transition:
+    transform 420ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 420ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  transform-origin: center bottom;
   will-change: transform;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .bc-hero-rise,
-  .bc-fan-center,
-  .bc-fan-left,
-  .bc-fan-right,
+  .bc-deck-enter,
   .bc-glow-drift {
     animation: none !important;
     transform: none !important;
     opacity: 1 !important;
+  }
+  .bc-deck-slot,
+  .bc-deck-card {
+    transition: none !important;
+    transform: none !important;
   }
 }
