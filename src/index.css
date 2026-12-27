@@ -111,6 +111,75 @@ html[lang="hi"] h3 {
   font-variant-numeric: tabular-nums;
 }
 
+/* Subtle architectural hairline grid for Landing (light & dark matte tokens) */
+.bc-bg-grid {
+  background-image:
+    linear-gradient(to right, rgba(24, 24, 27, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(24, 24, 27, 0.055) 1px, transparent 1px);
+  background-size: 48px 48px;
+  -webkit-mask-image: radial-gradient(
+    ellipse 84% 72% at 50% 42%,
+    #000 28%,
+    rgba(0, 0, 0, 0.35) 68%,
+    transparent 96%
+  );
+  mask-image: radial-gradient(
+    ellipse 84% 72% at 50% 42%,
+    #000 28%,
+    rgba(0, 0, 0, 0.35) 68%,
+    transparent 96%
+  );
+}
+
+html.dark .bc-bg-grid {
+  background-image:
+    linear-gradient(to right, rgba(244, 244, 245, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(244, 244, 245, 0.045) 1px, transparent 1px);
+}
+
+.bc-bg-grid-active {
+  --mx: 50%;
+  --my: 56%;
+  opacity: 0;
+  background-image:
+    linear-gradient(to right, rgba(5, 150, 105, 0.22) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(5, 150, 105, 0.22) 1px, transparent 1px);
+  background-size: 48px 48px;
+  -webkit-mask-image: radial-gradient(
+    220px circle at var(--mx) var(--my),
+    #000 0%,
+    rgba(0, 0, 0, 0.35) 50%,
+    transparent 100%
+  );
+  mask-image: radial-gradient(
+    220px circle at var(--mx) var(--my),
+    #000 0%,
+    rgba(0, 0, 0, 0.35) 50%,
+    transparent 100%
+  );
+}
+
+html.dark .bc-bg-grid-active {
+  background-image:
+    linear-gradient(to right, rgba(16, 185, 129, 0.2) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(16, 185, 129, 0.2) 1px, transparent 1px);
+}
+
+/* Fanned deck GPU transitions */
+.bc-deck-slot {
+  transition:
+    transform 380ms var(--ease-ui),
+    opacity 280ms var(--ease-ui);
+  transform-origin: center bottom;
+}
+
+.bc-deck-card {
+  transition:
+    border-color 180ms var(--ease-ui),
+    box-shadow 220ms var(--ease-ui),
+    background-color 180ms var(--ease-ui);
+}
+
 /* Subtle single entrance animation (respects reduced motion) */
 @keyframes bc-enter {
   from {
@@ -170,5 +239,10 @@ html[lang="hi"] h3 {
     animation: none !important;
     transform: none !important;
     opacity: 1 !important;
+  }
+  .bc-deck-slot,
+  .bc-deck-card {
+    transition: none !important;
+    transform: none !important;
   }
 }
