@@ -9,19 +9,62 @@ import EvidenceBadge from '../../components/EvidenceBadge';
 import StepRail from '../../components/StepRail';
 
 const PY_TOKEN_RE =
-  /(#.*$|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|@\w+(?:\.\w+)*|\b(?:from|import|def|return|if|elif|else|for|in|not|and|or|raise|try|except|None|True|False)\b|\b\d+(?:\.\d+)?\b)/;
+  /(#.*$|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|@\w+(?:\.\w+)*|\b(?:from|import|def|return|if|elif|else|for|in|not|and|or|raise|try|except|None|True|False)\b|\b(?:FastAPI|HTTPException|len|sum|round|str|int|float|dict|list)\b|\b[a-zA-Z_]\w*(?=\()|\b\d+(?:\.\d+)?\b)/;
 
 function renderHighlightedLine(line, lineIndex) {
   if (!line) return '\n';
-  return line.split(PY_TOKEN_RE).map((part, idx) => {
+  const parts = line.split(PY_TOKEN_RE);
+  return parts.map((part, idx) => {
     if (!part) return null;
-    if (part.startsWith('#')) return <span key={`${lineIndex}-${idx}`} className="text-[#7a7a7a] dark:text-[#696969]">{part}</span>;
-    if (part.startsWith('"') || part.startsWith("'")) return <span key={`${lineIndex}-${idx}`} className="text-[#343434] dark:text-[#d6d6d6]">{part}</span>;
-    if (part.startsWith('@')) return <span key={`${lineIndex}-${idx}`} className="text-[#464646] dark:text-[#bcbcbc]">{part}</span>;
-    if (/^(?:from|import|def|return|if|elif|else|for|in|not|and|or|raise|try|except|None|True|False)$/.test(part)) {
-      return <span key={`${lineIndex}-${idx}`} className="font-semibold text-[#000000] dark:text-[#ffffff]">{part}</span>;
+    if (part.startsWith('#')) {
+      return (
+        <span key={`${lineIndex}-${idx}`} className="italic text-[#008000] dark:text-[#6a9955]">
+          {part}
+        </span>
+      );
     }
-    if (/^\d+(?:\.\d+)?$/.test(part)) return <span key={`${lineIndex}-${idx}`} className="text-[#575757] dark:text-[#adadad]">{part}</span>;
+    if (part.startsWith('"') || part.startsWith("'")) {
+      return (
+        <span key={`${lineIndex}-${idx}`} className="text-[#a31515] dark:text-[#ce9178]">
+          {part}
+        </span>
+      );
+    }
+    if (part.startsWith('@')) {
+      return (
+        <span key={`${lineIndex}-${idx}`} className="text-[#795e26] dark:text-[#dcdcaa]">
+          {part}
+        </span>
+      );
+    }
+    if (/^(?:from|import|def|return|if|elif|else|for|in|not|and|or|raise|try|except|None|True|False)$/.test(part)) {
+      return (
+        <span key={`${lineIndex}-${idx}`} className="font-medium text-[#0000ff] dark:text-[#569cd6]">
+          {part}
+        </span>
+      );
+    }
+    if (/^(?:FastAPI|HTTPException|len|sum|round|str|int|float|dict|list)$/.test(part)) {
+      return (
+        <span key={`${lineIndex}-${idx}`} className="text-[#267f99] dark:text-[#4ec9b0]">
+          {part}
+        </span>
+      );
+    }
+    if (/^\d+(?:\.\d+)?$/.test(part)) {
+      return (
+        <span key={`${lineIndex}-${idx}`} className="text-[#098658] dark:text-[#b5cea8]">
+          {part}
+        </span>
+      );
+    }
+    if (/^[a-zA-Z_]\w*$/.test(part) && parts[idx + 1]?.startsWith('(')) {
+      return (
+        <span key={`${lineIndex}-${idx}`} className="text-[#795e26] dark:text-[#dcdcaa]">
+          {part}
+        </span>
+      );
+    }
     return <span key={`${lineIndex}-${idx}`}>{part}</span>;
   });
 }
@@ -155,12 +198,12 @@ export default function Workspace() {
               </div>
             )}
 
-            <div className="relative flex h-[420px] overflow-hidden bg-[#f5f5f5] dark:bg-[#040404]">
-              <div ref={gutterRef} aria-hidden="true" className="code-editor w-11 shrink-0 select-none overflow-hidden border-r border-[#c3c3c3] bg-[#e1e1e1] py-4 pr-2.5 text-right text-[13px] leading-6 text-[#696969] dark:border-[#232323] dark:bg-[#0b0b0b] dark:text-[#575757]">
+            <div className="relative flex h-[420px] overflow-hidden bg-[#ffffff] dark:bg-[#1e1e1e]">
+              <div ref={gutterRef} aria-hidden="true" className="code-editor w-11 shrink-0 select-none overflow-hidden border-r border-[#d2dbe7] bg-[#f6f8fa] py-4 pr-2.5 text-right text-[13px] leading-6 text-[#6e7781] dark:border-[#2d2d2d] dark:bg-[#181818] dark:text-[#858585]">
                 {codeLines.map((_, idx) => <div key={idx} className="tabular-nums">{idx + 1}</div>)}
               </div>
               <div className="relative flex-1 overflow-hidden">
-                <pre ref={highlightRef} aria-hidden="true" className="code-editor pointer-events-none m-0 h-full w-full overflow-hidden whitespace-pre p-4 text-[13px] leading-6 text-[#111111] dark:text-[#a7a7a7]">
+                <pre ref={highlightRef} aria-hidden="true" className="code-editor pointer-events-none m-0 h-full w-full overflow-hidden whitespace-pre p-4 text-[13px] leading-6 text-[#24292f] dark:text-[#d4d4d4]">
                   {codeLines.map((line, idx) => <div key={idx}>{renderHighlightedLine(line, idx)}{line.length === 0 ? ' ' : null}</div>)}
                 </pre>
                 <label htmlFor="bc-code-editor" className="sr-only">Python FastAPI code editor</label>
@@ -174,7 +217,7 @@ export default function Workspace() {
                   autoCapitalize="off"
                   autoCorrect="off"
                   wrap="off"
-                  className="code-editor absolute inset-0 h-full w-full resize-none overflow-auto whitespace-pre border-0 bg-transparent p-4 text-[13px] leading-6 text-transparent caret-[#000000] selection:bg-[#7a7a7a]/35 focus:outline-none focus:ring-1 focus:ring-inset focus:ring-[#575757] dark:caret-[#e4e4e4]"
+                  className="code-editor absolute inset-0 h-full w-full resize-none overflow-auto whitespace-pre border-0 bg-transparent p-4 text-[13px] leading-6 text-transparent caret-[#0b132b] selection:bg-[#3154bd]/25 focus:outline-none focus:ring-1 focus:ring-inset focus:ring-[#3154bd]/50 dark:caret-[#aeafad] dark:selection:bg-[#264f78]/70"
                 />
               </div>
             </div>
@@ -222,7 +265,7 @@ export default function Workspace() {
                         }`}
                       >
                         <span className="flex min-w-0 items-center gap-2 font-medium">
-                          {res.passed ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#000000] dark:text-[#e4e4e4]" strokeWidth={1.75} aria-hidden="true" /> : <XCircle className="h-3.5 w-3.5 shrink-0 text-[#696969] dark:text-[#7a7a7a]" strokeWidth={1.75} aria-hidden="true" />}
+                          {res.passed ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#16a34a] dark:text-[#4ade80]" strokeWidth={1.9} aria-hidden="true" /> : <XCircle className="h-3.5 w-3.5 shrink-0 text-[#dc2626] dark:text-[#f87171]" strokeWidth={1.9} aria-hidden="true" />}
                           <span className="truncate">Test Case {idx + 1}</span>
                         </span>
                         <Lock className="h-3 w-3 shrink-0 opacity-50" strokeWidth={1.5} aria-hidden="true" />
@@ -233,10 +276,10 @@ export default function Workspace() {
                 {activeTest && (
                   <div className="flex flex-col justify-between gap-4 p-4 md:col-span-7">
                     <div>
-                      <p className="text-[11px] text-[#575757] dark:text-[#7a7a7a]">Assertion</p>
-                      <p className="mt-1 text-[13px] font-medium text-[#000000] dark:text-[#e4e4e4]">{activeTest.name}</p>
+                      <p className="text-[11px] text-[#575757] dark:text-[#8a9bcd]">Assertion</p>
+                      <p className="mt-1 text-[13px] font-medium text-[#0b132b] dark:text-[#e4e4e4]">{activeTest.name}</p>
                       <div className="lg-well mt-3 rounded-lg p-3">
-                        <p className="code-editor text-xs leading-relaxed text-[#000000] dark:text-[#d6d6d6]">{activeTest.detail}</p>
+                        <p className={`code-editor text-xs leading-relaxed ${activeTest.passed ? 'text-[#15803d] dark:text-[#86efac]' : 'text-[#b91c1c] dark:text-[#fca5a5]'}`}>{activeTest.detail}</p>
                       </div>
                     </div>
                     <div className="flex justify-end">

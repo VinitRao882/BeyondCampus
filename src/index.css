@@ -93,6 +93,40 @@
   --color-grey-800: #cacaca;
   --color-grey-900: #e4e4e4;
 
+  /* Supplied card palette scales */
+  --color-prussian_blue: #0b132b;
+  --color-prussian_blue-100: #020409;
+  --color-prussian_blue-200: #050812;
+  --color-prussian_blue-300: #070c1b;
+  --color-prussian_blue-400: #091024;
+  --color-prussian_blue-500: #0b132b;
+  --color-prussian_blue-600: #1e3475;
+  --color-prussian_blue-700: #3154bd;
+  --color-prussian_blue-800: #6f89da;
+  --color-prussian_blue-900: #b7c4ec;
+
+  --color-space_indigo: #1c2541;
+  --color-space_indigo-100: #06070d;
+  --color-space_indigo-200: #0b0f1a;
+  --color-space_indigo-300: #111627;
+  --color-space_indigo-400: #161d33;
+  --color-space_indigo-500: #1c2541;
+  --color-space_indigo-600: #35467b;
+  --color-space_indigo-700: #4f68b4;
+  --color-space_indigo-800: #8a9bcd;
+  --color-space_indigo-900: #c4cde6;
+
+  --color-dusk_blue: #3a506b;
+  --color-dusk_blue-100: #0b1015;
+  --color-dusk_blue-200: #17202a;
+  --color-dusk_blue-300: #222f40;
+  --color-dusk_blue-400: #2e3f55;
+  --color-dusk_blue-500: #3a506b;
+  --color-dusk_blue-600: #517197;
+  --color-dusk_blue-700: #7894b6;
+  --color-dusk_blue-800: #a5b8ce;
+  --color-dusk_blue-900: #d2dbe7;
+
   --font-sans: "IBM Plex Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif;
   --font-display: "Space Grotesk", "Plus Jakarta Sans", system-ui, sans-serif;
   --font-modular: "Plus Jakarta Sans", "IBM Plex Sans", system-ui, sans-serif;
@@ -353,36 +387,38 @@ html.dark .lg-divider {
 
 .lg-card,
 .bc-dash-card {
-  background-color: #ffffff;
-  border: 1px solid #bcbcbc;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  background: linear-gradient(160deg, #ffffff 0%, #eef2f7 100%);
+  border: 1px solid #a5b8ce;
+  box-shadow: 0 2px 6px -2px rgba(11, 19, 43, 0.1);
 }
 
 .lg-card:hover,
 .bc-dash-card:hover {
-  border-color: #7a7a7a;
+  border-color: #517197;
 }
 
 html.dark .lg-card,
 html.dark .bc-dash-card {
-  background-color: #111111;
-  border: 1px solid #232323;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  background: linear-gradient(160deg, #1c2541 0%, #0b132b 100%);
+  border: 1px solid #3a506b;
+  box-shadow:
+    inset 0 1px 0 rgba(183, 196, 236, 0.14),
+    0 10px 26px -16px rgba(2, 4, 9, 0.9);
 }
 
 html.dark .lg-card:hover,
 html.dark .bc-dash-card:hover {
-  border-color: #464646;
+  border-color: #517197;
 }
 
 .lg-well {
-  background-color: #e1e1e1;
-  border: 1px solid #c3c3c3;
+  background-color: rgba(210, 219, 231, 0.55);
+  border: 1px solid #a5b8ce;
 }
 
 html.dark .lg-well {
-  background-color: #0b0b0b;
-  border: 1px solid #232323;
+  background-color: #070c1b;
+  border: 1px solid #1c2541;
 }
 
 .lg-input {
