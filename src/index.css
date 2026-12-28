@@ -555,16 +555,19 @@ html.dark .bc-bg-grid-active {
 
 .bc-deck-slot {
   transition:
-    transform 380ms var(--ease-ui),
-    opacity 280ms var(--ease-ui);
+    transform 360ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 260ms var(--ease-ui);
   transform-origin: center bottom;
+  backface-visibility: hidden;
+  will-change: transform;
 }
 
 .bc-deck-card {
+  backface-visibility: hidden;
+  outline: 1px solid transparent;
   transition:
-    border-color 180ms var(--ease-ui),
-    box-shadow 220ms var(--ease-ui),
-    background-color 180ms var(--ease-ui);
+    border-color 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 260ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes bc-enter {

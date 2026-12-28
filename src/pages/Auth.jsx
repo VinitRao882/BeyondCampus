@@ -222,10 +222,10 @@ export default function Auth({ defaultMode = 'signup' }) {
                     disabled={disabledInSignup}
                     onClick={() => setRole(id)}
                     aria-pressed={selected}
-                    className={`flex flex-col items-start rounded-xl border p-3.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                    className={`flex flex-col items-start rounded-xl border p-3.5 text-left transition-[border-color,background-color] duration-150 disabled:cursor-not-allowed disabled:opacity-45 ${
                       selected
-                        ? 'border-[#eb5e28] bg-[#fbdfd4]/55 dark:border-[#eb5e28] dark:bg-[#321205]/70'
-                        : 'border-[#e0dcd4] bg-[#fffefc] hover:border-[#ccc5b9] hover:bg-[#f5f3f1] dark:border-[#34312e] dark:bg-[#161615] dark:hover:border-[#6a655e]'
+                        ? 'border-[#eb5e28] bg-[#fbdfd4] dark:border-[#ef7f53] dark:bg-[#2c150b]'
+                        : 'border-[#e0dcd4] bg-[#fffefc] hover:border-[#ccc5b9] hover:bg-[#f5f3f1] dark:border-[#34312e] dark:bg-[#161615] dark:hover:border-[#6a655e] dark:hover:bg-[#1f1e1c]'
                     }`}
                   >
                     <div className="flex w-full items-center justify-between gap-2">
