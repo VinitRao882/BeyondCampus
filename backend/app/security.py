@@ -40,11 +40,11 @@ def create_proof_token(claims: dict[str, Any], secret: str) -> dict[str, Any]:
     header_part = _b64url_encode(json.dumps(header, separators=(",", ":")).encode("utf-8"))
     payload_part = _b64url_encode(json.dumps(claims, separators=(",", ":")).encode("utf-8"))
     signing_input = f"{header_part}.{payload_part}"
-    signature = hmac.new(
+    signature = _b64url_encode(hmac.new(
         secret.encode("utf-8"),
         signing_input.encode("utf-8"),
         hashlib.sha256,
-    ).hexdigest()
+    ).digest())
     return {
         "token": f"{signing_input}.{signature}",
         "header": header,
@@ -63,13 +63,13 @@ def verify_proof_token(token: str, secret: str) -> dict[str, Any]:
         return {"valid": False, "reason": "Token must have 3 JWS segments (header.payload.signature)"}
 
     header_part, payload_part, provided_sig = parts
-    expected_sig = hmac.new(
+    expected_sig = _b64url_encode(hmac.new(
         secret.encode("utf-8"),
         f"{header_part}.{payload_part}".encode("utf-8"),
         hashlib.sha256,
-    ).hexdigest()
+    ).digest())
 
-    if not hmac.compare_digest(provided_sig, expected_sig):
+    if not provided_sig.isascii() or not hmac.compare_digest(provided_sig, expected_sig):
         return {"valid": False, "reason": "Signature mismatch — payload was altered"}
 
     try:
@@ -78,4 +78,6 @@ def verify_proof_token(token: str, secret: str) -> dict[str, Any]:
     except Exception:
         return {"valid": False, "reason": "Malformed JSON in token payload"}
 
+    if not isinstance(header, dict) or header.get("alg") != "HS256" or not isinstance(claims, dict):
+        return {"valid": False, "reason": "Invalid proof header or claims"}
     return {"valid": True, "header": header, "claims": claims}

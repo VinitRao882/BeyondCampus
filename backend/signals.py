@@ -91,11 +91,7 @@ def analyze_telemetry(
     paste_count = len(paste_lengths)
     total_paste_chars = sum(paste_lengths)
     max_paste_chars = max(paste_lengths) if paste_lengths else 0
-    flagged_pastes = int(
-        logs.get("flaggedPastes")
-        if logs.get("flaggedPastes") is not None
-        else sum(1 for ch in paste_lengths if ch > PASTE_FLAG_THRESHOLD)
-    )
+    flagged_pastes = max(int(logs.get("flaggedPastes") or 0), sum(1 for ch in paste_lengths if ch > PASTE_FLAG_THRESHOLD))
 
     tab_switch_level = (
         "high" if tab_switches >= 6 else "moderate" if tab_switches >= 3 else "low"
@@ -207,13 +203,12 @@ def generate_skill_and_trust_signals(
     elif cadence.get("tabSwitchLevel") == "moderate":
         trust_score -= 5
 
-    # Blind fairness rule: strong live defense can clear an integrity flag.
+    # Strong defense supports human review of an integrity flag.
     cleared_by_defense = False
     if defense_score is not None and defense_score >= 75 and flags:
-        trust_score = min(100, trust_score + 20)
-        cleared_by_defense = True
+        # Strong defense is advisory, not a clearance.
         reasons = reasons + [
-            f"Strong live defense ({defense_score}/100) supports clearing process flag for review."
+            f"Strong live defense ({defense_score}/100) supports human review of the process flag."
         ]
 
     trust_score = max(0, min(100, trust_score))
@@ -221,7 +216,7 @@ def generate_skill_and_trust_signals(
     if cleared_by_defense:
         status = "cleared"
         recommendation = "Cleared after live defense"
-    elif trust_score < 80 or "multiple_paste_bursts" in flags or "large_paste_burst" in flags:
+    elif trust_score < 80 or "paste_burst_gt_40" in flags or "multiple_paste_bursts" in flags or "large_paste_burst" in flags:
         status = "flagged"
         recommendation = "Send to Reviewer Console"
     else:

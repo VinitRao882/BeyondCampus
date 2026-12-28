@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import { ShieldCheck, AlertTriangle, CheckCircle2, Lock, RotateCcw } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { USE_MOCK_API } from '../../services/api';
+import { canReview, isReviewer, assessmentSource } from '../../services/workflowRules';
 import { useI18n } from '../../hooks/useI18n';
 import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
 import EvidenceBadge from '../../components/EvidenceBadge';
@@ -8,6 +11,8 @@ import ScoreRing from '../../components/ScoreRing';
 export default function Console() {
   const { t, l } = useI18n();
   const r = t.reviewer;
+  const { role } = useAuth();
+  const [error, setError] = useState('');
   const {
     candidates,
     shortlistCutoff: cutoff,
@@ -19,9 +24,11 @@ export default function Console() {
 
   const activeCandidate = candidates.find((c) => c.id === selectedId) || candidates[0] || null;
   const activeStatus = activeCandidate ? activeCandidate.evidenceStatus : 'verified';
-  const handleDecision = (candidateId, status) => {
-    if (scoresLocked) return;
-    updateReviewerDecision(candidateId, status, activeCandidate?.reviewerDecision?.note || '');
+  const handleDecision = async (candidateId, status) => {
+    if (!canReview(role, scoresLocked)) return;
+    setError('');
+    try { await updateReviewerDecision(candidateId, status, ''); }
+    catch (err) { setError(err.message); }
   };
 
   const flaggedCount = candidates.filter((c) => c.evidenceStatus === 'flagged').length;
@@ -43,14 +50,15 @@ export default function Console() {
           <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">{r.subtitle}</p>
         </div>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={resetDemoWorkflow} className="lg-pill inline-flex h-8 items-center gap-1.5 px-3 text-[11px] font-medium">
+          {isReviewer(role) && USE_MOCK_API && <button type="button" onClick={() => { if (window.confirm("Reset all demo candidates and submissions?")) resetDemoWorkflow().catch(err => setError(err.message)); }} className="lg-pill inline-flex h-8 items-center gap-1.5 px-3 text-[11px] font-medium">
             <RotateCcw className="h-3 w-3" aria-hidden="true" />
             <span>{r.resetBtn}</span>
-          </button>
+          </button>}
           <span className="lg-well font-mono-tabular rounded-full px-3 py-1 text-[11px] font-medium text-[#343434] dark:text-[#a7a7a7]">{r.cutoffLabel} {cutoff}</span>
         </div>
       </div>
 
+      {error && <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}
       <section className="bc-enter mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
         {kpis.map((k) => (
           <div key={k.label} className="bc-dash-card rounded-xl p-5">
@@ -88,7 +96,7 @@ export default function Console() {
                       <EvidenceBadge status={status} />
                     </div>
                     <p className="font-mono-tabular mt-1.5 text-[12px] text-[#464646] dark:text-[#8f8f8f]">
-                      {c.testsPassed}/{c.testsTotal} {r.testsUnit} · {c.rubricScore}/100 · {r.maxPasteShort} {c.telemetry.maxPasteLength}c
+                      {c.testsPassed}/{c.testsTotal} {r.testsUnit} · {c.rubricScore}/100 · {r.maxPasteShort} {c.telemetry.maxPasteLength}c · {assessmentSource(c, USE_MOCK_API)}
                     </p>
                   </button>
                 </li>
@@ -153,9 +161,9 @@ export default function Console() {
             <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#e0dcd4] pt-4 dark:border-[#34312e]">
               <span className="inline-flex items-center gap-1.5 text-[11px] text-[#575757] dark:text-[#7a7a7a]">
                 {scoresLocked && <Lock className="h-3 w-3 text-[#ca4713]" aria-hidden="true" />}
-                <span>{scoresLocked ? r.lockedReveal : r.syncedOverride}</span>
+                <span>{!isReviewer(role) ? "Read-only · Reviewer approval required" : scoresLocked ? r.lockedReveal : r.syncedOverride}</span>
               </span>
-              <div className="flex flex-wrap items-center gap-2">
+              {isReviewer(role) && <div className="flex flex-wrap items-center gap-2">
                 <button type="button" disabled={scoresLocked} onClick={() => handleDecision(activeCandidate.id, 'cleared')} className="lg-pill-sky inline-flex h-8 items-center gap-1.5 px-3.5 text-xs font-semibold disabled:opacity-45">
                   <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
                   <span>{r.clearFlag}</span>
@@ -168,7 +176,7 @@ export default function Console() {
                   <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
                   <span>{r.markVerified}</span>
                 </button>
-              </div>
+              </div>}
             </div>
           </section>
         )}

@@ -18,7 +18,6 @@ import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
 import {
   evaluateVivaAnswers,
   generateVivaQuestions,
-  loadAssessmentSession,
 } from '../../services/api';
 import { redactPII } from '../../services/proof';
 import StepRail from '../../components/StepRail';
@@ -33,7 +32,7 @@ const SpeechRecognitionAPI =
 export default function LiveViva() {
   const { lang, t, l } = useI18n();
   const { liveSession, submitVivaDefense } = useBeyondCampus();
-  const [session] = useState(() => loadAssessmentSession());
+  const session = liveSession;
   const [questions, setQuestions] = useState([]);
   const [activeQuestionIdx, setActiveQuestionIdx] = useState(0);
   const [answers, setAnswers] = useState(() => liveSession.vivaAnswers || {});
@@ -41,11 +40,12 @@ export default function LiveViva() {
   const [loadingQuestions, setLoadingQuestions] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [evaluation, setEvaluation] = useState(
-    () => loadAssessmentSession().vivaResult || null
+    () => liveSession.vivaResult || null
   );
   const [listeningId, setListeningId] = useState(null);
   const recognitionRef = useRef(null);
   const historyRef = useRef([]);
+  const [submitError, setSubmitError] = useState('');
 
   const loadQuestions = useCallback(async ({ isRegenerate = false } = {}) => {
     setLoadingQuestions(true);
@@ -127,9 +127,11 @@ export default function LiveViva() {
 
   const handleSubmitDefense = async () => {
     if (submitting || questions.length === 0) return;
+    if (!liveSession.testReport?.submissionId) { setSubmitError('Run the coding assessment before submitting your viva.'); return; }
     recognitionRef.current?.stop();
     setListeningId(null);
     setSubmitting(true);
+    setSubmitError('');
     try {
       const redactedAnswers = Object.fromEntries(
         Object.entries(answers).map(([k, v]) => [k, redactPII(v)])
@@ -144,8 +146,10 @@ export default function LiveViva() {
         answers: redactedAnswers,
         lang,
       });
-      setEvaluation(result);
-      await submitVivaDefense({ answers: redactedAnswers, durationUsed: 60 });
+      const canonical = await submitVivaDefense({ answers: redactedAnswers, durationUsed: 60, evaluation: result });
+      setEvaluation(canonical);
+    } catch (error) {
+      setSubmitError(error.message || 'Viva submission failed. Please retry.');
     } finally {
       setSubmitting(false);
     }
@@ -320,6 +324,7 @@ export default function LiveViva() {
             </div>
           ) : null}
 
+          {submitError && <p role="alert" className="mt-4 text-sm text-red-600">{submitError}</p>}
           <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-[#e0dcd4] pt-4 dark:border-[#34312e]">
             <Link to="/candidate/workspace" className="lg-pill inline-flex h-8 items-center gap-1.5 px-4 text-xs font-medium">
               <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
@@ -357,7 +362,7 @@ export default function LiveViva() {
                 <div className="min-w-0 flex-1">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-[#eb5e28]">
                     {l(evaluation.defenseRating)} ·{' '}
-                    {evaluation.engine === 'gemini' ? `Gemini AI (${evaluation.model})` : lang === 'hi' ? 'लोकल मूल्यांकन फ़ॉलबैक' : 'Local Evaluator Fallback'}
+                    {evaluation.engine === 'server-rubric' ? 'Server rubric (not Gemini)' : evaluation.engine === 'gemini' ? `Gemini AI (${evaluation.model})` : lang === 'hi' ? 'लोकल मूल्यांकन फ़ॉलबैक' : 'Local Evaluator Fallback'}
                   </p>
                   <p className="mt-1 text-xs leading-relaxed text-[#252422] dark:text-[#e4e4e4]">
                     {evaluation.vivaSummary}

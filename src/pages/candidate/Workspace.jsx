@@ -1,11 +1,13 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Play, RotateCcw, Lightbulb, CheckCircle2, XCircle, Loader2, Clock, Lock } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { accountKey } from '../../services/workflowRules';
 import { useI18n } from '../../hooks/useI18n';
 import { useTelemetry } from '../../hooks/useTelemetry';
 import { useOfflineSync } from '../../hooks/useOfflineSync';
 import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
-import { fetchTaskBrief, runHiddenTests, fetchBackendHealth } from '../../services/api';
+import { fetchTaskBrief, runHiddenTests, fetchBackendHealth, USE_MOCK_API } from '../../services/api';
 import EvidenceBadge from '../../components/EvidenceBadge';
 import StepRail from '../../components/StepRail';
 
@@ -72,12 +74,14 @@ function renderHighlightedLine(line, lineIndex) {
 
 export default function Workspace() {
   const { lang, t, l } = useI18n();
-  const { recordTestSubmission } = useBeyondCampus();
+  const { recordTestSubmission, liveSession } = useBeyondCampus();
+  const { session } = useAuth();
   const [task, setTask] = useState(null);
   const [code, setCode] = useState('');
   const [showHint, setShowHint] = useState(false);
   const [running, setRunning] = useState(false);
-  const [testReport, setTestReport] = useState(null);
+  const [testReport, setTestReport] = useState(liveSession.testReport);
+  const [runError, setRunError] = useState('');
   const [selectedTestId, setSelectedTestId] = useState(null);
   const [backendHealth, setBackendHealth] = useState(null);
   const highlightRef = useRef(null);
@@ -91,7 +95,7 @@ export default function Workspace() {
   }, [hydrate]);
 
   const { isOnline, syncStatus, lastSavedAt, restoredFromCache, saveNow } = useOfflineSync({
-    taskId: task?.id, code, telemetryLogs, onRestore: handleRestore,
+    taskId: task?.id ? accountKey(session) + ':' + task.id : null, code, telemetryLogs, onRestore: handleRestore,
   });
 
   useEffect(() => {
@@ -127,13 +131,14 @@ export default function Workspace() {
   const handleRunAndSubmit = async () => {
     if (!task || running) return;
     setRunning(true);
+    setRunError('');
     try {
       await saveNow();
       const report = await runHiddenTests({ taskId: task.id, code, telemetryLogs });
       setTestReport(report);
       setSelectedTestId(report.results?.[0]?.id ?? null);
-      recordTestSubmission(report, telemetryLogs);
-    } finally { setRunning(false); }
+      recordTestSubmission(report, telemetryLogs, code);
+    } catch (err) { setRunError(err.message || "Assessment failed. Please retry."); } finally { setRunning(false); }
   };
 
   const handleEditorKeyDown = (e) => {
@@ -165,7 +170,7 @@ export default function Workspace() {
   }
 
   const syncLabel = syncStatus === 'saving' ? t.status.saving : isOnline ? t.status.online : t.status.savedLocal;
-  const trustStatus = testReport?.trustSignals?.status || (telemetryLogs.flaggedPastes > 0 ? 'flagged' : 'verified');
+  const trustStatus = testReport?.trustSignal || (telemetryLogs.flaggedPastes > 0 ? 'flagged' : null);
   const activeTest = testReport?.results?.find((r) => r.id === selectedTestId) || testReport?.results?.[0] || null;
   const activeWeight = activeTest ? (testReport?.scoreBreakdown || []).find((b) => b.id === activeTest.id) : null;
   const cadencePct = Math.min(100, (telemetryLogs.editsInWindow / 60) * 100);
@@ -207,14 +212,14 @@ export default function Workspace() {
               />
               {backendHealth.ok
                 ? `API Live · AI ${backendHealth.ai?.configured ? 'On' : 'Fallback'}`
-                : 'API Offline (Mock)'}
+                : (USE_MOCK_API ? 'API Offline (Mock)' : 'API Offline — retry')}
             </span>
           )}
           <span className="lg-well font-mono-tabular inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-medium text-[#343434] dark:text-[#a7a7a7]">
             <Clock className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
             {task.durationMinutes} {t.workspace.minUnit}
           </span>
-          <EvidenceBadge status={trustStatus} />
+          {trustStatus ? <EvidenceBadge status={trustStatus} /> : <span className="text-xs">Assessment pending</span>}
         </div>
       </div>
 
@@ -320,6 +325,7 @@ export default function Workspace() {
               )}
             </div>
 
+            {runError && <p role="alert" className="p-3 text-sm text-red-600">{runError}</p>}
             {testReport?.fallbackReason && (
               <div className="border-b border-[#f39f7e]/70 bg-[#fbdfd4]/45 px-4 py-2 text-[11px] text-[#652309] dark:border-[#652309] dark:bg-[#321205]/45 dark:text-[#f7bfa9]">
                 Judge0 was unavailable ({testReport.fallbackReason}). Ran{' '}

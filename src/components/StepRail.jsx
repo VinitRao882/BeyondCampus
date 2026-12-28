@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Check } from 'lucide-react';
+import { useBeyondCampus } from '../hooks/useBeyondCampusState';
+import { assessmentProgress } from '../services/workflowRules';
 import { useI18n } from '../hooks/useI18n';
 
 const STEPS = [
@@ -12,7 +14,9 @@ const STEPS = [
 export default function StepRail({ current }) {
   const { t } = useI18n();
   const activeIdx = Math.max(0, STEPS.findIndex((s) => s.key === current));
-  const progressPct = (activeIdx / (STEPS.length - 1)) * 100;
+  const { liveSession } = useBeyondCampus();
+  const completed = assessmentProgress(liveSession);
+  const progressPct = Math.min(completed.filter(Boolean).length, STEPS.length - 1) / (STEPS.length - 1) * 100;
 
   return (
     <nav aria-label="Candidate assessment progress" className="lg-card mb-5 rounded-xl px-5 py-3.5">
@@ -25,7 +29,7 @@ export default function StepRail({ current }) {
         />
 
         {STEPS.map((step, idx) => {
-          const isComplete = idx < activeIdx;
+          const isComplete = completed[idx];
           const isActive = idx === activeIdx;
           return (
             <Link

@@ -65,6 +65,9 @@ create table if not exists public.submissions (
   created_at timestamptz not null default now()
 );
 
+-- Existing projects also need this additive migration.
+alter table public.submissions add column if not exists viva_result jsonb;
+
 -- 5. Singleton Reveal Gate State
 create table if not exists public.reveal_state (
   id int primary key default 1 check (id = 1),
@@ -95,7 +98,7 @@ drop policy if exists "Public read tasks" on public.tasks;
 create policy "Public read tasks" on public.tasks for select using (true);
 
 drop policy if exists "Public read blind candidates" on public.candidates_blind;
-create policy "Public read blind candidates" on public.candidates_blind for select using (true);
+-- Blind evidence is read through the authorized API, not directly by anon/authenticated.
 
 -- Explicitly deny anon access to candidate_identities; FastAPI uses service_role ONLY after Reveal Gate unlock.
 drop policy if exists "Deny anon identity read" on public.candidate_identities;
@@ -119,29 +122,19 @@ create policy "Users view own profile"
   to authenticated
   using ((select auth.uid()) = id);
 
--- Allow 'candidate' and 'recruiter' self-registration; elevated admin/reviewer roles are assigned server-side only.
+-- Public self-registration ALWAYS creates 'candidate' only; recruiter and admin/reviewer roles require server-side admin provisioning.
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
 security definer
 set search_path = ''
 as $$
-declare
-  assigned_role text;
 begin
-  assigned_role := case
-    when new.raw_user_meta_data->>'requested_role' = 'recruiter' then 'recruiter'
-    else 'candidate'
-  end;
-
   insert into public.profiles (id, role, anonymous_code)
   values (
     new.id,
-    assigned_role,
-    case
-      when assigned_role = 'candidate' then 'BC-' || upper(substr(replace(new.id::text, '-', ''), 1, 6))
-      else null
-    end
+    'candidate',
+    'BC-' || upper(substr(replace(new.id::text, '-', ''), 1, 6))
   )
   on conflict (id) do nothing;
   return new;

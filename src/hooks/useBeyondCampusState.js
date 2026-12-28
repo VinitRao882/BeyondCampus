@@ -14,15 +14,18 @@ import {
   fetchWorkflowState,
   lockScoresApi,
   publishLiveCandidateApi,
-  resetDemoApi,
   revealIdentitiesApi,
+  relockIdentitiesApi,
   submitVivaApi,
   updateCutoffApi,
   updateReviewerDecisionApi,
 } from '../services/api';
 import { createSkillProofToken, redactPII } from '../services/proof';
+import { accountKey, canReview, isReviewer, demoClaims, demoIdentity, relockState } from '../services/workflowRules';
+import { useAuth } from '../context/AuthContext';
 
-const STATE_STORAGE_KEY = 'beyondcampus:workflow:v1';
+const STATE_STORAGE_KEY = 'beyondcampus:workflow:v2';
+const LIVE_PREFIX = 'beyondcampus:assessment:v2:';
 
 function cloneInitialCandidates() {
   return CANDIDATES.map((c) => ({
@@ -34,9 +37,9 @@ function cloneInitialCandidates() {
   }));
 }
 
-function buildDefaultState() {
+function buildDefaultState(candidateId = null) {
   return {
-    candidates: cloneInitialCandidates(),
+    candidates: USE_MOCK_API ? cloneInitialCandidates() : [],
     shortlistCutoff: SHORTLIST_CUTOFF,
     scoresLocked: false,
     lockedAt: null,
@@ -44,7 +47,9 @@ function buildDefaultState() {
     revealedAt: null,
     auditLog: [],
     liveSession: {
-      candidateId: 'BC-104',
+      candidateId,
+      code: '',
+      vivaResult: null,
       testReport: null,
       telemetryLogs: null,
       vivaAnswers: {},
@@ -59,25 +64,15 @@ function buildDefaultState() {
   };
 }
 
-function loadInitialState() {
+function loadInitialState(session) {
+  const fresh = buildDefaultState(session?.role === 'candidate' ? session.id : null);
   try {
-    const raw = localStorage.getItem(STATE_STORAGE_KEY);
-    if (!raw) return buildDefaultState();
-    const parsed = JSON.parse(raw);
-    if (!parsed || !Array.isArray(parsed.candidates)) {
-      return buildDefaultState();
-    }
-    return {
-      ...buildDefaultState(),
-      ...parsed,
-      liveSession: {
-        ...buildDefaultState().liveSession,
-        ...(parsed.liveSession || {}),
-      },
-    };
-  } catch {
-    return buildDefaultState();
-  }
+    const cohort = USE_MOCK_API ? JSON.parse(localStorage.getItem(STATE_STORAGE_KEY) || 'null') : null;
+    const owner = accountKey(session);
+    const saved = owner ? JSON.parse(localStorage.getItem(LIVE_PREFIX + owner) || 'null') : null;
+    return { ...fresh, ...(cohort || {}), liveSession: saved?.candidateId === fresh.liveSession.candidateId
+      ? { ...fresh.liveSession, ...saved } : fresh.liveSession };
+  } catch { return fresh; }
 }
 
 function evaluateVivaAnswers(answers = {}) {
@@ -103,7 +98,7 @@ function evaluateVivaAnswers(answers = {}) {
 
 function recomputeDecisionLabel(candidate, cutoff) {
   if (candidate.evidenceStatus === 'flagged') {
-    return 'Flag upheld; disqualified';
+    return 'Flagged — human review required';
   }
   const qualifies = candidate.rubricScore >= cutoff;
   if (candidate.evidenceStatus === 'cleared') {
@@ -115,10 +110,14 @@ function recomputeDecisionLabel(candidate, cutoff) {
 const BeyondCampusContext = createContext(null);
 
 export function BeyondCampusProvider({ children }) {
-  const [state, setState] = useState(loadInitialState);
+  const { session } = useAuth();
+  return createElement(WorkflowProvider, { key: session ? session.role + ':' + (accountKey(session) || session.id) : 'signed-out', session }, children);
+}
+function WorkflowProvider({ children, session }) {
+  const [state, setState] = useState(() => loadInitialState(session));
 
   useEffect(() => {
-    if (USE_MOCK_API) return undefined;
+    if (USE_MOCK_API || !session?.accessToken) return undefined;
     let active = true;
     fetchWorkflowState()
       .then((remote) => {
@@ -140,179 +139,114 @@ export function BeyondCampusProvider({ children }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [session?.accessToken]);
 
   useEffect(() => {
     try {
-      localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(state));
+      const { liveSession, ...cohort } = state;
+      if (USE_MOCK_API) localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(cohort));
+      const owner = accountKey(session);
+      if (owner) localStorage.setItem(LIVE_PREFIX + owner, JSON.stringify(liveSession));
     } catch {
       // Ignore quota/private-mode storage errors
     }
-  }, [state]);
+  }, [state, session]);
 
-  const recordTestSubmission = useCallback((testReport, telemetryLogs) => {
+  const recordTestSubmission = useCallback((testReport, telemetryLogs, code) => {
     setState((prev) => ({
       ...prev,
       liveSession: {
         ...prev.liveSession,
         testReport,
+        code,
+        vivaResult: null,
         telemetryLogs,
+        vivaAnswers: {},
+        vivaCompletedAt: null,
+        vivaScore: 0,
+        defenseRating: 'Pending defense',
+        proofToken: null,
+        proofClaims: null,
+        publishedToReview: false,
       },
     }));
   }, []);
 
-  const submitVivaDefense = useCallback(async ({ answers, durationUsed }) => {
+  const submitVivaDefense = useCallback(async ({ answers, durationUsed, evaluation }) => {
+    if (session?.role !== 'candidate') throw new Error('Candidate access required.');
+    const report = state.liveSession.testReport;
+    if (!report?.submissionId) throw new Error('Run the coding assessment before submitting your viva.');
     const redactedAnswers = Object.fromEntries(
       Object.entries(answers || {}).map(([qid, text]) => [qid, redactPII(text)])
     );
-    const { vivaScore, defenseRating } = evaluateVivaAnswers(redactedAnswers);
     const completedAt = new Date().toISOString();
-
-    let createdProof = null;
+    let result;
+    if (!USE_MOCK_API) {
+      // A failed server request must never create a locally verified credential.
+      result = await submitVivaApi({
+        submissionId: report.submissionId,
+        answers: redactedAnswers,
+        durationUsed,
+      });
+    } else {
+      const { vivaScore, defenseRating } = evaluateVivaAnswers(redactedAnswers);
+      const claims = demoClaims({ candidateId: state.liveSession.candidateId, report, vivaScore, defenseRating, issuedAt: completedAt });
+      result = { ...await createSkillProofToken(claims), vivaScore, defenseRating, redactedAnswers };
+    }
+    const canonicalEvaluation = { ...evaluation, engine: USE_MOCK_API ? 'local-fallback' : 'server-rubric',
+      codingScore: result.claims.codingScore, defenseScore: result.claims.defenseScore,
+      combinedRubricScore: result.claims.rubricScore, defenseRating: result.defenseRating,
+      vivaSummary: 'Assessment rubric: 70% coding + 30% defense. ' + (USE_MOCK_API ? 'Simulated local evaluation.' : 'Server rubric evaluation.'),
+      trustSignals: { ...evaluation?.trustSignals, status: result.claims.evidenceStatus, clearedByDefense: false,
+        reviewRecommendation: result.claims.evidenceStatus === 'flagged' ? 'Pending human review' : 'No integrity flag detected' } };
     setState((prev) => {
-      const testReport = prev.liveSession.testReport;
-      const passedCount = testReport?.passedCount ?? 0;
-      const totalCount = testReport?.totalCount ?? 5;
-      const rubricScore = computeRubricScore({ passedCount, totalCount, vivaScore });
-      const flaggedPastes = prev.liveSession.telemetryLogs?.flaggedPastes || 0;
-      const evidenceStatus = flaggedPastes > 0 ? 'flagged' : 'verified';
-
-      const claims = {
-        sub: prev.liveSession.candidateId,
-        taskId: testReport?.taskId || 'task-fastapi-001',
-        testsPassed: passedCount,
-        testsTotal: totalCount,
-        rubricScore,
-        defenseRating,
-        evidenceStatus,
-        issuedAt: completedAt,
-        issuer: 'beyondcampus.cryptora.dev',
-      };
-
-      // Persist synchronously first; async token generation updates immediately below
-      createdProof = claims;
+      if (prev.liveSession.testReport?.submissionId !== report.submissionId) return prev;
       return {
         ...prev,
         liveSession: {
           ...prev.liveSession,
-          vivaAnswers: redactedAnswers,
+          candidateId: result.claims.sub,
+          vivaAnswers: result.redactedAnswers,
+          vivaResult: canonicalEvaluation,
           vivaCompletedAt: completedAt,
           vivaDurationUsed: durationUsed,
-          vivaScore,
-          defenseRating,
-          proofClaims: claims,
+          vivaScore: result.vivaScore,
+          defenseRating: result.defenseRating,
+          proofToken: result.token,
+          proofClaims: result.claims,
+          publishedToReview: false,
         },
       };
     });
-
-    if (createdProof) {
-      if (!USE_MOCK_API) {
-        try {
-          const remote = await submitVivaApi({
-            candidateId: createdProof.sub,
-            taskId: createdProof.taskId,
-            submissionId: state.liveSession.testReport?.submissionId || null,
-            answers,
-            durationUsed,
-            passedCount: createdProof.testsPassed,
-            totalCount: createdProof.testsTotal,
-            flaggedPastes: createdProof.evidenceStatus === 'flagged' ? 1 : 0,
-          });
-          if (remote) {
-            setState((prev) => ({
-              ...prev,
-              liveSession: {
-                ...prev.liveSession,
-                vivaAnswers: remote.redactedAnswers,
-                vivaScore: remote.vivaScore,
-                defenseRating: remote.defenseRating,
-                proofToken: remote.token,
-                proofClaims: remote.claims,
-              },
-            }));
-            return { token: remote.token, claims: remote.claims };
-          }
-        } catch {
-          // Fall back to local Web Crypto signing if backend is offline
-        }
-      }
-      const { token, claims } = await createSkillProofToken(createdProof);
-      setState((prev) => ({
-        ...prev,
-        liveSession: {
-          ...prev.liveSession,
-          proofToken: token,
-          proofClaims: claims,
-        },
-      }));
-      return { token, claims };
-    }
-    return null;
-  }, []);
+    return canonicalEvaluation;
+  }, [state.liveSession, session]);
 
   const ensureProofCard = useCallback(async () => {
     const current = state.liveSession;
-    if (current.proofToken && current.proofClaims) {
+    if (current.proofToken && current.proofClaims?.submissionId === current.testReport?.submissionId
+        && (USE_MOCK_API || !current.proofClaims?.simulated)) {
       return { token: current.proofToken, claims: current.proofClaims };
     }
-    const passedCount = current.testReport?.passedCount ?? 5;
-    const totalCount = current.testReport?.totalCount ?? 5;
-    const rubricScore =
-      current.proofClaims?.rubricScore ??
-      computeRubricScore({
-        passedCount,
-        totalCount,
-        vivaScore: current.vivaScore || 26,
-      });
-
-    const claims = {
-      sub: current.candidateId,
-      taskId: current.testReport?.taskId || 'task-fastapi-001',
-      testsPassed: passedCount,
-      testsTotal: totalCount,
-      rubricScore,
-      defenseRating: current.vivaCompletedAt ? current.defenseRating : 'Verified sample defense',
-      evidenceStatus:
-        (current.telemetryLogs?.flaggedPastes || 0) > 0 ? 'flagged' : 'verified',
-      issuedAt: current.vivaCompletedAt || new Date().toISOString(),
-      issuer: 'beyondcampus.cryptora.dev',
-    };
-
-    const { token } = await createSkillProofToken(claims);
-    setState((prev) => ({
-      ...prev,
-      liveSession: {
-        ...prev.liveSession,
-        proofToken: token,
-        proofClaims: claims,
-      },
-    }));
-    return { token, claims };
+    return null;
   }, [state.liveSession]);
 
-  const publishLiveCandidate = useCallback(() => {
+  const publishLiveCandidate = useCallback(async () => {
+    if (session?.role !== 'candidate' || state.scoresLocked) throw new Error('Publishing is not allowed.');
+    const { liveSession } = state;
+    if (!liveSession.proofToken || !liveSession.testReport?.submissionId || liveSession.proofClaims?.submissionId !== liveSession.testReport.submissionId) {
+      throw new Error('Complete the assessment and viva before publishing.');
+    }
+    if (state.candidates.find(c => c.id === liveSession.candidateId)?.reviewerDecision?.humanReviewed) throw new Error("A human reviewer has already decided this assessment.");
     if (!USE_MOCK_API) {
-      const { liveSession } = state;
-      publishLiveCandidateApi({
-        candidateId: liveSession.candidateId,
-        taskId: liveSession.testReport?.taskId || 'task-fastapi-001',
-        passedCount: liveSession.testReport?.passedCount ?? 0,
-        totalCount: liveSession.testReport?.totalCount ?? 5,
-        vivaScore: liveSession.vivaScore,
-        defenseRating: liveSession.defenseRating,
-        answers: liveSession.vivaAnswers || {},
-        telemetryLogs: liveSession.telemetryLogs || {},
-      })
-        .then(() => fetchWorkflowState())
-        .then((remote) => {
-          if (!remote) return;
-          setState((prev) => ({
-            ...prev,
-            candidates: remote.candidates || prev.candidates,
-            auditLog: remote.auditLog || prev.auditLog,
-          }));
-        })
-        .catch(() => {});
+      await publishLiveCandidateApi({ submissionId: liveSession.testReport.submissionId });
+      const remote = await fetchWorkflowState();
+      setState((prev) => ({
+        ...prev,
+        candidates: remote?.candidates || prev.candidates,
+        auditLog: remote?.auditLog || prev.auditLog,
+        liveSession: { ...prev.liveSession, publishedToReview: true },
+      }));
+      return;
     }
     setState((prev) => {
       if (prev.scoresLocked) return prev;
@@ -326,12 +260,11 @@ export function BeyondCampusProvider({ children }) {
           totalCount,
           vivaScore: liveSession.vivaScore,
         });
-      const flaggedPastes = liveSession.telemetryLogs?.flaggedPastes || 0;
-      const evidenceStatus = flaggedPastes > 0 ? 'flagged' : 'verified';
+      const evidenceStatus = liveSession.proofClaims.evidenceStatus;
 
       const newCandidate = {
         id: liveSession.candidateId,
-        label: 'Candidate D (Live)',
+        label: 'Candidate (' + liveSession.candidateId + ') · Simulated',
         taskId: liveSession.testReport?.taskId || 'task-fastapi-001',
         testsPassed: passedCount,
         testsTotal: totalCount,
@@ -351,7 +284,7 @@ export function BeyondCampusProvider({ children }) {
           tabSwitches: liveSession.telemetryLogs?.tabSwitches || 0,
           editCadence: (liveSession.telemetryLogs?.windowHistory || []).map((w) => w.count),
           flaggedEvents: (liveSession.telemetryLogs?.pasteEvents || [])
-            .filter((e) => e.flagged)
+            .filter((e) => e.flagged || Number(e.chars) > 40)
             .map((e) => ({
               id: e.id,
               type: 'paste_burst',
@@ -386,12 +319,7 @@ export function BeyondCampusProvider({ children }) {
             : 'Not shortlisted',
         blindRank: 4,
         shortlisted: rubricScore >= shortlistCutoff && evidenceStatus !== 'flagged',
-        identity: {
-          realName: 'Live Demo Candidate',
-          college: 'Tier-3 District Engineering College',
-          collegeTier: 'Unranked',
-          cgpa: '7.6 / 10',
-        },
+        identity: demoIdentity(session),
       };
 
       const others = prev.candidates.filter((c) => c.id !== newCandidate.id);
@@ -404,21 +332,16 @@ export function BeyondCampusProvider({ children }) {
         },
       };
     });
-  }, [state.liveSession]);
+  }, [state, session]);
 
-  const updateReviewerDecision = useCallback((candidateId, status, note) => {
+  const updateReviewerDecision = useCallback(async (candidateId, status, note) => {
+    if (!canReview(session?.role, state.scoresLocked)) throw new Error('Reviewer access required and scores must be unlocked.');
+    const decisionNote = note?.trim() || ({ cleared: 'Human reviewer cleared the integrity flag.', flagged: 'Human reviewer upheld the integrity flag.', verified: 'Human reviewer verified the evidence.' }[status]);
     if (!USE_MOCK_API) {
-      updateReviewerDecisionApi(candidateId, status, note)
-        .then(() => fetchWorkflowState())
-        .then((remote) => {
-          if (!remote) return;
-          setState((prev) => ({
-            ...prev,
-            candidates: remote.candidates || prev.candidates,
-            auditLog: remote.auditLog || prev.auditLog,
-          }));
-        })
-        .catch(() => {});
+      await updateReviewerDecisionApi(candidateId, status, decisionNote);
+      const remote = await fetchWorkflowState();
+      setState((prev) => ({ ...prev, candidates: remote.candidates, auditLog: remote.auditLog }));
+      return;
     }
     setState((prev) => {
       if (prev.scoresLocked) return prev;
@@ -430,7 +353,8 @@ export function BeyondCampusProvider({ children }) {
           evidenceStatus: status,
           reviewerDecision: {
             status,
-            note: note?.trim() || c.reviewerDecision.note,
+            note: decisionNote,
+            humanReviewed: true,
             reviewedAt: now,
           },
         };
@@ -458,9 +382,10 @@ export function BeyondCampusProvider({ children }) {
         ].slice(0, 20),
       };
     });
-  }, []);
+  }, [session, state.scoresLocked]);
 
   const setShortlistCutoff = useCallback((cutoff) => {
+    if (session?.role !== 'recruiter') return;
     if (!USE_MOCK_API) {
       updateCutoffApi(cutoff).catch(() => {});
     }
@@ -483,92 +408,55 @@ export function BeyondCampusProvider({ children }) {
         candidates: updated,
       };
     });
-  }, []);
+  }, [session]);
 
-  const lockScores = useCallback(() => {
+  const lockScores = useCallback(async () => {
+    if (session?.role !== 'recruiter') throw new Error('Recruiter access required.');
     if (!USE_MOCK_API) {
-      lockScoresApi()
-        .then(() => fetchWorkflowState())
-        .then((remote) => {
-          if (!remote) return;
-          setState((prev) => ({
-            ...prev,
-            scoresLocked: Boolean(remote.scoresLocked),
-            lockedAt: remote.lockedAt || prev.lockedAt,
-            auditLog: remote.auditLog || prev.auditLog,
-          }));
-        })
-        .catch(() => {});
+      const remote = await lockScoresApi();
+      setState(prev => ({ ...prev, ...remote }));
+      return;
     }
-    setState((prev) => {
-      if (prev.scoresLocked) return prev;
-      const now = new Date().toISOString();
-      return {
-        ...prev,
-        scoresLocked: true,
-        lockedAt: now,
-        auditLog: [
-          {
-            id: `aud-${Date.now()}`,
-            action: 'Blind scores & rankings cryptographically locked',
-            timestamp: now,
-          },
-          ...prev.auditLog,
-        ].slice(0, 20),
-      };
-    });
-  }, []);
+    setState(prev => prev.scoresLocked ? prev : { ...prev, scoresLocked: true, lockedAt: new Date().toISOString(),
+      auditLog: [{ id: 'lock-' + Date.now(), action: 'Blind scores and rankings locked', timestamp: new Date().toISOString() }, ...prev.auditLog] });
+  }, [session]);
+  const revealIdentities = useCallback(async (reason = 'Final shortlist review') => {
+    if (session?.role !== 'recruiter') throw new Error('Recruiter access required.');
+    if (!USE_MOCK_API) {
+      const remote = await revealIdentitiesApi(reason);
+      setState(prev => ({ ...prev, ...remote }));
+      return;
+    }
+    setState(prev => !prev.scoresLocked || prev.identitiesRevealed ? prev : { ...prev, identitiesRevealed: true,
+      revealedAt: new Date().toISOString(), auditLog: [{ id: 'reveal-' + Date.now(), action: 'Reveal Gate unlocked (' + reason + ')',
+      timestamp: new Date().toISOString() }, ...prev.auditLog] });
+  }, [session]);
+  const relockIdentities = useCallback(async () => {
+    if (session?.role !== 'recruiter') throw new Error('Recruiter access required.');
+    if (!USE_MOCK_API) {
+      const remote = await relockIdentitiesApi();
+      setState(prev => ({ ...prev, ...remote }));
+      return;
+    }
+    setState(prev => relockState(prev));
+  }, [session]);
 
-  const revealIdentities = useCallback((reason = 'Final shortlist review') => {
-    if (!USE_MOCK_API) {
-      revealIdentitiesApi(reason)
-        .then((remote) => {
-          if (!remote) return;
-          setState((prev) => ({
-            ...prev,
-            identitiesRevealed: Boolean(remote.identitiesRevealed),
-            revealedAt: remote.revealedAt || prev.revealedAt,
-            candidates: remote.candidates || prev.candidates,
-            auditLog: remote.auditLog || prev.auditLog,
-          }));
-        })
-        .catch(() => {});
-    }
-    setState((prev) => {
-      if (!prev.scoresLocked || prev.identitiesRevealed) return prev;
-      const now = new Date().toISOString();
-      return {
-        ...prev,
-        identitiesRevealed: true,
-        revealedAt: now,
-        auditLog: [
-          {
-            id: `aud-${Date.now()}`,
-            action: `Reveal Gate unlocked (${reason})`,
-            timestamp: now,
-          },
-          ...prev.auditLog,
-        ].slice(0, 20),
-      };
-    });
-  }, []);
-
-  const resetDemoWorkflow = useCallback(() => {
-    if (!USE_MOCK_API) {
-      resetDemoApi().catch(() => {});
-    }
-    const fresh = buildDefaultState();
-    setState(fresh);
+  const resetDemoWorkflow = useCallback(async () => {
+    if (!isReviewer(session?.role)) throw new Error('Reviewer access required.');
+    if (!USE_MOCK_API) throw new Error('Demo reset is only available in local mock mode.');
+    setState(buildDefaultState());
     try {
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith(LIVE_PREFIX)) localStorage.removeItem(key);
+      }
       localStorage.removeItem(STATE_STORAGE_KEY);
-    } catch {
-      // Ignore storage errors
-    }
-  }, []);
+    } catch { /* storage unavailable */ }
+  }, [session]);
 
   const value = useMemo(
     () => ({
       ...state,
+      candidates: state.candidates.map(c => ({ ...c, identity: state.identitiesRevealed && session?.role === 'recruiter' ? c.identity : null })),
       recordTestSubmission,
       submitVivaDefense,
       ensureProofCard,
@@ -577,10 +465,12 @@ export function BeyondCampusProvider({ children }) {
       setShortlistCutoff,
       lockScores,
       revealIdentities,
+      relockIdentities,
       resetDemoWorkflow,
     }),
     [
       state,
+      session,
       recordTestSubmission,
       submitVivaDefense,
       ensureProofCard,
@@ -589,6 +479,7 @@ export function BeyondCampusProvider({ children }) {
       setShortlistCutoff,
       lockScores,
       revealIdentities,
+      relockIdentities,
       resetDemoWorkflow,
     ]
   );

@@ -17,7 +17,7 @@ def _utc_now() -> str:
 def recompute_decision_label(candidate: dict[str, Any], cutoff: int) -> tuple[bool, str]:
     status = candidate["evidenceStatus"]
     if status == "flagged":
-        return False, "Flag upheld; disqualified"
+        return False, "Flagged — human review required"
     qualifies = candidate["rubricScore"] >= cutoff
     if status == "cleared":
         return qualifies, "Cleared & shortlisted" if qualifies else "Cleared; not shortlisted"
@@ -31,6 +31,32 @@ def _strip_identity_if_locked(candidate: dict[str, Any], reveal_state: dict[str,
     if not (reveal_state["scoresLocked"] and reveal_state["identitiesRevealed"]):
         out["identity"] = None
     return out
+
+
+def recompute_blind_ranks(candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    ordered = sorted(
+        candidates,
+        key=lambda c: (-int(c.get("rubricScore", 0)), str(c.get("id", ""))),
+    )
+    for idx, cand in enumerate(ordered, start=1):
+        cand["blindRank"] = idx
+    return candidates
+
+
+def _task_from_row(row: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": row["id"],
+        "role": row["role"],
+        "title": row["title"],
+        "durationMinutes": row["duration_minutes"],
+        "difficulty": row["difficulty"],
+        "stack": row.get("stack") or [],
+        "summary": row["summary"],
+        "requirements": row["requirements"],
+        "hiddenTestsPreview": row["hidden_tests_preview"],
+        "starterCode": row["starter_code"],
+        "solutionHint": row["solution_hint"],
+    }
 
 
 class LocalSqliteStore:
@@ -54,6 +80,11 @@ class LocalSqliteStore:
         with self._connect() as conn:
             conn.executescript(
                 """
+                create table if not exists tasks (
+                    id text primary key,
+                    payload text not null,
+                    created_at text not null
+                );
                 create table if not exists candidates_blind (
                     id text primary key,
                     payload text not null
@@ -91,6 +122,14 @@ class LocalSqliteStore:
                     "insert into reveal_state (id, shortlist_cutoff, scores_locked, locked_at, identities_revealed, revealed_at) values (1, ?, 0, null, 0, null)",
                     (self.default_cutoff,),
                 )
+            existing_tasks = conn.execute("select count(*) as cnt from tasks").fetchone()["cnt"]
+            if existing_tasks == 0:
+                now = _utc_now()
+                for task in TASK_CATALOG:
+                    conn.execute(
+                        "insert into tasks (id, payload, created_at) values (?, ?, ?)",
+                        (task["id"], json.dumps(task), now),
+                    )
             existing = conn.execute("select count(*) as cnt from candidates_blind").fetchone()["cnt"]
             if existing == 0:
                 for cand in SEED_CANDIDATES:
@@ -106,13 +145,24 @@ class LocalSqliteStore:
                     )
 
     def list_tasks(self) -> list[dict[str, Any]]:
-        return deepcopy(TASK_CATALOG)
+        with self._connect() as conn:
+            rows = conn.execute("select payload from tasks order by created_at asc, id asc").fetchall()
+        return [json.loads(r["payload"]) for r in rows]
 
     def get_task(self, task_id: str) -> dict[str, Any] | None:
-        for task in TASK_CATALOG:
-            if task["id"] == task_id:
-                return deepcopy(task)
-        return None
+        with self._connect() as conn:
+            row = conn.execute("select payload from tasks where id = ?", (task_id,)).fetchone()
+        return json.loads(row["payload"]) if row else None
+
+    def create_task(self, task: dict[str, Any]) -> dict[str, Any]:
+        with self._connect() as conn:
+            if conn.execute("select 1 from tasks where id = ?", (task["id"],)).fetchone():
+                raise ValueError(f"Task '{task['id']}' already exists")
+            conn.execute(
+                "insert into tasks (id, payload, created_at) values (?, ?, ?)",
+                (task["id"], json.dumps(task), _utc_now()),
+            )
+        return deepcopy(task)
 
     def get_reveal_state(self) -> dict[str, Any]:
         with self._connect() as conn:
@@ -162,7 +212,7 @@ class LocalSqliteStore:
                 (submission["submissionId"], json.dumps(submission), submission["submittedAt"]),
             )
 
-    def attach_proof_token(self, submission_id: str, token: str) -> bool:
+    def attach_proof_token(self, submission_id: str, token: str, viva_result: dict[str, Any]) -> bool:
         with self._connect() as conn:
             row = conn.execute(
                 "select payload from submissions where id = ?", (submission_id,)
@@ -171,6 +221,7 @@ class LocalSqliteStore:
                 return False
             payload = json.loads(row["payload"])
             payload["proofToken"] = token
+            payload["vivaResult"] = viva_result
             conn.execute(
                 "update submissions set payload = ? where id = ?",
                 (json.dumps(payload), submission_id),
@@ -195,6 +246,9 @@ class LocalSqliteStore:
         blind["blindShortlist"] = label
 
         with self._connect() as conn:
+            existing = conn.execute("select payload from candidates_blind where id = ?", (blind["id"],)).fetchone()
+            if existing and json.loads(existing["payload"]).get("reviewerDecision", {}).get("humanReviewed"):
+                raise ValueError("A human reviewer has already decided this assessment")
             conn.execute(
                 "insert or replace into candidates_blind (id, payload) values (?, ?)",
                 (blind["id"], json.dumps(blind)),
@@ -203,6 +257,18 @@ class LocalSqliteStore:
                 "insert or replace into candidate_identities (candidate_id, payload) values (?, ?)",
                 (blind["id"], json.dumps(identity)),
             )
+            all_cands = [
+                json.loads(r["payload"])
+                for r in conn.execute("select payload from candidates_blind").fetchall()
+            ]
+            recompute_blind_ranks(all_cands)
+            for c in all_cands:
+                conn.execute(
+                    "update candidates_blind set payload = ? where id = ?",
+                    (json.dumps(c), c["id"]),
+                )
+                if c["id"] == blind["id"]:
+                    blind["blindRank"] = c["blindRank"]
             self._append_audit(conn, f"Published live submission {blind['id']} to blind queue", _utc_now())
         return _strip_identity_if_locked({**blind, "identity": identity}, state)
 
@@ -221,7 +287,8 @@ class LocalSqliteStore:
             cand["evidenceStatus"] = status
             cand["reviewerDecision"] = {
                 "status": status,
-                "note": note.strip() or cand["reviewerDecision"]["note"],
+                "note": note.strip() or f"Reviewer decision: {status}",
+                "humanReviewed": True,
                 "reviewedAt": now,
             }
             shortlisted, label = recompute_decision_label(cand, state["shortlistCutoff"])
@@ -265,6 +332,18 @@ class LocalSqliteStore:
             self._append_audit(conn, "Blind scores & rankings cryptographically locked", now)
         return self.get_reveal_state()
 
+    def has_candidate_activity(self, candidate_id: str) -> bool:
+        with self._connect() as conn:
+            sub = conn.execute(
+                "select 1 from submissions where payload like ? limit 1",
+                (f'%"candidateId": "{candidate_id}"%',),
+            ).fetchone()
+            blind = conn.execute(
+                "select 1 from candidates_blind where id = ? limit 1",
+                (candidate_id,),
+            ).fetchone()
+        return bool(sub or blind)
+
     def reveal_identities(self, reason: str) -> dict[str, Any]:
         state = self.get_reveal_state()
         if not state["scoresLocked"]:
@@ -277,6 +356,13 @@ class LocalSqliteStore:
                     (now,),
                 )
                 self._append_audit(conn, f"Reveal Gate unlocked ({reason})", now)
+        return self.get_reveal_state()
+
+    def relock_identities(self) -> dict[str, Any]:
+        now = _utc_now()
+        with self._connect() as conn:
+            conn.execute("update reveal_state set identities_revealed = 0, revealed_at = null where id = 1")
+            self._append_audit(conn, "Identities re-locked; scores remain locked", now)
         return self.get_reveal_state()
 
     def reset_demo(self) -> None:
@@ -393,13 +479,45 @@ class SupabaseStore:
             ).execute()
 
     def list_tasks(self) -> list[dict[str, Any]]:
-        return deepcopy(TASK_CATALOG)
+        rows = (
+            self.client.table("tasks")
+            .select("*")
+            .order("created_at")
+            .execute()
+            .data
+        ) or []
+        return [_task_from_row(r) for r in rows]
 
     def get_task(self, task_id: str) -> dict[str, Any] | None:
-        for task in TASK_CATALOG:
-            if task["id"] == task_id:
-                return deepcopy(task)
-        return None
+        res = (
+            self.client.table("tasks")
+            .select("*")
+            .eq("id", task_id)
+            .maybe_single()
+            .execute()
+        )
+        row = res.data if res else None
+        return _task_from_row(row) if row else None
+
+    def create_task(self, task: dict[str, Any]) -> dict[str, Any]:
+        if self.get_task(task["id"]):
+            raise ValueError(f"Task '{task['id']}' already exists")
+        res = self.client.table("tasks").insert(
+            {
+                "id": task["id"],
+                "role": task["role"],
+                "title": task["title"],
+                "duration_minutes": task["durationMinutes"],
+                "difficulty": task["difficulty"],
+                "stack": task["stack"],
+                "summary": task["summary"],
+                "requirements": task["requirements"],
+                "hidden_tests_preview": task["hiddenTestsPreview"],
+                "starter_code": task["starterCode"],
+                "solution_hint": task["solutionHint"],
+            }
+        ).execute()
+        return _task_from_row(res.data[0]) if res.data else deepcopy(task)
 
     def get_reveal_state(self) -> dict[str, Any]:
         row = self.client.table("reveal_state").select("*").eq("id", 1).single().execute().data
@@ -447,24 +565,24 @@ class SupabaseStore:
             }
         ).execute()
 
-    def attach_proof_token(self, submission_id: str, token: str) -> bool:
+    def attach_proof_token(self, submission_id: str, token: str, viva_result: dict[str, Any]) -> bool:
         res = (
             self.client.table("submissions")
-            .update({"proof_token": token})
+            .update({"proof_token": token, "viva_result": viva_result})
             .eq("id", submission_id)
             .execute()
         )
         return bool(res.data)
 
     def get_submission(self, submission_id: str) -> dict[str, Any] | None:
-        row = (
+        res = (
             self.client.table("submissions")
             .select("*")
             .eq("id", submission_id)
             .maybe_single()
             .execute()
-            .data
         )
+        row = res.data if res else None
         if not row:
             return None
         return {
@@ -474,16 +592,34 @@ class SupabaseStore:
             "passedCount": row["passed_count"],
             "totalCount": row["total_count"],
             "proofToken": row.get("proof_token"),
+            "vivaResult": row.get("viva_result"),
+            "trustSignal": row["trust_signal"],
+            "telemetryLogs": row.get("telemetry_logs", {}),
         }
+
+    def _recompute_supabase_ranks(self) -> dict[str, int]:
+        rows = self.client.table("candidates_blind").select("id, rubric_score").execute().data or []
+        ordered = sorted(rows, key=lambda r: (-int(r.get("rubric_score", 0)), str(r["id"])))
+        ranks: dict[str, int] = {}
+        for idx, r in enumerate(ordered, start=1):
+            ranks[r["id"]] = idx
+            self.client.table("candidates_blind").update({"blind_rank": idx}).eq("id", r["id"]).execute()
+        return ranks
 
     def upsert_live_candidate(self, candidate: dict[str, Any]) -> dict[str, Any]:
         state = self.get_reveal_state()
         if state["scoresLocked"]:
             raise ValueError("Scores are locked for Reveal Gate")
+        existing = self.client.table("candidates_blind").select("reviewer_decision").eq("id", candidate["id"]).maybe_single().execute()
+        if existing and existing.data and (existing.data.get("reviewer_decision") or {}).get("humanReviewed"):
+            raise ValueError("A human reviewer has already decided this assessment")
         shortlisted, label = recompute_decision_label(candidate, state["shortlistCutoff"])
         candidate["shortlisted"] = shortlisted
         candidate["blindShortlist"] = label
         self._insert_candidate_row(candidate)
+        ranks = self._recompute_supabase_ranks()
+        if candidate["id"] in ranks:
+            candidate["blindRank"] = ranks[candidate["id"]]
         self.client.table("audit_log").insert(
             {"id": f"aud-{uuid4().hex[:8]}", "action": f"Published live submission {candidate['id']} to blind queue"}
         ).execute()
@@ -493,7 +629,8 @@ class SupabaseStore:
         state = self.get_reveal_state()
         if state["scoresLocked"]:
             raise ValueError("Scores are locked for Reveal Gate")
-        row = self.client.table("candidates_blind").select("*").eq("id", candidate_id).single().execute().data
+        res = self.client.table("candidates_blind").select("*").eq("id", candidate_id).maybe_single().execute()
+        row = res.data if res else None
         if not row:
             raise KeyError(candidate_id)
         now = _utc_now()
@@ -501,7 +638,8 @@ class SupabaseStore:
         cand["evidenceStatus"] = status
         cand["reviewerDecision"] = {
             "status": status,
-            "note": note.strip() or cand["reviewerDecision"]["note"],
+            "note": note.strip() or f"Reviewer decision: {status}",
+                "humanReviewed": True,
             "reviewedAt": now,
         }
         shortlisted, label = recompute_decision_label(cand, state["shortlistCutoff"])
@@ -556,6 +694,45 @@ class SupabaseStore:
                 {"id": f"aud-{uuid4().hex[:8]}", "action": f"Reveal Gate unlocked ({reason})"}
             ).execute()
         return self.get_reveal_state()
+
+    def relock_identities(self) -> dict[str, Any]:
+        self.client.table("reveal_state").update({"identities_revealed": False, "revealed_at": None}).eq("id", 1).execute()
+        self.client.table("audit_log").insert({"id": f"aud-{uuid4().hex[:8]}", "action": "Identities re-locked; scores remain locked"}).execute()
+        return self.get_reveal_state()
+
+    def has_candidate_activity(self, candidate_id: str) -> bool:
+        subs = (
+            self.client.table("submissions")
+            .select("id")
+            .eq("candidate_id", candidate_id)
+            .limit(1)
+            .execute()
+            .data
+        )
+        cands = (
+            self.client.table("candidates_blind")
+            .select("id")
+            .eq("id", candidate_id)
+            .limit(1)
+            .execute()
+            .data
+        )
+        return bool(subs or cands)
+
+    def set_user_role(self, user_id: str, role: str) -> dict[str, Any]:
+        anon_code = f"BC-{user_id.replace('-', '')[:6].upper()}" if role == "candidate" else None
+        res = (
+            self.client.table("profiles")
+            .update({"role": role, "anonymous_code": anon_code})
+            .eq("id", user_id)
+            .execute()
+        )
+        if not res.data:
+            raise KeyError(user_id)
+        self.client.table("audit_log").insert(
+            {"id": f"aud-{uuid4().hex[:8]}", "action": f"Admin set user {user_id[:8]} role -> {role}"}
+        ).execute()
+        return res.data[0]
 
     def reset_demo(self) -> None:
         self.client.table("audit_log").delete().neq("id", "").execute()

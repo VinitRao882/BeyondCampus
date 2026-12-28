@@ -1,11 +1,15 @@
 import { useState } from 'react';
 import { Lock, Unlock, ShieldCheck, RotateCcw } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../hooks/useI18n';
 import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
 import EvidenceBadge from '../../components/EvidenceBadge';
 
 export default function RevealGate() {
-  const { t, l } = useI18n();
+  const { t, l, lang } = useI18n();
+  const { role } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
   const rc = t.recruiter;
   const {
     candidates,
@@ -14,16 +18,22 @@ export default function RevealGate() {
     auditLog,
     lockScores,
     revealIdentities,
-    resetDemoWorkflow,
+    relockIdentities,
   } = useBeyondCampus();
   const [confirmedLock, setConfirmedLock] = useState(scoresLocked);
 
   const ordered = [...candidates].sort((a, b) => a.blindRank - b.blindRank);
 
-  const handleUnlock = () => {
-    if (!confirmedLock) return;
-    if (!scoresLocked) lockScores();
-    revealIdentities('Final interview panel shortlist');
+  const handleUnlock = async () => {
+    if (!confirmedLock || busy || role !== 'recruiter') return;
+    setBusy(true); setError('');
+    try { if (!scoresLocked) await lockScores(); await revealIdentities('Final interview panel shortlist'); }
+    catch (err) { setError(err.message); } finally { setBusy(false); }
+  };
+  const handleRelock = async () => {
+    setBusy(true); setError('');
+    try { await relockIdentities(); setConfirmedLock(false); }
+    catch (err) { setError(err.message); } finally { setBusy(false); }
   };
 
   return (
@@ -39,16 +49,16 @@ export default function RevealGate() {
           </div>
 
           <div className="flex items-center gap-2">
-            {identitiesRevealed && (
-              <button type="button" onClick={resetDemoWorkflow} className="lg-pill inline-flex h-9 items-center gap-1.5 px-4 text-xs font-medium">
+            {identitiesRevealed && role === 'recruiter' && (
+              <button type="button" disabled={busy} onClick={handleRelock} className="lg-pill inline-flex h-9 items-center gap-1.5 px-4 text-xs font-medium">
                 <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-                <span>{rc.relockReset}</span>
+                <span>{lang === 'hi' ? 'पहचान फिर लॉक करें' : 'Re-lock identities'}</span>
               </button>
             )}
             <button
               type="button"
               onClick={handleUnlock}
-              disabled={identitiesRevealed || !confirmedLock}
+              disabled={busy || role !== 'recruiter' || identitiesRevealed || !confirmedLock}
               className="lg-pill-primary inline-flex h-9 items-center gap-1.5 px-5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Unlock className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
@@ -59,11 +69,12 @@ export default function RevealGate() {
 
         {!identitiesRevealed && (
           <label className="lg-well mt-5 flex cursor-pointer items-start gap-3 rounded-lg p-3.5 text-xs text-[#343434] dark:text-[#a7a7a7]">
-            <input type="checkbox" checked={confirmedLock || scoresLocked} onChange={(e) => setConfirmedLock(e.target.checked)} className="mt-0.5 h-3.5 w-3.5 accent-[#eb5e28]" />
+            <input type="checkbox" checked={confirmedLock} onChange={(e) => setConfirmedLock(e.target.checked)} className="mt-0.5 h-3.5 w-3.5 accent-[#eb5e28]" />
             <span>{rc.confirmPledge}</span>
           </label>
         )}
 
+        {error && <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}
         <div className="mt-5 space-y-2.5">
           {ordered.map((c) => {
             const identity = c.identity;

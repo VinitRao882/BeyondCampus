@@ -29,6 +29,9 @@ class TestCaseResultOut(BaseModel):
 
 
 class SubmissionRunOut(BaseModel):
+    candidateId: str
+    codingScore: int
+    engine: str
     taskId: str
     submittedAt: str
     passedCount: int
@@ -41,7 +44,7 @@ class SubmissionRunOut(BaseModel):
 class VivaSubmitRequest(BaseModel):
     candidateId: str = "BC-104"
     taskId: str = "task-fastapi-001"
-    submissionId: str | None = None
+    submissionId: str = Field(min_length=1)
     answers: dict[str, str] = Field(default_factory=dict)
     durationUsed: int = 0
     passedCount: int = 0
@@ -83,6 +86,7 @@ class RevealConfirmRequest(BaseModel):
 
 
 class PublishLiveRequest(BaseModel):
+    submissionId: str = Field(min_length=1)
     candidateId: str = "BC-104"
     taskId: str = "task-fastapi-001"
     passedCount: int = 0
@@ -91,6 +95,25 @@ class PublishLiveRequest(BaseModel):
     defenseRating: str = "Pending defense"
     answers: dict[str, str] = Field(default_factory=dict)
     telemetryLogs: TelemetryLogsIn = Field(default_factory=TelemetryLogsIn)
+
+
+class TaskCreateRequest(BaseModel):
+    id: str = Field(min_length=3, max_length=64, pattern=r"^[a-z0-9-]+$")
+    role: str = Field(min_length=2, max_length=120)
+    title: str = Field(min_length=3, max_length=160)
+    durationMinutes: int = Field(default=25, ge=5, le=180)
+    difficulty: str = Field(default="Day-One Practical", max_length=80)
+    stack: list[str] = Field(default_factory=lambda: ["Python 3.11"])
+    summary: str = Field(min_length=10, max_length=1000)
+    requirements: list[str] = Field(default_factory=list)
+    hiddenTestsPreview: list[str] = Field(default_factory=list)
+    starterCode: str = Field(min_length=1, max_length=16000)
+    solutionHint: str = ""
+
+
+class UserRoleUpdateRequest(BaseModel):
+    userId: str = Field(min_length=1)
+    role: Literal["candidate", "reviewer", "recruiter"]
 
 
 class HealthOut(BaseModel):

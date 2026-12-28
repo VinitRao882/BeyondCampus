@@ -18,7 +18,7 @@ import BrandLogo from '../components/BrandLogo';
 const ROLE_META = [
   { id: 'candidate', Icon: Code2, redirect: '/candidate/task' },
   { id: 'reviewer', Icon: ClipboardCheck, redirect: '/reviewer/console', loginOnly: true },
-  { id: 'recruiter', Icon: Users, redirect: '/recruiter/dashboard' },
+  { id: 'recruiter', Icon: Users, redirect: '/recruiter/dashboard', loginOnly: true },
 ];
 
 const SPECIALTIES = ['Python / FastAPI', 'Frontend / React', 'Data / SQL', 'Systems / Go'];
@@ -44,7 +44,7 @@ export default function Auth({ defaultMode = 'signup' }) {
     initialModeParam === 'signin' || initialModeParam === 'signup' ? initialModeParam : defaultMode
   );
   const [role, setRole] = useState(
-    ROLE_META.some((r) => r.id === initialRoleParam) ? initialRoleParam : inferredFromPath
+    mode === 'signup' ? 'candidate' : ROLE_META.some((r) => r.id === initialRoleParam) ? initialRoleParam : inferredFromPath
   );
 
   // Keep mode in sync if route (/login vs /signup) or ?mode= query param changes
@@ -57,14 +57,14 @@ export default function Auth({ defaultMode = 'signup' }) {
     setError('');
     setInfo('');
     if (next === 'signup') {
-      setRole((prev) => (prev === 'reviewer' ? 'candidate' : prev));
+      setRole((prev) => (prev !== 'candidate' ? 'candidate' : prev));
     }
   }, [defaultMode, initialModeParam]);
 
   const switchMode = (nextMode) => {
     if (nextMode === mode) return;
     setMode(nextMode);
-    if (nextMode === 'signup' && role === 'reviewer') {
+    if (nextMode === 'signup' && role !== 'candidate') {
       setRole('candidate');
     }
     setError('');
@@ -118,6 +118,7 @@ export default function Auth({ defaultMode = 'signup' }) {
     setInfo('');
     if (!email.trim() || !email.includes('@')) { setError(a.errInvalidEmail); return; }
     if (password.length < 6) { setError(a.errShortPassword); return; }
+    if (mode === 'signup' && role !== 'candidate') { setError('Candidate signup only.'); return; }
     if (mode === 'signup' && !agreed) { setError(a.errAgreePledge); return; }
 
     setSubmitting(true);
@@ -208,7 +209,7 @@ export default function Auth({ defaultMode = 'signup' }) {
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-medium text-[#6a655e] dark:text-[#928c84]">{a.selectRole}</p>
               {mode === 'signup' && (
-                <span className="text-[11px] text-[#6a655e] dark:text-[#928c84]">{a.adminLoginOnly}</span>
+                <span className="text-[11px] text-[#6a655e] dark:text-[#928c84]">{lang === 'hi' ? 'केवल उम्मीदवार पंजीकरण · अन्य भूमिकाएँ साइन इन करें' : 'Candidate signup only · Recruiter & Admin use Sign in'}</span>
               )}
             </div>
             <div className="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
@@ -351,7 +352,7 @@ export default function Auth({ defaultMode = 'signup' }) {
           <div className="mt-5 border-t border-[#e0dcd4] pt-4 dark:border-[#34312e]">
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#6a655e] dark:text-[#928c84]">
               <span>{isSupabaseAuth ? a.liveSupabase : a.localDemoMode}</span>
-              <div className="flex flex-wrap gap-1.5">
+              {!isSupabaseAuth && <div className="flex flex-wrap gap-1.5">
                 {roles.map((r) => (
                   <button
                     key={r.id}
@@ -362,7 +363,7 @@ export default function Auth({ defaultMode = 'signup' }) {
                     {a.demoBtnPrefix} {r.label}
                   </button>
                 ))}
-              </div>
+              </div>}
             </div>
           </div>
           </div>

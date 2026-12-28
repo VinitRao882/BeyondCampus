@@ -12,6 +12,8 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../../hooks/useI18n';
 import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
+import { USE_MOCK_API } from '../../services/api';
+import { assessmentSource } from '../../services/workflowRules';
 import EvidenceBadge from '../../components/EvidenceBadge';
 import ScoreRing from '../../components/ScoreRing';
 import CurveChart from '../../components/CurveChart';
@@ -208,7 +210,7 @@ export default function Dashboard() {
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <h2 className="font-display text-[15px] font-semibold tracking-[-0.01em] text-[#000000] dark:text-[#e4e4e4]">{c.id}</h2>
-                            <span className="text-xs text-[#575757] dark:text-[#7a7a7a]">{l(c.label)}</span>
+                            <span className="text-xs text-[#575757] dark:text-[#7a7a7a]">{l(c.label)} · {assessmentSource(c, USE_MOCK_API)}</span>
                             <EvidenceBadge status={c.evidenceStatus} />
                           </div>
                           <p className="mt-1 text-[13px] text-[#464646] dark:text-[#8f8f8f]">{l(c.defenseRating)} · {c.testsPassed}/{c.testsTotal} {rc.hiddenTestsPassedRow}</p>

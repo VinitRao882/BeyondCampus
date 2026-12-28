@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, Copy, Check, Fingerprint, QrCode, Send } from 'lucide-react';
 import EvidenceBadge from '../../components/EvidenceBadge';
@@ -7,95 +7,77 @@ import ScoreRing from '../../components/ScoreRing';
 import BrandLogo from '../../components/BrandLogo';
 import { useI18n } from '../../hooks/useI18n';
 import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
-import { loadAssessmentSession } from '../../services/api';
 import { verifySkillProofToken } from '../../services/proof';
-
-function buildMatrix(seed) {
-  const size = 21;
-  const grid = Array.from({ length: size }, () => Array(size).fill(false));
-  const drawFinder = (r0, c0) => {
-    for (let r = 0; r < 7; r += 1) {
-      for (let c = 0; c < 7; c += 1) {
-        grid[r0 + r][c0 + c] = r === 0 || r === 6 || c === 0 || c === 6 || (r >= 2 && r <= 4 && c >= 2 && c <= 4);
-      }
-    }
-  };
-  drawFinder(0, 0); drawFinder(0, size - 7); drawFinder(size - 7, 0);
-  let hash = 2166136261;
-  for (let i = 0; i < seed.length; i += 1) { hash ^= seed.charCodeAt(i); hash = Math.imul(hash, 16777619); }
-  for (let r = 0; r < size; r += 1) {
-    for (let c = 0; c < size; c += 1) {
-      if ((r < 8 && c < 8) || (r < 8 && c >= size - 8) || (r >= size - 8 && c < 8)) continue;
-      if (r === 6 || c === 6) { grid[r][c] = (r + c) % 2 === 0; continue; }
-      hash ^= (r * 31 + c * 17) & 0xff; hash = Math.imul(hash, 16777619);
-      grid[r][c] = (hash >>> 0) % 100 < 48;
-    }
-  }
-  return grid;
-}
-
-function VerificationQR({ value }) {
-  const matrix = useMemo(() => buildMatrix(value), [value]);
-  return (
-    <div className="inline-flex rounded-lg border border-[#a5a5a5] bg-[#ffffff] p-2.5 dark:border-[#343434]" title={value}>
-      <svg width="108" height="108" viewBox="0 0 21 21" shapeRendering="crispEdges" role="img" aria-label={`Verification QR code for ${value}`}>
-        <rect width="21" height="21" fill="#ffffff" />
-        {matrix.map((row, r) => row.map((on, c) => (on ? <rect key={`${r}-${c}`} x={c} y={r} width="1" height="1" fill="#000000" /> : null)))}
-      </svg>
-    </div>
-  );
-}
+import { USE_MOCK_API, verifyProofApi } from '../../services/api';
 
 export default function ProofCard() {
   const { lang, t } = useI18n();
-  const { candidates, liveSession, ensureProofCard, publishLiveCandidate, scoresLocked } = useBeyondCampus();
+  const { liveSession, publishLiveCandidate, scoresLocked, candidates } = useBeyondCampus();
   const [copied, setCopied] = useState(false);
   const [verifyState, setVerifyState] = useState('idle');
-
-  useEffect(() => {
-    ensureProofCard();
-  }, [ensureProofCard]);
-
-  const session = loadAssessmentSession();
-  const report = session.testReport;
-  const viva = session.vivaResult;
-  const isLiveSession = Boolean(report || viva);
-
+  const [publishError, setPublishError] = useState('');
+  const [publishing, setPublishing] = useState(false);
   const claims = liveSession.proofClaims;
-  const fallback = candidates[0];
-  const candidateId = claims?.sub || fallback?.id || 'BC-104';
-  const passedCount = report?.passedCount ?? claims?.testsPassed ?? fallback?.testsPassed ?? 5;
-  const totalCount = report?.totalCount ?? claims?.testsTotal ?? fallback?.testsTotal ?? 5;
-  const codingScore = report?.codingScore ?? 100;
-  const defenseScore = viva?.defenseScore ?? null;
-  const rubricScore = viva?.combinedRubricScore ?? claims?.rubricScore ?? fallback?.rubricScore ?? 92;
-  const skillSignals = viva?.skillSignals || report?.skillSignals || null;
-  const trustSignals = viva?.trustSignals || report?.trustSignals || null;
-  const evidenceStatus = trustSignals?.status ?? report?.trustSignal ?? claims?.evidenceStatus ?? fallback?.evidenceStatus ?? 'verified';
-
   const jwsToken = liveSession.proofToken || '';
-  const digestHex = useMemo(() => (jwsToken.split('.')[2] || '9f8e4a71c2b031d6f8a2e5410c7b9d28a4f16e03b8c52d19'), [jwsToken]);
+  const hasProof = Boolean(jwsToken && claims?.submissionId && claims.submissionId === liveSession.testReport?.submissionId && (USE_MOCK_API ? claims.simulated === true : !claims.simulated));
+  const digestHex = jwsToken.split('.')[2] || '';
+  useEffect(() => { setVerifyState('idle'); }, [jwsToken]);
 
   const handleCopy = async () => {
-    try { await navigator.clipboard.writeText(jwsToken); } catch { /* ignore */ }
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1800);
+    try {
+      await navigator.clipboard.writeText(jwsToken);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch { setPublishError('Could not copy the token.'); }
   };
 
   const handleVerify = async () => {
-    if (!jwsToken) return;
-    const res = await verifySkillProofToken(jwsToken);
-    setVerifyState(res.valid ? 'verified' : 'invalid');
+    if (!hasProof) return;
+    setVerifyState('checking');
+    try {
+      const res = USE_MOCK_API ? await verifySkillProofToken(jwsToken) : await verifyProofApi(jwsToken);
+      setVerifyState(res.valid ? 'verified' : 'invalid');
+    } catch { setVerifyState('unavailable'); }
   };
+
+  const handlePublish = async () => {
+    setPublishing(true);
+    setPublishError('');
+    try { await publishLiveCandidate(); }
+    catch (error) { setPublishError(error.message || 'Publishing failed. Please retry.'); }
+    finally { setPublishing(false); }
+  };
+
+  if (!hasProof) return (
+    <div className="mx-auto max-w-[1040px] px-4 py-6">
+      <h1 className="text-2xl font-semibold">Skill Proof Card</h1>
+      <p className="mt-3 text-sm">Complete the coding assessment and submit your viva to receive a proof card.</p>
+      <Link to="/candidate/workspace" className="lg-pill-primary mt-4 inline-flex px-4 py-2 text-sm">Go to workspace</Link>
+    </div>
+  );
+
+  const candidateId = claims.sub;
+  const rubricScore = claims.rubricScore;
+  const passedCount = claims.testsPassed;
+  const totalCount = claims.testsTotal;
+  const reviewed = candidates.find(c => c.id === claims.sub);
+  const evidenceStatus = reviewed?.evidenceStatus ?? claims.evidenceStatus;
+  const report = liveSession.testReport;
+  const viva = liveSession.vivaResult;
+  const codingScore = claims.codingScore ?? null;
+  const defenseScore = claims.defenseScore ?? null;
+  const skillSignals = viva?.skillSignals || report?.skillSignals;
+  const trustSignals = viva?.trustSignals ? { ...viva.trustSignals, reviewRecommendation: 'Evidence at assessment time' } : null;
+  const isLiveSession = !USE_MOCK_API;
 
   return (
     <div className="mx-auto max-w-[1040px] px-4 py-6 sm:px-6 lg:px-8">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#e4e4e4]">{t.proof.pageTitle}</h1>
-          <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">{t.proof.pageSubtitle}</p>
+          <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">{USE_MOCK_API ? (lang === 'hi' ? 'सिम्युलेटेड डेमो प्रमाणपत्र' : 'Simulated demo credential — not server verified') : t.proof.pageSubtitle}</p>
         </div>
-        <span className="font-mono-tabular text-xs text-[#575757] dark:text-[#7a7a7a]">RFC 7515 · SHA-256</span>
+        <span className="font-mono-tabular text-xs text-[#575757] dark:text-[#7a7a7a]">{USE_MOCK_API ? 'Demo only' : 'HS256 · JWS'}</span>
       </div>
 
       <StepRail current="proof" />
@@ -107,6 +89,7 @@ export default function ProofCard() {
             <span className="hidden text-[#575757] sm:inline dark:text-[#7a7a7a]">{t.proof.credentialSuffix}</span>
           </div>
           <EvidenceBadge status={evidenceStatus} />
+          {reviewed && reviewed.evidenceStatus !== claims.evidenceStatus && <span className="text-xs">Issued as {claims.evidenceStatus}; current reviewer decision: {reviewed.evidenceStatus}</span>}
         </div>
 
         <div className="grid grid-cols-1 gap-6 p-6 md:grid-cols-[1fr_auto] md:items-start">
@@ -129,12 +112,12 @@ export default function ProofCard() {
               </div>
               <div className="lg-well rounded-lg p-3.5">
                 <span className="block text-[11px] text-[#575757] dark:text-[#7a7a7a]">{lang === 'hi' ? 'कोडिंग स्कोर' : 'Coding score'}</span>
-                <span className="font-mono-tabular mt-1 block text-lg font-semibold text-[#000000] dark:text-[#e4e4e4]">{codingScore}/100</span>
+                <span className="font-mono-tabular mt-1 block text-lg font-semibold text-[#000000] dark:text-[#e4e4e4]">{codingScore === null ? "—" : `${codingScore}/100`}</span>
               </div>
               <div className="lg-well rounded-lg p-3.5">
                 <span className="block text-[11px] text-[#575757] dark:text-[#7a7a7a]">{lang === 'hi' ? 'डिफ़ेंस' : 'Defense'}</span>
                 <span className="font-mono-tabular mt-1 block text-lg font-semibold text-[#000000] dark:text-[#e4e4e4]">
-                  {defenseScore !== null ? `${defenseScore}/100` : (lang === 'hi' ? 'पूर्वावलोकन' : 'Preview')}
+                  {defenseScore !== null ? `${defenseScore}/100` : '—'}
                 </span>
               </div>
               <div className="lg-well rounded-lg p-3.5">
@@ -203,15 +186,15 @@ export default function ProofCard() {
             <div className="mt-5 flex flex-wrap items-center gap-2">
               <button type="button" onClick={handleVerify} className="lg-pill-primary inline-flex h-9 items-center gap-1.5 px-4 text-xs font-semibold">
                 <Fingerprint className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
-                <span>{verifyState === 'verified' ? t.proof.sealVerified : t.proof.verifyToken}</span>
+                <span>{verifyState === 'verified' ? (USE_MOCK_API ? 'Demo integrity checked' : 'Seal verified') : verifyState === 'checking' ? 'Checking…' : 'Verify proof'}</span>
               </button>
               <button type="button" onClick={handleCopy} className="lg-pill inline-flex h-9 items-center gap-1.5 px-4 text-xs font-medium">
                 {copied ? <><Check className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" /><span>{t.proof.copied}</span></> : <><Copy className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" /><span>{t.proof.copyToken}</span></>}
               </button>
               <button
                 type="button"
-                disabled={scoresLocked || liveSession.publishedToReview}
-                onClick={publishLiveCandidate}
+                disabled={scoresLocked || liveSession.publishedToReview || publishing}
+                onClick={handlePublish}
                 className="lg-pill-dark inline-flex h-9 items-center gap-1.5 px-4 text-xs font-semibold disabled:opacity-50"
               >
                 <Send className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
@@ -219,10 +202,13 @@ export default function ProofCard() {
               </button>
             </div>
 
+            {publishError && <p role="alert" className="mt-3 text-sm text-red-600">{publishError}</p>}
+            {verifyState === 'invalid' && <p role="alert" className="mt-3 text-sm text-red-600">This proof is invalid or no longer current.</p>}
+            {verifyState === 'unavailable' && <p role="alert" className="mt-3 text-sm text-red-600">Cannot reach the verification server. Try again.</p>}
             {verifyState === 'verified' && (
               <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-[#000000] dark:text-[#e4e4e4]">
                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                <span>{t.proof.verifySuccess} {candidateId}</span>
+                <span>{USE_MOCK_API ? 'Demo integrity only — not issuer verification' : 'Server verified the stored assessment credential'} for {candidateId}</span>
               </p>
             )}
 
@@ -233,16 +219,16 @@ export default function ProofCard() {
                       ? 'Judge0'
                       : report?.engine === 'local-python'
                       ? 'Local Python'
-                      : 'Simulator'
-                  } · Viva: ${viva?.engine === 'gemini' ? 'Gemini AI' : 'Fallback'}`
+                      : (report?.engine || 'Unknown')
+                  } · Viva: ${viva?.engine === 'gemini' ? 'Gemini AI' : 'Server/local rubric'}`
                 : lang === 'hi'
                 ? 'पूर्वावलोकन डेटा दिख रहा है — अपना लाइव कार्ड बनाने के लिए वर्कस्पेस टेस्ट और लाइव वाइवा चलाएँ।'
-                : 'Preview data shown — run Workspace tests and Live Viva to populate your live card.'}
+                : 'Simulated demo credential — not issuer verified.'}
             </p>
           </div>
 
           <div className="flex flex-row items-center gap-4 md:flex-col md:text-center">
-            <VerificationQR value={`beyondcampus://verify/${candidateId}/${digestHex.slice(0, 12)}`} />
+            <div className="max-w-[132px] text-xs">{USE_MOCK_API ? 'Demo integrity check only.' : 'Copy the token to verify it with the server.'}</div>
             <div className="max-w-[132px]">
               <p className="inline-flex items-center gap-1 text-xs font-semibold text-[#000000] dark:text-[#e4e4e4]">
                 <QrCode className="h-3.5 w-3.5 text-[#575757] dark:text-[#7a7a7a]" strokeWidth={1.5} aria-hidden="true" />

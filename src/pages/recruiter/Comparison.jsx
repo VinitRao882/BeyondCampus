@@ -1,11 +1,13 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, Lock } from 'lucide-react';
+import { USE_MOCK_API } from '../../services/api';
+import { assessmentSource, comparisonStatus } from '../../services/workflowRules';
 import { useI18n } from '../../hooks/useI18n';
 import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
 import EvidenceBadge from '../../components/EvidenceBadge';
 
 export default function Comparison() {
-  const { t, l } = useI18n();
+  const { t, l, lang } = useI18n();
   const rc = t.recruiter;
   const { candidates, shortlistCutoff: cutoff } = useBeyondCampus();
 
@@ -16,7 +18,7 @@ export default function Comparison() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#e4e4e4]">{rc.comparisonTitle}</h1>
-          <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">{rc.comparisonSubtitle}</p>
+          <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">{lang === 'hi' ? candidates.length + ' उम्मीदवारों की तुलना' : candidates.length + ' candidates compared · synthetic baseline and submitted assessments'}</p>
         </div>
         <Link to="/recruiter/reveal" className="lg-pill-dark inline-flex h-9 items-center gap-1.5 px-4 text-xs font-semibold">
           <Lock className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
@@ -28,7 +30,7 @@ export default function Comparison() {
         {ordered.map((c) => {
           const isBelowCutoff = c.rubricScore < cutoff;
           const barClass = c.shortlisted ? 'bg-[#eb5e28]' : c.evidenceStatus === 'cleared' ? 'bg-[#6a655e] dark:bg-[#ccc5b9]' : 'bg-[#ccc5b9] dark:bg-[#53514c]';
-          const statusKey = c.shortlisted ? 'verified' : c.evidenceStatus === 'cleared' ? 'cleared' : 'failed';
+          const statusKey = comparisonStatus(c, cutoff);
 
           return (
             <article key={c.id} className="bc-dash-card flex flex-col rounded-xl p-5">
@@ -36,8 +38,9 @@ export default function Comparison() {
                 <div>
                   <span className="font-mono-tabular text-[11px] text-[#575757] dark:text-[#7a7a7a]">{rc.rankPrefix}{String(c.blindRank).padStart(2, '0')}</span>
                   <h2 className="font-display mt-0.5 text-lg font-semibold text-[#000000] dark:text-[#e4e4e4]">{c.id}</h2>
+                  <p className="text-[11px] text-[#575757] dark:text-[#a7a7a7]">{assessmentSource(c, USE_MOCK_API)}</p>
                 </div>
-                <EvidenceBadge status={statusKey} label={c.shortlisted ? t.badges.verifiedTop : c.evidenceStatus === 'cleared' ? t.badges.humanCleared : t.badges.failed} />
+                <EvidenceBadge status={statusKey} label={statusKey === 'flagged' ? (lang === 'hi' ? 'समीक्षा आवश्यक' : 'Flagged — review required') : statusKey === 'cleared' ? t.badges.humanCleared : statusKey === 'failed' ? t.badges.failed : c.shortlisted ? t.badges.verifiedTop : undefined} />
               </div>
 
               <div className="mt-5">
@@ -47,7 +50,7 @@ export default function Comparison() {
                 </div>
                 <div className="relative mt-3 h-1.5 w-full rounded-full bg-[#e0dcd4] dark:bg-[#34312e]">
                   <div className={`h-full rounded-full ${barClass}`} style={{ width: `${c.rubricScore}%` }} />
-                  <span aria-hidden="true" className="absolute -top-0.5 left-3/4 h-2.5 w-px bg-[#6a655e] dark:bg-[#928c84]" />
+                  <span aria-hidden="true" className="absolute -top-0.5 h-2.5 w-px bg-[#6a655e] dark:bg-[#928c84]" style={{left: cutoff + "%"}} />
                 </div>
                 <div className="mt-1.5 flex items-center justify-between text-[11px] text-[#575757] dark:text-[#7a7a7a]">
                   <span>{l(c.defenseRating)}</span>

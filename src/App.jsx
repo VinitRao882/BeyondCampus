@@ -197,7 +197,7 @@ function AppLayout() {
             <Route
               path="/admin"
               element={
-                <ProtectedRoute allowedRoles={['reviewer', 'admin', 'recruiter']}>
+                <ProtectedRoute allowedRoles={['reviewer', 'admin']}>
                   <Console />
                 </ProtectedRoute>
               }

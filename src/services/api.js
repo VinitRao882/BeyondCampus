@@ -3,6 +3,7 @@
 // Shivraj's Judge0 + Gemini AI + Signals Engine, and full local offline fallback.
 
 import { CANDIDATES, SHORTLIST_CUTOFF, TASK_BRIEF, VIVA_QUESTIONS } from './mockData.js';
+import { percent } from './workflowRules.js';
 import { ENV } from './env.js';
 import { supabase } from './supabaseClient.js';
 
@@ -93,7 +94,7 @@ function analyzeLocalTelemetry(telemetryLogs = {}, codingScore = 0) {
   const totalPasteChars = lengths.reduce((a, b) => a + b, 0);
   const maxPasteChars = lengths.length ? Math.max(...lengths) : 0;
   const flaggedPastes =
-    telemetryLogs.flaggedPastes ?? lengths.filter((ch) => ch > 40).length;
+    Math.max(Number(telemetryLogs.flaggedPastes) || 0, lengths.filter((ch) => ch > 40).length);
 
   const tabSwitchLevel =
     tabSwitches >= 6 ? 'high' : tabSwitches >= 3 ? 'moderate' : 'low';
@@ -187,19 +188,18 @@ function buildLocalSignals(results = [], cadence = {}, defenseScore = null) {
   if (flags.includes('frequent_tab_switches')) trustScore -= 12;
   else if (cadence.tabSwitchLevel === 'moderate') trustScore -= 5;
 
-  let clearedByDefense = false;
+  const clearedByDefense = false;
   if (defenseScore !== null && defenseScore >= 75 && flags.length) {
-    trustScore = Math.min(100, trustScore + 20);
-    clearedByDefense = true;
+    // Defense is evidence for a human reviewer; it never clears a flag automatically.
     reasons.push(
-      `Strong live defense (${defenseScore}/100) supports clearing process flag for review.`
+      `Strong live defense (${defenseScore}/100) supports human review of the process flag.`
     );
   }
   trustScore = Math.max(0, Math.min(100, trustScore));
 
   const status = clearedByDefense
     ? 'cleared'
-    : trustScore < 80 || flags.includes('multiple_paste_bursts') || flags.includes('large_paste_burst')
+    : trustScore < 80 || flags.includes('paste_burst_gt_40') || flags.includes('multiple_paste_bursts') || flags.includes('large_paste_burst')
     ? 'flagged'
     : 'verified';
 
@@ -376,7 +376,8 @@ function runLocalMockTests({ taskId, code, telemetryLogs, fallbackReason }) {
   ];
 
   const passedCount = results.filter((t) => t.passed).length;
-  const { codingScore, breakdown } = computeLocalCodingScore(results);
+  const { breakdown } = computeLocalCodingScore(results);
+  const codingScore = percent(passedCount, results.length);
   const cadenceAnalysis = analyzeLocalTelemetry(telemetryLogs, codingScore);
   const { skillSignals, trustSignals } = buildLocalSignals(results, cadenceAnalysis);
 
@@ -412,7 +413,6 @@ export async function runHiddenTests({ taskId, code, telemetryLogs, candidateId 
   if (USE_MOCK_API) {
     await delay(500);
     const report = runLocalMockTests({ taskId, code, telemetryLogs });
-    saveAssessmentSession({ code, telemetryLogs, testReport: report });
     return report;
   }
 
@@ -422,18 +422,9 @@ export async function runHiddenTests({ taskId, code, telemetryLogs, candidateId 
       body: JSON.stringify({ taskId, candidateId, code, telemetryLogs }),
       signal: AbortSignal.timeout(25000),
     });
-    saveAssessmentSession({ code, telemetryLogs, testReport: report });
     return report;
   } catch (err) {
-    await delay(350);
-    const report = runLocalMockTests({
-      taskId,
-      code,
-      telemetryLogs,
-      fallbackReason: err?.message || 'Backend unreachable',
-    });
-    saveAssessmentSession({ code, telemetryLogs, testReport: report });
-    return report;
+    throw new Error('Assessment service unavailable: ' + (err?.message || 'Please retry'));
   }
 }
 
@@ -596,7 +587,6 @@ export async function evaluateVivaAnswers({
       trustSignals,
       fallbackReason,
     };
-    saveAssessmentSession({ vivaResult: result });
     return result;
   };
 
@@ -620,7 +610,6 @@ export async function evaluateVivaAnswers({
       }),
       signal: AbortSignal.timeout(45000),
     });
-    saveAssessmentSession({ vivaResult: result });
     return result;
   } catch (err) {
     await delay(250);
@@ -673,6 +662,10 @@ export async function revealIdentitiesApi(reason) {
   });
 }
 
+export async function relockIdentitiesApi() {
+  return requestJson('/recruiter/relock', { method: 'POST' });
+}
+
 export async function resetDemoApi() {
   if (USE_MOCK_API) return null;
   return requestJson('/demo/reset', { method: 'POST' });
@@ -685,4 +678,11 @@ export function computeRubricScore({ passedCount = 0, totalCount = 5, vivaScore 
   const testWeight = totalCount > 0 ? (passedCount / totalCount) * 70 : 0;
   const vivaWeight = Math.min(30, Math.max(0, vivaScore));
   return Math.round(testWeight + vivaWeight);
+}
+
+export async function verifyProofApi(token) {
+  return requestJson('/proof/verify', {
+    method: 'POST',
+    body: JSON.stringify({ token }),
+  });
 }

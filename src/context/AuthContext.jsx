@@ -71,22 +71,25 @@ export function AuthProvider({ children }) {
 
     const displayId =
       resolvedRole === 'candidate'
-        ? anonymousCode || generateBlindId(authUser.id || authUser.email || 'bc')
+        ? 'BC-' + Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(authUser.id)))).map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 24).toUpperCase()
         : resolvedRole === 'reviewer'
         ? 'REV-01'
         : 'REC-01';
 
-    setSession({
+    const nextSession = {
       id: displayId,
       userId: authUser.id,
       role: resolvedRole,
       email: authUser.email || '',
-      fullName: authUser.email?.split('@')[0] || 'Verified User',
+      fullName: authUser.user_metadata?.full_name || 'Verified User',
+      college: authUser.user_metadata?.college || '',
       accessToken: sbSession.access_token || null,
       isDemo: false,
       createdAt: authUser.created_at || new Date().toISOString(),
-    });
+    };
+    setSession(nextSession);
     setLoading(false);
+    return nextSession;
   }, []);
 
   useEffect(() => {
@@ -137,6 +140,9 @@ export function AuthProvider({ children }) {
   }, [session]);
 
   const signInDemo = useCallback(({ role, email, fullName, college, organization, specialty }) => {
+    const demoProfileKey = 'bc_demo_profile_v2:' + (email || '').trim().toLowerCase();
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(demoProfileKey) || '{}'); } catch {}
     const normalizedRole = normalizeRole(role);
     const displayId =
       normalizedRole === 'candidate'
@@ -152,35 +158,44 @@ export function AuthProvider({ children }) {
       role: normalizedRole,
       email: email || `${normalizedRole}@beyondcampus.demo`,
       fullName:
-        fullName ||
+        fullName || (normalizedRole === 'candidate' && saved.fullName) ||
         (normalizedRole === 'candidate'
           ? 'Demo Candidate'
           : normalizedRole === 'reviewer'
           ? 'Demo Reviewer'
           : 'Demo Recruiter'),
-      college: college || '',
+      college: college || (normalizedRole === 'candidate' && saved.college) || '',
       organization: organization || '',
       specialty: specialty || '',
       isDemo: true,
       createdAt: new Date().toISOString(),
     };
+    if (normalizedRole === 'candidate' && email) {
+      try { localStorage.setItem(demoProfileKey, JSON.stringify({ fullName: next.fullName, college: next.college })); } catch {}
+    }
     setSession(next);
     return { session: next, error: null, requiresConfirmation: false };
   }, []);
 
   const signUp = useCallback(
     async (payload) => {
-      if (!useSupabase || !supabase) {
-        return signInDemo(payload);
+      if (payload.role && payload.role !== 'candidate') {
+        return {
+          session: null,
+          error: {
+            message: 'Candidates cannot self-register as Recruiter or Admin. Request provisioning from an admin.',
+          },
+          requiresConfirmation: false,
+        };
       }
-      const requestedRole = payload.role === 'recruiter' ? 'recruiter' : 'candidate';
+      if (!useSupabase || !supabase) return signInDemo(payload);
       const { data, error } = await supabase.auth.signUp({
         email: payload.email,
         password: payload.password,
         options: {
           data: {
-            requested_role: requestedRole,
             full_name: payload.fullName || '',
+            college: payload.college || '',
           },
         },
       });
@@ -209,7 +224,17 @@ export function AuthProvider({ children }) {
         return { session: null, error };
       }
       if (data?.session) {
-        await hydrateSupabaseSession(data.session);
+        const hydrated = await hydrateSupabaseSession(data.session);
+        if (hydrated && hydrated.role === 'candidate' && (role === 'recruiter' || role === 'reviewer')) {
+          await supabase.auth.signOut().catch(() => {});
+          setSession(null);
+          return {
+            session: null,
+            error: {
+              message: 'This account is registered as a Candidate and cannot sign in as Recruiter or Admin.',
+            },
+          };
+        }
       }
       return { session: data?.session || null, error: null };
     },
