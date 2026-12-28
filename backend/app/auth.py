@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from functools import lru_cache
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
@@ -14,12 +15,19 @@ class AuthUser:
     id: str
     email: str | None
     role: str
+    full_name: str | None = None
+    college: str | None = None
+
+
+@lru_cache(maxsize=4)
+def _get_auth_client(supabase_url: str, auth_key: str):
+    from supabase import create_client
+
+    return create_client(supabase_url, auth_key)
 
 
 def _verify_supabase_jwt(token: str, settings: Settings) -> AuthUser:
-    from supabase import create_client
-
-    client = create_client(settings.supabase_url, settings.auth_verification_key)
+    client = _get_auth_client(settings.supabase_url, settings.auth_verification_key)
     try:
         user_resp = client.auth.get_user(token)
         auth_user = getattr(user_resp, "user", None)
@@ -47,7 +55,16 @@ def _verify_supabase_jwt(token: str, settings: Settings) -> AuthUser:
         except Exception:
             pass
 
-    return AuthUser(id=auth_user.id, email=getattr(auth_user, "email", None), role=role)
+    user_meta = getattr(auth_user, "user_metadata", None) or {}
+    full_name = str(user_meta.get("full_name") or "").strip() or None
+    college = str(user_meta.get("college") or "").strip() or None
+    return AuthUser(
+        id=auth_user.id,
+        email=getattr(auth_user, "email", None),
+        role=role,
+        full_name=full_name,
+        college=college,
+    )
 
 
 def require_roles(*allowed_roles: str):

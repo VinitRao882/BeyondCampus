@@ -69,12 +69,14 @@ export default function TypewriterHeadline({ phrases = [], fallback = '' }) {
     : (safePhrases[phraseIdx % safePhrases.length] || '').slice(0, charCount);
 
   return (
-    <h1 className="bc-enter font-display flex min-h-[2.3em] items-center justify-center text-[38px] font-semibold leading-[1.08] tracking-[-0.03em] text-[#252422] sm:min-h-[1.35em] sm:text-[52px] lg:text-[60px] dark:text-[#fffcf2]">
+    <h1 className="bc-enter font-display flex min-h-[2.3em] items-center justify-center text-[38px] font-semibold leading-[1.08] tracking-[-0.03em] sm:min-h-[1.35em] sm:text-[52px] lg:text-[60px]">
       <span className="sr-only">{safePhrases[0]}</span>
       <span aria-hidden="true" className="inline-flex flex-wrap items-center justify-center">
-        <span>{activeText || '\u00A0'}</span>
+        <span className="bg-gradient-to-r from-[#252422] via-[#b83c0c] to-[#eb5e28] bg-clip-text text-transparent dark:from-[#fffcf2] dark:via-[#f7bfa9] dark:to-[#eb5e28]">
+          {activeText || '\u00A0'}
+        </span>
         {!prefersReduced && (
-          <span className="bc-caret ml-1 inline-block h-[0.86em] w-[3px] shrink-0 rounded-full bg-[#eb5e28] align-middle sm:w-[4px]" />
+          <span className="bc-caret ml-1 inline-block h-[0.86em] w-[3px] shrink-0 rounded-full bg-[#eb5e28] align-middle sm:w-[4px] dark:bg-[#ef7f53]" />
         )}
       </span>
     </h1>

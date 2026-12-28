@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .auth import AuthUser, require_roles
 from .config import Settings, get_settings
-from .evaluator import compute_rubric_score, evaluate_fastapi_submission, evaluate_viva_answers
+from .evaluator import compute_rubric_score, evaluate_submission, evaluate_viva_answers
 from .schemas import (
     CutoffUpdateRequest,
     HealthOut,
@@ -20,6 +20,8 @@ from .schemas import (
     ReviewerDecisionRequest,
     SubmissionRunOut,
     SubmissionRunRequest,
+    TaskCreateRequest,
+    UserRoleUpdateRequest,
     VivaSubmitOut,
     VivaSubmitRequest,
 )
@@ -104,6 +106,29 @@ def create_app(
     def list_tasks():
         return active_store.list_tasks()
 
+    @app.post("/api/v1/tasks", status_code=201)
+    def create_task(
+        payload: TaskCreateRequest,
+        _user: AuthUser = Depends(require_roles("recruiter", "reviewer")),
+    ):
+        task = {
+            "id": payload.id,
+            "role": {"en": payload.role, "hi": payload.role},
+            "title": {"en": payload.title, "hi": payload.title},
+            "durationMinutes": payload.durationMinutes,
+            "difficulty": {"en": payload.difficulty, "hi": payload.difficulty},
+            "stack": payload.stack,
+            "summary": {"en": payload.summary, "hi": payload.summary},
+            "requirements": {"en": payload.requirements, "hi": payload.requirements},
+            "hiddenTestsPreview": {"en": payload.hiddenTestsPreview, "hi": payload.hiddenTestsPreview},
+            "starterCode": payload.starterCode,
+            "solutionHint": {"en": payload.solutionHint, "hi": payload.solutionHint},
+        }
+        try:
+            return active_store.create_task(task)
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
     @app.get("/api/v1/tasks/{task_id}")
     def get_task(task_id: str):
         task = active_store.get_task(task_id)
@@ -115,23 +140,30 @@ def create_app(
     def get_viva_questions():
         return VIVA_QUESTIONS
 
+    def _scoped_candidates(user: AuthUser) -> list[dict]:
+        all_candidates = active_store.list_candidates()
+        if user.role == "candidate":
+            own_id = candidate_id(user)
+            return [c for c in all_candidates if c["id"] == own_id]
+        return all_candidates
+
     @app.get("/api/v1/state")
     def get_workflow_state(
-        _user: AuthUser = Depends(require_roles("candidate", "reviewer", "recruiter")),
+        user: AuthUser = Depends(require_roles("reviewer", "recruiter", "candidate")),
     ):
         reveal_state = active_store.get_reveal_state()
         return {
             **reveal_state,
-            "candidates": active_store.list_candidates(),
-            "auditLog": active_store.list_audit_log(),
+            "candidates": _scoped_candidates(user),
+            "auditLog": [] if user.role == "candidate" else active_store.list_audit_log(),
             "storeBackend": active_store.backend_name,
         }
 
     @app.get("/api/v1/candidates")
     def list_candidates(
-        _user: AuthUser = Depends(require_roles("reviewer", "recruiter", "candidate")),
+        user: AuthUser = Depends(require_roles("reviewer", "recruiter", "candidate")),
     ):
-        return active_store.list_candidates()
+        return _scoped_candidates(user)
 
     @app.post("/api/v1/submissions/run", response_model=SubmissionRunOut)
     def run_submission(
@@ -141,9 +173,10 @@ def create_app(
     ) -> SubmissionRunOut:
         client_host = request.client.host if request.client else "unknown"
         _enforce_rate_limit(f"{user.id}:{client_host}")
-        if payload.taskId != "task-fastapi-001":
-            raise HTTPException(status_code=400, detail="This task does not have a configured evaluator")
-        results = evaluate_fastapi_submission(payload.code)
+        try:
+            results = evaluate_submission(payload.code, payload.taskId)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
         passed_count = sum(1 for item in results if item["passed"])
         flagged_pastes = payload.telemetryLogs.flaggedPastes
         report = {
@@ -230,7 +263,7 @@ def create_app(
 
         candidate = {
             "id": report["candidateId"],
-            "label": "Candidate D (Live)",
+            "label": "Candidate D (Live)" if report["candidateId"] == "BC-104" else f"Candidate {report['candidateId'][3:7]}",
             "taskId": report["taskId"],
             "testsPassed": report["passedCount"],
             "testsTotal": report["totalCount"],
@@ -282,10 +315,10 @@ def create_app(
             "blindRank": 4,
             "shortlisted": False,
             "identity": {
-                "realName": "Live Demo Candidate",
-                "college": "Tier-3 District Engineering College",
-                "collegeTier": "Unranked",
-                "cgpa": "7.6 / 10",
+                "realName": user.full_name or "Verified Candidate",
+                "college": user.college or "Independent / Undisclosed",
+                "collegeTier": "Unranked" if not user.college else "Verified Signup",
+                "cgpa": "N/A",
             },
         }
         try:
@@ -338,10 +371,30 @@ def create_app(
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
+    @app.post("/api/v1/admin/users/role")
+    def update_user_role(
+        payload: UserRoleUpdateRequest,
+        _user: AuthUser = Depends(require_roles("reviewer")),
+    ):
+        derived_cid = "BC-" + sha256(payload.userId.encode()).hexdigest()[:24].upper()
+        if payload.role in {"recruiter", "reviewer"} and active_store.has_candidate_activity(derived_cid):
+            raise HTTPException(
+                status_code=403,
+                detail="Accounts with candidate assessment activity cannot be promoted to Recruiter or Admin",
+            )
+        if not hasattr(active_store, "set_user_role"):
+            raise HTTPException(status_code=501, detail="User role provisioning requires Supabase store")
+        try:
+            return active_store.set_user_role(payload.userId, payload.role)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=f"User profile {payload.userId} not found") from exc
+
     @app.post("/api/v1/demo/reset")
     def reset_demo(
-        user: AuthUser = Depends(require_roles("reviewer", "recruiter", "candidate")),
+        user: AuthUser = Depends(require_roles("reviewer")),
     ):
+        if cfg.app_env.lower() in {"production", "prod"}:
+            raise HTTPException(status_code=403, detail="Demo reset is disabled in production")
         active_store.reset_demo()
         return get_workflow_state(user)
 

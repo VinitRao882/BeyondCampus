@@ -47,6 +47,7 @@ const ROLES = [
     shortDesc: 'Shortlist purely on verified skill before unlocking identities',
     Icon: Users,
     redirect: '/recruiter/dashboard',
+    loginOnly: true,
     perks: [
       'Compare Blind Shortlist rankings directly against Résumé Baseline',
       'Verify tamper-evident JWS (SHA-256) Skill Proof Cards instantly',
@@ -71,7 +72,11 @@ export default function Auth({ defaultMode = 'signup' }) {
   const [mode, setMode] = useState(
     initialModeParam === 'signin' || initialModeParam === 'signup' ? initialModeParam : defaultMode
   );
-  const [role, setRole] = useState(ROLES.some((r) => r.id === initialRoleParam) ? initialRoleParam : 'candidate');
+  const initialRoleAllowed =
+    ROLES.some((r) => r.id === initialRoleParam) &&
+    !((initialModeParam === 'signup' || (!initialModeParam && defaultMode === 'signup')) &&
+      ROLES.find((r) => r.id === initialRoleParam)?.loginOnly);
+  const [role, setRole] = useState(initialRoleAllowed ? initialRoleParam : 'candidate');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -138,7 +143,7 @@ export default function Auth({ defaultMode = 'signup' }) {
                 aria-selected={mode === 'signup'}
                 onClick={() => {
                   setMode('signup');
-                  if (role === 'reviewer') setRole('candidate');
+                  if (ROLES.find((r) => r.id === role)?.loginOnly) setRole('candidate');
                   setError('');
                 }}
                 className={`h-full rounded-full px-3.5 text-xs font-semibold transition-colors ${
@@ -171,7 +176,7 @@ export default function Auth({ defaultMode = 'signup' }) {
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-medium text-[#6a655e] dark:text-[#928c84]">Select your role</p>
               {mode === 'signup' && (
-                <span className="text-[11px] text-[#6a655e] dark:text-[#928c84]">Admin uses Sign in only</span>
+                <span className="text-[11px] text-[#6a655e] dark:text-[#928c84]">Candidate signup only · Recruiter &amp; Admin use Sign in</span>
               )}
             </div>
             <div className="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
@@ -289,19 +294,25 @@ export default function Auth({ defaultMode = 'signup' }) {
 
           <div className="mt-5 border-t border-[#e0dcd4] pt-4 dark:border-[#34312e]">
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#6a655e] dark:text-[#928c84]">
-              <span>{isSupabaseAuth ? 'Live Supabase Auth (JWT + RLS)' : 'Local demo session mode'}</span>
-              <div className="flex flex-wrap gap-1.5">
-                {ROLES.map((r) => (
-                  <button
-                    key={r.id}
-                    type="button"
-                    onClick={() => handleDemoQuick(r.id)}
-                    className="lg-pill px-2.5 py-1 text-[11px] font-medium"
-                  >
-                    Demo: {r.label}
-                  </button>
-                ))}
-              </div>
+              <span>
+                {isSupabaseAuth
+                  ? 'Live Supabase Auth · Recruiter & Admin accounts are provisioned by admins'
+                  : 'Local demo session mode'}
+              </span>
+              {!isSupabaseAuth && (
+                <div className="flex flex-wrap gap-1.5">
+                  {ROLES.map((r) => (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => handleDemoQuick(r.id)}
+                      className="lg-pill px-2.5 py-1 text-[11px] font-medium"
+                    >
+                      Demo: {r.label}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
           </div>

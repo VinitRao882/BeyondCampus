@@ -76,7 +76,7 @@ export function AuthProvider({ children }) {
         ? 'REV-01'
         : 'REC-01';
 
-    setSession({
+    const nextSession = {
       id: displayId,
       userId: authUser.id,
       role: resolvedRole,
@@ -85,8 +85,10 @@ export function AuthProvider({ children }) {
       accessToken: sbSession.access_token || null,
       isDemo: false,
       createdAt: authUser.created_at || new Date().toISOString(),
-    });
+    };
+    setSession(nextSession);
     setLoading(false);
+    return nextSession;
   }, []);
 
   useEffect(() => {
@@ -173,14 +175,22 @@ export function AuthProvider({ children }) {
       if (!useSupabase || !supabase) {
         return signInDemo(payload);
       }
-      const requestedRole = payload.role === 'recruiter' ? 'recruiter' : 'candidate';
+      if (payload.role && payload.role !== 'candidate') {
+        return {
+          session: null,
+          error: {
+            message: 'Candidates cannot self-register as Recruiter or Admin. Request provisioning from an admin.',
+          },
+          requiresConfirmation: false,
+        };
+      }
       const { data, error } = await supabase.auth.signUp({
         email: payload.email,
         password: payload.password,
         options: {
           data: {
-            requested_role: requestedRole,
             full_name: payload.fullName || '',
+            college: payload.college || '',
           },
         },
       });
@@ -209,7 +219,17 @@ export function AuthProvider({ children }) {
         return { session: null, error };
       }
       if (data?.session) {
-        await hydrateSupabaseSession(data.session);
+        const hydrated = await hydrateSupabaseSession(data.session);
+        if (hydrated && hydrated.role === 'candidate' && (role === 'recruiter' || role === 'reviewer')) {
+          await supabase.auth.signOut().catch(() => {});
+          setSession(null);
+          return {
+            session: null,
+            error: {
+              message: 'This account is registered as a Candidate and cannot sign in as Recruiter or Admin.',
+            },
+          };
+        }
       }
       return { session: data?.session || null, error: null };
     },

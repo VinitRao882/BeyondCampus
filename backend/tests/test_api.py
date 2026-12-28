@@ -235,3 +235,116 @@ def test_other_account_cannot_use_submission(tmp_path: Path):
         assert client.post("/api/v1/viva/submit", headers=one, json={"submissionId": sub_id}).status_code == 200
     finally:
         auth._verify_supabase_jwt = original
+
+
+def test_multitask_evaluators_and_dunder_escape_blocking(tmp_path: Path):
+    client = make_client(tmp_path)
+
+    # AST guard blocks __subclasses__ and getattr sandbox escapes
+    escape = client.post(
+        "/api/v1/submissions/run",
+        json={
+            "taskId": "task-fastapi-001",
+            "code": "def get_invoice_summary(u):\n    return ().__class__.__base__.__subclasses__()\n",
+        },
+    )
+    assert escape.status_code == 200
+    assert escape.json()["passedCount"] == 0
+    assert "Blocked" in escape.json()["results"][0]["detail"]
+
+    # task-python-002 sliding-window rate limiter evaluator
+    rate_code = '''
+def allow_request(buckets, user_id, now_sec, limit=5, window_sec=60):
+    q = buckets.setdefault(user_id, [])
+    cutoff = now_sec - window_sec
+    while q and q[0] <= cutoff:
+        q.pop(0)
+    if len(q) >= limit:
+        return False
+    q.append(now_sec)
+    return True
+'''
+    r2 = client.post("/api/v1/submissions/run", json={"taskId": "task-python-002", "code": rate_code})
+    assert r2.status_code == 200
+    assert r2.json()["passedCount"] == 5
+
+    # task-sql-003 PII redaction evaluator
+    pii_code = '''import re
+def sanitize_transcript(text: str) -> str:
+    if not text:
+        return ""
+    text = re.sub(r"\\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}\\b", "[REDACTED-EMAIL]", text)
+    text = re.sub(r"(?:\\+91[\\s-]?)?[6-9]\\d{9}\\b", "[REDACTED-PHONE]", text)
+    text = re.sub(r"\\b(IIT|NIT|IIIT|BITS|VIT)\\b", "[REDACTED-INSTITUTION]", text)
+    text = re.sub(r"\\b[A-Z][a-z]+(?:\\s+[A-Z][a-z]+){0,3}\\s+(?:College|University|Institute)(?:\\s+of\\s+[A-Za-z]+)?\\b", "[REDACTED-INSTITUTION]", text)
+    return text
+'''
+    r3 = client.post("/api/v1/submissions/run", json={"taskId": "task-sql-003", "code": pii_code})
+    assert r3.status_code == 200
+    assert r3.json()["passedCount"] == 5
+
+
+def test_task_creation_candidate_scoping_and_reset_rbac(tmp_path: Path):
+    from app.auth import AuthUser
+    from app import auth
+
+    cfg = Settings(
+        _env_file=None,
+        sqlite_path=str(tmp_path / "rbac.db"),
+        auth_required=True,
+        supabase_url="https://synthetic.invalid",
+        supabase_anon_key="synthetic",
+    )
+    app = create_app(cfg, LocalSqliteStore(cfg.sqlite_path))
+    original = auth._verify_supabase_jwt
+    roles = {
+        "tok-cand": AuthUser("cand-uid-1", "c@example.com", "candidate", "Asha Nair", "COEP"),
+        "tok-rec": AuthUser("rec-uid-1", "r@example.com", "recruiter"),
+        "tok-rev": AuthUser("rev-uid-1", "v@example.com", "reviewer"),
+    }
+    try:
+        auth._verify_supabase_jwt = lambda token, settings: roles[token]
+        client = TestClient(app)
+        cand_h = {"Authorization": "Bearer tok-cand"}
+        rec_h = {"Authorization": "Bearer tok-rec"}
+        rev_h = {"Authorization": "Bearer tok-rev"}
+
+        # Candidate cannot list other candidates or audit log before publishing
+        st = client.get("/api/v1/state", headers=cand_h)
+        assert st.status_code == 200
+        assert st.json()["candidates"] == []
+        assert st.json()["auditLog"] == []
+
+        # Recruiter can create a custom task; candidate cannot
+        new_task = {
+            "id": "task-custom-999",
+            "role": "Backend Intern",
+            "title": "Validate Webhook Signature",
+            "summary": "Verify HMAC-SHA256 webhook signatures cleanly in constant time.",
+            "starterCode": "def verify_sig(body, sig, secret):\n    return False\n",
+        }
+        assert client.post("/api/v1/tasks", headers=cand_h, json=new_task).status_code == 403
+        created = client.post("/api/v1/tasks", headers=rec_h, json=new_task)
+        assert created.status_code == 201
+        assert client.get("/api/v1/tasks/task-custom-999").status_code == 200
+
+        # Demo reset blocked for candidate and recruiter, allowed for reviewer in dev
+        assert client.post("/api/v1/demo/reset", headers=cand_h).status_code == 403
+        assert client.post("/api/v1/demo/reset", headers=rec_h).status_code == 403
+        assert client.post("/api/v1/demo/reset", headers=rev_h).status_code == 200
+
+        # Active candidate (with submission) cannot be promoted to recruiter even by reviewer
+        sub_res = client.post("/api/v1/submissions/run", headers=cand_h, json={"code": FIXED_CODE})
+        assert sub_res.status_code == 200
+        assert client.post(
+            "/api/v1/admin/users/role",
+            headers=cand_h,
+            json={"userId": "cand-uid-1", "role": "recruiter"},
+        ).status_code == 403
+        assert client.post(
+            "/api/v1/admin/users/role",
+            headers=rev_h,
+            json={"userId": "cand-uid-1", "role": "recruiter"},
+        ).status_code == 403
+    finally:
+        auth._verify_supabase_jwt = original

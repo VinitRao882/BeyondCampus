@@ -24,7 +24,32 @@ BLOCKED_MODULES = {
     "pty",
     "builtins",
 }
-BLOCKED_CALLS = {"open", "eval", "exec", "__import__", "compile", "breakpoint", "input"}
+BLOCKED_CALLS = {
+    "open",
+    "eval",
+    "exec",
+    "__import__",
+    "compile",
+    "breakpoint",
+    "input",
+    "getattr",
+    "setattr",
+    "delattr",
+    "globals",
+    "locals",
+    "vars",
+}
+BLOCKED_ATTRS = {
+    "__subclasses__",
+    "__globals__",
+    "__builtins__",
+    "__import__",
+    "__code__",
+    "__closure__",
+    "__mro__",
+    "__base__",
+    "__bases__",
+}
 
 
 def validate_safe_python(code: str) -> str | None:
@@ -52,6 +77,8 @@ def validate_safe_python(code: str) -> str | None:
         elif isinstance(node, ast.Call):
             if isinstance(node.func, ast.Name) and node.func.id in BLOCKED_CALLS:
                 return f"Blocked built-in '{node.func.id}()' is not permitted in the assessment sandbox."
+        elif isinstance(node, ast.Attribute) and node.attr in BLOCKED_ATTRS:
+            return f"Blocked attribute '{node.attr}' is not permitted in the assessment sandbox."
     return None
 
 
@@ -199,34 +226,212 @@ print(json.dumps(results))
 '''
 
 
-def _failed_suite(detail: str) -> list[dict[str, Any]]:
+_RATE_LIMITER_HARNESS = '''
+import json
+import sys
+
+CANDIDATE_PATH = sys.argv[1]
+with open(CANDIDATE_PATH, "r", encoding="utf-8") as fh:
+    source = fh.read()
+
+namespace = {}
+cases = [
+    ("t1", "Burst limit enforcement (first 5 allowed, 6th blocked)"),
+    ("t2", "Boundary expiry eviction at exact window edge"),
+    ("t3", "Independent per-user buckets without leakage"),
+    ("t4", "Blocked calls do not consume capacity for later windows"),
+    ("t5", "Custom limit & window arguments supported"),
+]
+
+try:
+    exec(compile(source, CANDIDATE_PATH, "exec"), namespace)
+except Exception as exc:
+    print(json.dumps([{"id": tid, "name": name, "passed": False, "detail": f"Syntax/runtime error: {exc}"} for tid, name in cases]))
+    sys.exit(0)
+
+fn = namespace.get("allow_request")
+if not callable(fn):
+    print(json.dumps([{"id": tid, "name": name, "passed": False, "detail": "Function allow_request(buckets, user_id, now_sec, limit=5, window_sec=60) not found"} for tid, name in cases]))
+    sys.exit(0)
+
+results = []
+try:
+    b = {}
+    first5 = [fn(b, "u1", 10 + i, limit=5, window_sec=60) for i in range(5)]
+    sixth = fn(b, "u1", 20, limit=5, window_sec=60)
+    ok = all(first5) and sixth is False
+    results.append({"id": "t1", "name": cases[0][1], "passed": bool(ok), "detail": f"first5={first5}, sixth={sixth}"})
+except Exception as exc:
+    results.append({"id": "t1", "name": cases[0][1], "passed": False, "detail": repr(exc)})
+
+try:
+    b = {}
+    fn(b, "u1", 100.0, limit=2, window_sec=60)
+    fn(b, "u1", 110.0, limit=2, window_sec=60)
+    still_blocked = fn(b, "u1", 159.9, limit=2, window_sec=60)
+    boundary_ok = fn(b, "u1", 160.0, limit=2, window_sec=60)
+    ok = (still_blocked is False) and (boundary_ok is True)
+    results.append({"id": "t2", "name": cases[1][1], "passed": bool(ok), "detail": f"at_159.9={still_blocked}, at_160.0={boundary_ok}"})
+except Exception as exc:
+    results.append({"id": "t2", "name": cases[1][1], "passed": False, "detail": repr(exc)})
+
+try:
+    b = {}
+    for i in range(3):
+        fn(b, "a", 10 + i, limit=3, window_sec=60)
+    u_a_blocked = fn(b, "a", 15, limit=3, window_sec=60)
+    u_b_allowed = fn(b, "b", 15, limit=3, window_sec=60)
+    ok = (u_a_blocked is False) and (u_b_allowed is True)
+    results.append({"id": "t3", "name": cases[2][1], "passed": bool(ok), "detail": f"a_blocked={u_a_blocked}, b_allowed={u_b_allowed}"})
+except Exception as exc:
+    results.append({"id": "t3", "name": cases[2][1], "passed": False, "detail": repr(exc)})
+
+try:
+    b = {}
+    fn(b, "u1", 0, limit=1, window_sec=10)
+    rejected = fn(b, "u1", 5, limit=1, window_sec=10)
+    after = fn(b, "u1", 10, limit=1, window_sec=10)
+    ok = (rejected is False) and (after is True)
+    results.append({"id": "t4", "name": cases[3][1], "passed": bool(ok), "detail": f"rejected_at_5={rejected}, allowed_at_10={after}"})
+except Exception as exc:
+    results.append({"id": "t4", "name": cases[3][1], "passed": False, "detail": repr(exc)})
+
+try:
+    b = {}
+    res = [fn(b, "u2", t, limit=2, window_sec=5) for t in (1, 2, 3, 6)]
+    ok = res == [True, True, False, True]
+    results.append({"id": "t5", "name": cases[4][1], "passed": bool(ok), "detail": f"seq={res}"})
+except Exception as exc:
+    results.append({"id": "t5", "name": cases[4][1], "passed": False, "detail": repr(exc)})
+
+print(json.dumps(results))
+'''
+
+_REDACTION_HARNESS = '''
+import json
+import sys
+
+CANDIDATE_PATH = sys.argv[1]
+with open(CANDIDATE_PATH, "r", encoding="utf-8") as fh:
+    source = fh.read()
+
+namespace = {}
+cases = [
+    ("t1", "Email address masking"),
+    ("t2", "Indian & spaced phone number masking"),
+    ("t3", "Acronym & named institution masking"),
+    ("t4", "Preserves technical explanation tokens"),
+    ("t5", "Empty and clean strings stay safe"),
+]
+
+try:
+    exec(compile(source, CANDIDATE_PATH, "exec"), namespace)
+except Exception as exc:
+    print(json.dumps([{"id": tid, "name": name, "passed": False, "detail": f"Syntax/runtime error: {exc}"} for tid, name in cases]))
+    sys.exit(0)
+
+fn = namespace.get("sanitize_transcript")
+if not callable(fn):
+    print(json.dumps([{"id": tid, "name": name, "passed": False, "detail": "Function sanitize_transcript(text) not found"} for tid, name in cases]))
+    sys.exit(0)
+
+results = []
+try:
+    out = fn("Reach me at alice.dev@college.edu for follow-up.")
+    ok = "[REDACTED-EMAIL]" in out and "alice.dev@college.edu" not in out
+    results.append({"id": "t1", "name": cases[0][1], "passed": bool(ok), "detail": out})
+except Exception as exc:
+    results.append({"id": "t1", "name": cases[0][1], "passed": False, "detail": repr(exc)})
+
+try:
+    out = fn("Call +91 9876543210 or 9123456789.")
+    ok = "[REDACTED-PHONE]" in out and "9876543210" not in out and "9123456789" not in out
+    results.append({"id": "t2", "name": cases[1][1], "passed": bool(ok), "detail": out})
+except Exception as exc:
+    results.append({"id": "t2", "name": cases[1][1], "passed": False, "detail": repr(exc)})
+
+try:
+    out = fn("At IIT Bombay and Pune College of Engineering we used FastAPI.")
+    ok = "[REDACTED-INSTITUTION]" in out and "IIT" not in out and "Pune College of Engineering" not in out
+    results.append({"id": "t3", "name": cases[2][1], "passed": bool(ok), "detail": out})
+except Exception as exc:
+    results.append({"id": "t3", "name": cases[2][1], "passed": False, "detail": repr(exc)})
+
+try:
+    out = fn("Raise HTTPException 404 when user_id is missing.")
+    ok = "HTTPException" in out and "404" in out
+    results.append({"id": "t4", "name": cases[3][1], "passed": bool(ok), "detail": out})
+except Exception as exc:
+    results.append({"id": "t4", "name": cases[3][1], "passed": False, "detail": repr(exc)})
+
+try:
+    ok = fn("") == "" and fn("Clean answer") == "Clean answer"
+    results.append({"id": "t5", "name": cases[4][1], "passed": bool(ok), "detail": "Empty and clean strings handled"})
+except Exception as exc:
+    results.append({"id": "t5", "name": cases[4][1], "passed": False, "detail": repr(exc)})
+
+print(json.dumps(results))
+'''
+
+_TASK_HARNESSES = {
+    "task-fastapi-001": (
+        _HARNESS_TEMPLATE,
+        [
+            "Valid user with mixed paid/pending invoices",
+            "Unknown user_id returns HTTP 404 (not 500)",
+            "User with empty invoice list returns 0.0 average",
+            "User with only refunded invoices",
+            "Rounding precision & response schema check",
+        ],
+    ),
+    "task-python-002": (
+        _RATE_LIMITER_HARNESS,
+        [
+            "Burst limit enforcement (first 5 allowed, 6th blocked)",
+            "Boundary expiry eviction at exact window edge",
+            "Independent per-user buckets without leakage",
+            "Blocked calls do not consume capacity for later windows",
+            "Custom limit & window arguments supported",
+        ],
+    ),
+    "task-sql-003": (
+        _REDACTION_HARNESS,
+        [
+            "Email address masking",
+            "Indian & spaced phone number masking",
+            "Acronym & named institution masking",
+            "Preserves technical explanation tokens",
+            "Empty and clean strings stay safe",
+        ],
+    ),
+}
+
+
+def _failed_suite(detail: str, task_id: str = "task-fastapi-001") -> list[dict[str, Any]]:
+    labels = _TASK_HARNESSES.get(task_id, _TASK_HARNESSES["task-fastapi-001"])[1]
     return [
         {"id": f"t{idx}", "name": label, "passed": False, "detail": detail}
-        for idx, label in enumerate(
-            [
-                "Valid user with mixed paid/pending invoices",
-                "Unknown user_id returns HTTP 404 (not 500)",
-                "User with empty invoice list returns 0.0 average",
-                "User with only refunded invoices",
-                "Rounding precision & response schema check",
-            ],
-            start=1,
-        )
+        for idx, label in enumerate(labels, start=1)
     ]
 
 
-def evaluate_fastapi_submission(code: str) -> list[dict[str, Any]]:
-    """Validate AST safety and execute the candidate's FastAPI solution in an isolated subprocess."""
+def evaluate_submission(code: str, task_id: str = "task-fastapi-001") -> list[dict[str, Any]]:
+    """Validate AST safety and execute the candidate's solution against the task's hidden suite."""
+    entry = _TASK_HARNESSES.get(task_id)
+    if entry is None:
+        raise ValueError(f"Task '{task_id}' does not have a configured evaluator")
+    harness_source, _ = entry
+
     violation = validate_safe_python(code)
     if violation:
-        return _failed_suite(violation)
+        return _failed_suite(violation, task_id)
 
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp = Path(tmpdir)
         candidate_file = tmp / "solution.py"
         harness_file = tmp / "harness.py"
         candidate_file.write_text(code or "", encoding="utf-8")
-        harness_file.write_text(_HARNESS_TEMPLATE, encoding="utf-8")
+        harness_file.write_text(harness_source, encoding="utf-8")
 
         try:
             proc = subprocess.run(
@@ -242,7 +447,12 @@ def evaluate_fastapi_submission(code: str) -> list[dict[str, Any]]:
         except subprocess.TimeoutExpired:
             err = "Execution timed out after 4 seconds"
 
-    return _failed_suite(err)
+    return _failed_suite(err, task_id)
+
+
+def evaluate_fastapi_submission(code: str) -> list[dict[str, Any]]:
+    """Backwards-compatible entry point for the default FastAPI debugging task."""
+    return evaluate_submission(code, "task-fastapi-001")
 
 
 def compute_rubric_score(passed_count: int, total_count: int, viva_score: int) -> int:
