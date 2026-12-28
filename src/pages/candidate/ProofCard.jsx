@@ -254,7 +254,7 @@ export default function ProofCard() {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e0dcd4] bg-[#f5f3f1] px-6 py-3 text-xs dark:border-[#34312e] dark:bg-[#161615]">
-          <Link to="/recruiter/comparison" className="font-semibold text-[#000000] hover:underline dark:text-[#e4e4e4]">{t.proof.openDemo}</Link>
+          <Link to="/candidate/task" className="font-semibold text-[#000000] hover:underline dark:text-[#e4e4e4]">{t.shell.navItems.task}</Link>
           <Link to="/" className="text-[#575757] hover:text-[#000000] dark:text-[#7a7a7a] dark:hover:text-[#e4e4e4]">{t.proof.backHome}</Link>
         </div>
       </article>
