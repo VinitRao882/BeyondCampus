@@ -23,6 +23,7 @@ const NAV_GROUPS = [
   {
     id: 'overview',
     labelKey: 'overviewGroup',
+    roles: ['candidate'],
     items: [
       { to: '/', labelKey: 'home', Icon: Home, end: true },
       { to: '/candidate/task', labelKey: 'task', Icon: FileCode2 },
@@ -34,6 +35,7 @@ const NAV_GROUPS = [
   {
     id: 'evaluation',
     labelKey: 'evaluationGroup',
+    roles: ['reviewer', 'admin', 'recruiter'],
     items: [
       { to: '/reviewer/console', labelKey: 'reviewer', Icon: ClipboardCheck, dot: 'bg-[#6a655e] dark:bg-[#ccc5b9]' },
       { to: '/recruiter/dashboard', labelKey: 'dashboard', Icon: Users, meta: '03' },
@@ -79,13 +81,18 @@ export default function Sidebar({ open, collapsed = false, onClose, isOnline }) 
   }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const filteredGroups = useMemo(() => {
+    const allowedGroups = session?.role
+      ? NAV_GROUPS.filter((group) => group.roles.includes(session.role))
+      : [];
     const q = query.trim().toLowerCase();
-    if (!q) return NAV_GROUPS;
-    return NAV_GROUPS.map((group) => ({
-      ...group,
-      items: group.items.filter((item) => t.shell.navItems[item.labelKey].toLowerCase().includes(q)),
-    })).filter((group) => group.items.length > 0);
-  }, [query, t]);
+    if (!q) return allowedGroups;
+    return allowedGroups
+      .map((group) => ({
+        ...group,
+        items: group.items.filter((item) => t.shell.navItems[item.labelKey].toLowerCase().includes(q)),
+      }))
+      .filter((group) => group.items.length > 0);
+  }, [query, t, session]);
 
   const linkClass = ({ isActive }) =>
     `group flex h-8 items-center justify-between gap-2 rounded-full px-3 text-[13px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#eb5e28] ${
@@ -185,7 +192,7 @@ export default function Sidebar({ open, collapsed = false, onClose, isOnline }) 
               {t.shell.indexedDb} {isOnline ? t.status.online : t.status.savedLocal}
             </span>
           </div>
-          <span className="font-mono-tabular shrink-0 text-[10px] text-[#6a655e] dark:text-[#928c84]">{session?.id || 'BC-101'}</span>
+          <span className="font-mono-tabular shrink-0 text-[10px] text-[#6a655e] dark:text-[#928c84]">{session?.id || '—'}</span>
         </div>
       </div>
     </div>

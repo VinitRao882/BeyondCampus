@@ -189,7 +189,7 @@ function AppLayout() {
             <Route
               path="/reviewer/console"
               element={
-                <ProtectedRoute allowedRoles={['reviewer', 'admin']}>
+                <ProtectedRoute allowedRoles={['reviewer', 'admin', 'recruiter']}>
                   <Console />
                 </ProtectedRoute>
               }
@@ -197,7 +197,7 @@ function AppLayout() {
             <Route
               path="/admin"
               element={
-                <ProtectedRoute allowedRoles={['reviewer', 'admin']}>
+                <ProtectedRoute allowedRoles={['reviewer', 'admin', 'recruiter']}>
                   <Console />
                 </ProtectedRoute>
               }
@@ -205,7 +205,7 @@ function AppLayout() {
             <Route
               path="/recruiter/dashboard"
               element={
-                <ProtectedRoute allowedRoles={['recruiter']}>
+                <ProtectedRoute allowedRoles={['reviewer', 'admin', 'recruiter']}>
                   <Dashboard />
                 </ProtectedRoute>
               }
@@ -213,7 +213,7 @@ function AppLayout() {
             <Route
               path="/recruiter/comparison"
               element={
-                <ProtectedRoute allowedRoles={['recruiter']}>
+                <ProtectedRoute allowedRoles={['reviewer', 'admin', 'recruiter']}>
                   <Comparison />
                 </ProtectedRoute>
               }
@@ -221,7 +221,7 @@ function AppLayout() {
             <Route
               path="/recruiter/reveal"
               element={
-                <ProtectedRoute allowedRoles={['recruiter']}>
+                <ProtectedRoute allowedRoles={['reviewer', 'admin', 'recruiter']}>
                   <RevealGate />
                 </ProtectedRoute>
               }

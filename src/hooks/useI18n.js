@@ -205,7 +205,7 @@ const DICTIONARY = {
       themeLight: 'Light mode active (synced locally)',
       github: 'View source on GitHub',
       signupAll: 'Sign up (All roles)',
-      microBar: '© 2026 BeyondCampus · Simulated demo data · MIT / Hackathon Prototype',
+      microBar: '© 2026 BeyondCampus. All rights reserved.',
     },
     task: {
       backHome: 'Back to Home',
@@ -783,7 +783,7 @@ const DICTIONARY = {
       themeLight: 'लाइट मोड सक्रिय (लोकली सेव)',
       github: 'GitHub पर सोर्स देखें',
       signupAll: 'साइन अप (सभी भूमिकाएँ)',
-      microBar: '© 2026 BeyondCampus · सिमुलेटेड डेमो डेटा · MIT / हैकाथॉन प्रोटोटाइप',
+      microBar: '© 2026 BeyondCampus। सर्वाधिकार सुरक्षित।',
     },
     task: {
       backHome: 'होम पर लौटें',

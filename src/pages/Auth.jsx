@@ -34,9 +34,17 @@ export default function Auth({ defaultMode = 'signup' }) {
   const initialRoleParam = searchParams.get('role');
   const initialModeParam = searchParams.get('mode');
   const fromPath = location.state?.from?.pathname;
+  const inferredFromPath = fromPath?.startsWith('/recruiter')
+    ? 'recruiter'
+    : fromPath?.startsWith('/reviewer') || fromPath?.startsWith('/admin')
+    ? 'reviewer'
+    : 'candidate';
 
   const [mode, setMode] = useState(
     initialModeParam === 'signin' || initialModeParam === 'signup' ? initialModeParam : defaultMode
+  );
+  const [role, setRole] = useState(
+    ROLE_META.some((r) => r.id === initialRoleParam) ? initialRoleParam : inferredFromPath
   );
 
   // Keep mode in sync if route (/login vs /signup) or ?mode= query param changes
@@ -70,7 +78,6 @@ export default function Auth({ defaultMode = 'signup' }) {
       state: location.state,
     });
   };
-  const [role, setRole] = useState(ROLE_META.some((r) => r.id === initialRoleParam) ? initialRoleParam : 'candidate');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -88,6 +95,21 @@ export default function Auth({ defaultMode = 'signup' }) {
   );
   const activeRole = useMemo(() => roles.find((r) => r.id === role) || roles[0], [roles, role]);
   const previewBlindId = useMemo(() => generateBlindId(email || fullName || 'beyondcampus'), [email, fullName]);
+
+  const resolveDestination = (targetRole) => {
+    const fallback = ROLE_META.find((r) => r.id === targetRole)?.redirect || '/';
+    if (!fromPath) return fallback;
+    const isCandidatePath = fromPath.startsWith('/candidate');
+    const isEvalPath =
+      fromPath.startsWith('/reviewer') ||
+      fromPath.startsWith('/admin') ||
+      fromPath.startsWith('/recruiter');
+    if (targetRole === 'candidate' && isCandidatePath) return fromPath;
+    if ((targetRole === 'reviewer' || targetRole === 'admin' || targetRole === 'recruiter') && isEvalPath) {
+      return fromPath;
+    }
+    return fallback;
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -111,7 +133,7 @@ export default function Auth({ defaultMode = 'signup' }) {
         const res = await signIn({ role, email: email.trim(), password });
         if (res?.error) { setError(res.error.message); return; }
       }
-      navigate(fromPath || activeRole.redirect, { replace: true });
+      navigate(resolveDestination(role), { replace: true });
     } finally {
       setSubmitting(false);
     }
@@ -119,8 +141,7 @@ export default function Auth({ defaultMode = 'signup' }) {
 
   const handleDemoQuick = (demoRole) => {
     signInDemo({ role: demoRole });
-    const target = ROLE_META.find((r) => r.id === demoRole)?.redirect || '/';
-    navigate(fromPath || target, { replace: true });
+    navigate(resolveDestination(demoRole), { replace: true });
   };
 
   const inputClass =

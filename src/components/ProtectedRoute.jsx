@@ -20,11 +20,33 @@ export default function ProtectedRoute({ allowedRoles, children }) {
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" state={{ from: location }} replace />;
+    const inferredRole =
+      allowedRoles && allowedRoles.length === 1
+        ? allowedRoles[0]
+        : location.pathname.startsWith('/recruiter')
+        ? 'recruiter'
+        : location.pathname.startsWith('/reviewer') || location.pathname.startsWith('/admin')
+        ? 'reviewer'
+        : 'candidate';
+
+    return (
+      <Navigate
+        to={`/login?role=${inferredRole}`}
+        state={{ from: location }}
+        replace
+      />
+    );
   }
 
   if (allowedRoles && allowedRoles.length > 0 && !allowedRoles.includes(role)) {
     const roleLabel = (r) => t.authPage.roles[r]?.label || r;
+    const ownWorkspace =
+      role === 'reviewer' || role === 'admin'
+        ? '/reviewer/console'
+        : role === 'recruiter'
+        ? '/recruiter/dashboard'
+        : '/candidate/task';
+
     return (
       <div className="mx-auto max-w-lg px-4 py-14 sm:px-6">
         <div className="lg-card rounded-2xl p-6 sm:p-8">
@@ -41,11 +63,17 @@ export default function ProtectedRoute({ allowedRoles, children }) {
           </p>
 
           <div className="mt-6 flex flex-wrap gap-2">
+            <Link
+              to={ownWorkspace}
+              className="lg-pill-primary inline-flex h-9 items-center px-4 text-xs font-semibold"
+            >
+              {t.authPage.openWorkspace}
+            </Link>
             {!isSupabaseAuth && (
               <button
                 type="button"
                 onClick={() => signInDemo({ role: allowedRoles[0] })}
-                className="lg-pill-primary inline-flex h-9 items-center px-4 text-xs font-semibold"
+                className="lg-pill inline-flex h-9 items-center px-4 text-xs font-semibold"
               >
                 {t.protected.switchDemo} {roleLabel(allowedRoles[0])}
               </button>
