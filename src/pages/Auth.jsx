@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight,
@@ -38,6 +38,38 @@ export default function Auth({ defaultMode = 'signup' }) {
   const [mode, setMode] = useState(
     initialModeParam === 'signin' || initialModeParam === 'signup' ? initialModeParam : defaultMode
   );
+
+  // Keep mode in sync if route (/login vs /signup) or ?mode= query param changes
+  useEffect(() => {
+    const next =
+      initialModeParam === 'signin' || initialModeParam === 'signup'
+        ? initialModeParam
+        : defaultMode;
+    setMode(next);
+    setError('');
+    setInfo('');
+    if (next === 'signup') {
+      setRole((prev) => (prev === 'reviewer' ? 'candidate' : prev));
+    }
+  }, [defaultMode, initialModeParam]);
+
+  const switchMode = (nextMode) => {
+    if (nextMode === mode) return;
+    setMode(nextMode);
+    if (nextMode === 'signup' && role === 'reviewer') {
+      setRole('candidate');
+    }
+    setError('');
+    setInfo('');
+    const nextPath = nextMode === 'signin' ? '/login' : '/signup';
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete('mode');
+    const query = nextParams.toString();
+    navigate(query ? `${nextPath}?${query}` : nextPath, {
+      replace: true,
+      state: location.state,
+    });
+  };
   const [role, setRole] = useState(ROLE_META.some((r) => r.id === initialRoleParam) ? initialRoleParam : 'candidate');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -100,32 +132,41 @@ export default function Auth({ defaultMode = 'signup' }) {
         <section className="bc-enter overflow-hidden rounded-2xl border border-[#e0dcd4] bg-gradient-to-b from-[#fffefc] to-[#fffcf2] shadow-[0_14px_38px_-18px_rgba(37,36,34,0.12)] lg:col-span-7 dark:border-[#403d39] dark:from-[#252422] dark:to-[#1e1d1b] dark:shadow-[0_18px_42px_-20px_rgba(7,7,7,0.85)]">
           <div aria-hidden="true" className="h-[3px] w-full bg-gradient-to-r from-[#eb5e28] via-[#ef7f53] to-[#f7bfa9]" />
           <div className="p-6 sm:p-8">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <BrandLogo size="sm" showDivider />
-            <div role="tablist" aria-label={a.selectRole} className="lg-group inline-flex h-8 items-center p-0.5">
+            <div
+              role="tablist"
+              aria-label={a.selectRole}
+              className="lg-group relative inline-grid h-9 w-full grid-cols-2 items-center p-0.5 sm:w-[264px]"
+            >
+              <span
+                aria-hidden="true"
+                className={`pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)] rounded-full bg-[#eb5e28] shadow-[0_1px_3px_rgba(235,94,40,0.3)] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  mode === 'signin' ? 'translate-x-full' : 'translate-x-0'
+                }`}
+              />
               <button
                 type="button"
                 role="tab"
                 aria-selected={mode === 'signup'}
-                onClick={() => {
-                  setMode('signup');
-                  if (role === 'reviewer') setRole('candidate');
-                  setError('');
-                }}
-                className={`h-full rounded-full px-3.5 text-xs font-semibold transition-colors ${
-                  mode === 'signup' ? 'bg-[#eb5e28] text-[#fffcf2]' : 'text-[#6a655e] hover:text-[#252422] dark:text-[#aba8a4] dark:hover:text-[#fffcf2]'
+                onClick={() => switchMode('signup')}
+                className={`relative z-10 inline-flex h-full items-center justify-center rounded-full px-3 text-xs font-semibold whitespace-nowrap transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#eb5e28] ${
+                  mode === 'signup'
+                    ? 'text-[#fffcf2]'
+                    : 'text-[#6a655e] hover:text-[#252422] dark:text-[#aba8a4] dark:hover:text-[#fffcf2]'
                 }`}
               >
                 {a.createAccountTab}
               </button>
-              <span className="lg-divider" aria-hidden="true" />
               <button
                 type="button"
                 role="tab"
                 aria-selected={mode === 'signin'}
-                onClick={() => { setMode('signin'); setError(''); }}
-                className={`h-full rounded-full px-3.5 text-xs font-semibold transition-colors ${
-                  mode === 'signin' ? 'bg-[#eb5e28] text-[#fffcf2]' : 'text-[#6a655e] hover:text-[#252422] dark:text-[#aba8a4] dark:hover:text-[#fffcf2]'
+                onClick={() => switchMode('signin')}
+                className={`relative z-10 inline-flex h-full items-center justify-center rounded-full px-3 text-xs font-semibold whitespace-nowrap transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#eb5e28] ${
+                  mode === 'signin'
+                    ? 'text-[#fffcf2]'
+                    : 'text-[#6a655e] hover:text-[#252422] dark:text-[#aba8a4] dark:hover:text-[#fffcf2]'
                 }`}
               >
                 {a.signInTab}
@@ -138,7 +179,9 @@ export default function Auth({ defaultMode = 'signup' }) {
               ? a.createRoleTitleTpl.replace('{role}', activeRole.label)
               : a.signInRoleTitleTpl.replace('{role}', activeRole.label)}
           </h1>
-          <p className="font-serif-note mt-1.5 text-[15px] text-[#6a655e] dark:text-[#b6b2ad]">{activeRole.shortDesc}</p>
+          <p className="font-serif-note mt-1.5 text-[15px] text-[#6a655e] dark:text-[#b6b2ad]">
+            {mode === 'signin' ? a.signInSubhead || activeRole.shortDesc : activeRole.shortDesc}
+          </p>
 
           <div className="mt-6">
             <div className="flex items-center justify-between gap-2">
@@ -256,6 +299,32 @@ export default function Auth({ defaultMode = 'signup' }) {
               </span>
               {!submitting && <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />}
             </button>
+
+            <p className="pt-1 text-center text-xs text-[#6a655e] dark:text-[#928c84]">
+              {mode === 'signin' ? (
+                <>
+                  {a.newHerePrompt}{' '}
+                  <button
+                    type="button"
+                    onClick={() => switchMode('signup')}
+                    className="font-semibold text-[#eb5e28] underline-offset-4 hover:underline dark:text-[#ef7f53]"
+                  >
+                    {a.createAccountTab}
+                  </button>
+                </>
+              ) : (
+                <>
+                  {a.alreadyHavePrompt}{' '}
+                  <button
+                    type="button"
+                    onClick={() => switchMode('signin')}
+                    className="font-semibold text-[#eb5e28] underline-offset-4 hover:underline dark:text-[#ef7f53]"
+                  >
+                    {a.signInTab}
+                  </button>
+                </>
+              )}
+            </p>
           </form>
 
           <div className="mt-5 border-t border-[#e0dcd4] pt-4 dark:border-[#34312e]">

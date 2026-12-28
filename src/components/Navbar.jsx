@@ -2,12 +2,13 @@ import { Link, useLocation } from 'react-router-dom';
 import { Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useI18n } from '../hooks/useI18n';
 import { useAuth } from '../context/AuthContext';
+import LangToggle from './LangToggle';
 import ThemeToggle from './ThemeToggle';
 import { BrandMark } from './BrandLogo';
 import { ROUTE_TITLES } from './Sidebar';
 
 export default function Navbar({ sidebarOpen, sidebarCollapsed, onToggleSidebar, isOnline }) {
-  const { lang, setLang, t } = useI18n();
+  const { t } = useI18n();
   const { session } = useAuth();
   const { pathname } = useLocation();
   const pageTitle = t.shell.routes[pathname] || ROUTE_TITLES[pathname] || t.shell.routes['/'];
@@ -55,29 +56,7 @@ export default function Navbar({ sidebarOpen, sidebarCollapsed, onToggleSidebar,
           <span>{isOnline ? t.status.online : t.status.savedLocal}</span>
         </span>
 
-        <div role="group" aria-label={t.footer.langLabel} className="lg-group inline-flex h-8 items-center p-0.5">
-          <button
-            type="button"
-            onClick={() => setLang('en')}
-            aria-pressed={lang === 'en'}
-            className={`inline-flex h-full items-center rounded-full px-2.5 text-[11px] font-semibold transition-colors ${
-              lang === 'en' ? 'bg-[#eb5e28] text-[#fffcf2]' : 'text-[#6a655e] hover:text-[#252422] dark:text-[#aba8a4] dark:hover:text-[#fffcf2]'
-            }`}
-          >
-            EN
-          </button>
-          <span className="lg-divider" aria-hidden="true" />
-          <button
-            type="button"
-            onClick={() => setLang('hi')}
-            aria-pressed={lang === 'hi'}
-            className={`inline-flex h-full items-center rounded-full px-2.5 text-[11px] font-semibold transition-colors ${
-              lang === 'hi' ? 'bg-[#eb5e28] text-[#fffcf2]' : 'text-[#6a655e] hover:text-[#252422] dark:text-[#aba8a4] dark:hover:text-[#fffcf2]'
-            }`}
-          >
-            हिं
-          </button>
-        </div>
+        <LangToggle />
 
         <ThemeToggle />
 

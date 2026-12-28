@@ -8,6 +8,7 @@ import Sidebar from './components/Sidebar';
 import Navbar from './components/Navbar';
 import OfflineBanner from './components/OfflineBanner';
 import ProtectedRoute from './components/ProtectedRoute';
+import LangToggle from './components/LangToggle';
 import ThemeToggle from './components/ThemeToggle';
 import BrandLogo from './components/BrandLogo';
 import Landing from './pages/Landing';
@@ -22,8 +23,11 @@ import Comparison from './pages/recruiter/Comparison';
 import RevealGate from './pages/recruiter/RevealGate';
 
 function LandingTopBar({ isOnline }) {
-  const { lang, setLang, t } = useI18n();
+  const { t } = useI18n();
   const { session } = useAuth();
+  const { pathname } = useLocation();
+  const isLoginRoute = pathname === '/login';
+  const isSignupRoute = pathname === '/signup' || pathname === '/auth';
 
   return (
     <header className="lg-chrome sticky top-0 z-40 border-b">
@@ -42,29 +46,7 @@ function LandingTopBar({ isOnline }) {
             <span>{isOnline ? t.status.online : t.status.savedLocal}</span>
           </span>
 
-          <div role="group" aria-label="Language" className="lg-group inline-flex h-8 items-center p-0.5">
-            <button
-              type="button"
-              onClick={() => setLang('en')}
-              aria-pressed={lang === 'en'}
-              className={`inline-flex h-full items-center rounded-full px-2.5 text-[11px] font-semibold transition-colors ${
-                lang === 'en' ? 'bg-[#eb5e28] text-[#fffcf2]' : 'text-[#6a655e] hover:text-[#252422] dark:text-[#aba8a4] dark:hover:text-[#fffcf2]'
-              }`}
-            >
-              EN
-            </button>
-            <span className="lg-divider" aria-hidden="true" />
-            <button
-              type="button"
-              onClick={() => setLang('hi')}
-              aria-pressed={lang === 'hi'}
-              className={`inline-flex h-full items-center rounded-full px-2.5 text-[11px] font-semibold transition-colors ${
-                lang === 'hi' ? 'bg-[#eb5e28] text-[#fffcf2]' : 'text-[#6a655e] hover:text-[#252422] dark:text-[#aba8a4] dark:hover:text-[#fffcf2]'
-              }`}
-            >
-              हिं
-            </button>
-          </div>
+          <LangToggle />
 
           <ThemeToggle />
 
@@ -76,15 +58,18 @@ function LandingTopBar({ isOnline }) {
               <span className="h-1.5 w-1.5 rounded-full bg-[#eb5e28]" aria-hidden="true" />
               <span className="font-mono-tabular">{session.id}</span>
             </Link>
+          ) : isLoginRoute ? (
+            <Link to="/signup" className="lg-pill inline-flex h-8 items-center px-3.5 text-xs font-medium whitespace-nowrap sm:px-4">
+              {t.shell.signUp}
+            </Link>
+          ) : isSignupRoute ? (
+            <Link to="/login" className="lg-pill inline-flex h-8 items-center px-3.5 text-xs font-medium whitespace-nowrap sm:px-4">
+              {t.shell.signIn}
+            </Link>
           ) : (
-            <div className="flex items-center gap-1.5 sm:gap-2">
-              <Link to="/login" className="lg-pill inline-flex h-8 items-center px-3 text-xs font-medium whitespace-nowrap sm:px-3.5">
-                {t.shell.signIn}
-              </Link>
-              <Link to="/signup" className="lg-pill-primary inline-flex h-8 items-center px-3.5 text-xs font-semibold whitespace-nowrap sm:px-4">
-                {t.shell.signUp}
-              </Link>
-            </div>
+            <Link to="/login" className="lg-pill-primary inline-flex h-8 items-center px-3.5 text-xs font-semibold whitespace-nowrap sm:px-4">
+              {t.shell.signIn}
+            </Link>
           )}
         </div>
       </div>
@@ -150,7 +135,13 @@ function AppLayout() {
       <div className="lg-backdrop flex min-h-screen flex-col text-[#252422] dark:text-[#fffcf2]">
         <LandingTopBar isOnline={isOnline} />
         <OfflineBanner isOnline={isOnline} />
-        <main className="flex-1">{isLanding ? <Landing /> : <Auth defaultMode={pathname === '/login' ? 'signin' : 'signup'} />}</main>
+        <main className="flex-1">
+          {isLanding ? (
+            <Landing />
+          ) : (
+            <Auth defaultMode={pathname === '/login' ? 'signin' : 'signup'} />
+          )}
+        </main>
       </div>
     );
   }
