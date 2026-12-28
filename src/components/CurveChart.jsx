@@ -1,9 +1,13 @@
+import { useI18n } from '../hooks/useI18n';
+
 export default function CurveChart({
   series,
-  labels = ['Brief', 'Code', 'Tests', 'Viva', 'Final'],
+  labels,
   baselineY = 128,
   height = 176,
 }) {
+  const { t } = useI18n();
+  const chartLabels = labels || t.recruiter.chartLabels;
   const defaultSeries = series || [
     {
       id: 'BC-101',
@@ -20,7 +24,7 @@ export default function CurveChart({
       fillClass: 'fill-[#6a655e] dark:fill-[#ccc5b9]',
     },
     {
-      id: 'Cutoff 75',
+      id: `${t.reviewer.cutoffLabel} 75`,
       values: [75, 75, 75, 75, 75],
       colorClass: 'stroke-[#ab9f8b] dark:stroke-[#6a655e]',
       dotClass: 'bg-[#ab9f8b] dark:bg-[#6a655e]',
@@ -71,7 +75,7 @@ export default function CurveChart({
         ))}
       </div>
 
-      <svg viewBox={`0 0 ${w} ${height}`} className="w-full overflow-visible" role="img" aria-label="Blind candidate rubric progression curves">
+      <svg viewBox={`0 0 ${w} ${height}`} className="w-full overflow-visible" role="img" aria-label={t.recruiter.trajectoriesTitle}>
         {[0, 25, 50, 75, 100].map((tick) => {
           const y = baselineY - (tick / 100) * usableH;
           return (
@@ -104,8 +108,8 @@ export default function CurveChart({
           );
         })}
 
-        {labels.map((lbl, i) => {
-          const x = padX + (usableW * i) / Math.max(1, labels.length - 1);
+        {chartLabels.map((lbl, i) => {
+          const x = padX + (usableW * i) / Math.max(1, chartLabels.length - 1);
           return (
             <text key={lbl} x={x} y={baselineY + 22} textAnchor="middle" className="fill-[#575757] text-[10px] dark:fill-[#7a7a7a]">
               {lbl}

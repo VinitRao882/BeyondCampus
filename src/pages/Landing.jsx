@@ -90,26 +90,27 @@ export default function Landing() {
     const isDesktop = typeof window === 'undefined' ? true : window.innerWidth >= 768;
     if (!isDesktop) return undefined;
     if (!deckReady) {
-      if (card === 'left') return { transform: 'translate3d(56px, 20px, 0) rotate(0deg) scale(0.93)', opacity: 0, zIndex: 10 };
-      if (card === 'right') return { transform: 'translate3d(-56px, 20px, 0) rotate(0deg) scale(0.93)', opacity: 0, zIndex: 10 };
-      return { transform: 'translate3d(0, 16px, 0) rotate(0deg) scale(0.96)', opacity: 0, zIndex: 20 };
+      if (card === 'left') return { transform: 'translate3d(48px, 18px, 0) rotate(0deg) scale(0.94)', opacity: 0, zIndex: 10 };
+      if (card === 'right') return { transform: 'translate3d(-48px, 18px, 0) rotate(0deg) scale(0.94)', opacity: 0, zIndex: 10 };
+      return { transform: 'translate3d(0, 14px, 0) rotate(0deg) scale(0.97)', opacity: 0, zIndex: 20 };
     }
+    // Keep all cards 100% opaque on hover so dark-mode background grid never bleeds through.
     if (card === 'left') {
-      if (hoveredCard === 'left') return { transform: 'translate3d(-8px, -12px, 0) rotate(0deg) scale(1.04)', opacity: 1, zIndex: 30 };
-      if (hoveredCard === 'center') return { transform: 'translate3d(-14px, 16px, 0) rotate(-3deg) scale(0.96)', opacity: 0.92, zIndex: 10 };
-      if (hoveredCard === 'right') return { transform: 'translate3d(-18px, 18px, 0) rotate(-3deg) scale(0.95)', opacity: 0.88, zIndex: 10 };
-      return { transform: 'translate3d(6px, 16px, 0) rotate(-2.5deg) scale(0.96)', opacity: 1, zIndex: 10 };
+      if (hoveredCard === 'left') return { transform: 'translate3d(-10px, -10px, 0) rotate(0deg) scale(1.035)', opacity: 1, zIndex: 30 };
+      if (hoveredCard === 'center') return { transform: 'translate3d(-12px, 14px, 0) rotate(-2.5deg) scale(0.965)', opacity: 1, zIndex: 10 };
+      if (hoveredCard === 'right') return { transform: 'translate3d(-14px, 16px, 0) rotate(-2.5deg) scale(0.96)', opacity: 1, zIndex: 10 };
+      return { transform: 'translate3d(6px, 14px, 0) rotate(-2deg) scale(0.965)', opacity: 1, zIndex: 10 };
     }
     if (card === 'center') {
-      if (hoveredCard === 'center') return { transform: 'translate3d(0, -10px, 0) rotate(0deg) scale(1.05)', opacity: 1, zIndex: 30 };
-      if (hoveredCard === 'left') return { transform: 'translate3d(12px, 4px, 0) rotate(0.6deg) scale(0.99)', opacity: 0.94, zIndex: 20 };
-      if (hoveredCard === 'right') return { transform: 'translate3d(-12px, 4px, 0) rotate(-0.6deg) scale(0.99)', opacity: 0.94, zIndex: 20 };
-      return { transform: 'translate3d(0, 0, 0) rotate(0deg) scale(1.025)', opacity: 1, zIndex: 20 };
+      if (hoveredCard === 'center') return { transform: 'translate3d(0, -10px, 0) rotate(0deg) scale(1.045)', opacity: 1, zIndex: 30 };
+      if (hoveredCard === 'left') return { transform: 'translate3d(12px, 4px, 0) rotate(0.5deg) scale(0.99)', opacity: 1, zIndex: 20 };
+      if (hoveredCard === 'right') return { transform: 'translate3d(-12px, 4px, 0) rotate(-0.5deg) scale(0.99)', opacity: 1, zIndex: 20 };
+      return { transform: 'translate3d(0, 0, 0) rotate(0deg) scale(1.02)', opacity: 1, zIndex: 20 };
     }
-    if (hoveredCard === 'right') return { transform: 'translate3d(8px, -12px, 0) rotate(0deg) scale(1.04)', opacity: 1, zIndex: 30 };
-    if (hoveredCard === 'center') return { transform: 'translate3d(14px, 16px, 0) rotate(3deg) scale(0.96)', opacity: 0.92, zIndex: 10 };
-    if (hoveredCard === 'left') return { transform: 'translate3d(18px, 18px, 0) rotate(3deg) scale(0.95)', opacity: 0.88, zIndex: 10 };
-    return { transform: 'translate3d(-6px, 16px, 0) rotate(2.5deg) scale(0.96)', opacity: 1, zIndex: 10 };
+    if (hoveredCard === 'right') return { transform: 'translate3d(10px, -10px, 0) rotate(0deg) scale(1.035)', opacity: 1, zIndex: 30 };
+    if (hoveredCard === 'center') return { transform: 'translate3d(12px, 14px, 0) rotate(2.5deg) scale(0.965)', opacity: 1, zIndex: 10 };
+    if (hoveredCard === 'left') return { transform: 'translate3d(14px, 16px, 0) rotate(2.5deg) scale(0.96)', opacity: 1, zIndex: 10 };
+    return { transform: 'translate3d(-6px, 14px, 0) rotate(2deg) scale(0.965)', opacity: 1, zIndex: 10 };
   };
 
   return (

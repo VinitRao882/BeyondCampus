@@ -176,7 +176,10 @@ export default function ProofCard() {
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e0dcd4] bg-[#f5f3f1] px-6 py-3 text-xs dark:border-[#34312e] dark:bg-[#161615]">
           <Link to={`/verify?token=${encodeURIComponent(jwsToken)}`} className="font-semibold text-[#eb5e28] hover:underline dark:text-[#ef7f53]">Open Public Verifier</Link>
-          <Link to="/" className="text-[#575757] hover:text-[#000000] dark:text-[#7a7a7a] dark:hover:text-[#e4e4e4]">Back to Overview</Link>
+          <div className="flex items-center gap-4">
+            <Link to="/candidate/task" className="font-medium text-[#403d39] hover:text-[#000000] dark:text-[#ccc5b9] dark:hover:text-[#e4e4e4]">Task Brief</Link>
+            <Link to="/" className="text-[#575757] hover:text-[#000000] dark:text-[#7a7a7a] dark:hover:text-[#e4e4e4]">Back to Overview</Link>
+          </div>
         </div>
       </article>
     </div>

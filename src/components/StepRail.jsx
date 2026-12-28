@@ -1,14 +1,16 @@
 import { Link } from 'react-router-dom';
 import { Check } from 'lucide-react';
+import { useI18n } from '../hooks/useI18n';
 
 const STEPS = [
-  { key: 'task', label: 'Task brief', to: '/candidate/task' },
-  { key: 'workspace', label: 'Workspace', to: '/candidate/workspace' },
-  { key: 'viva', label: 'Live viva', to: '/candidate/viva' },
-  { key: 'proof', label: 'Proof card', to: '/candidate/proof-card' },
+  { key: 'task', to: '/candidate/task' },
+  { key: 'workspace', to: '/candidate/workspace' },
+  { key: 'viva', to: '/candidate/viva' },
+  { key: 'proof', to: '/candidate/proof-card' },
 ];
 
 export default function StepRail({ current }) {
+  const { t } = useI18n();
   const activeIdx = Math.max(0, STEPS.findIndex((s) => s.key === current));
   const progressPct = (activeIdx / (STEPS.length - 1)) * 100;
 
@@ -48,7 +50,7 @@ export default function StepRail({ current }) {
                   isActive || isComplete ? 'text-[#252422] dark:text-[#fffcf2]' : 'text-[#6a655e] dark:text-[#928c84]'
                 }`}
               >
-                {step.label}
+                {t.shell.steps[step.key]}
               </span>
             </Link>
           );

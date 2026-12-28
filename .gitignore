@@ -19,6 +19,8 @@ npm-debug.log*
 *.log
 
 # Python / FastAPI backend
+.venv/
+venv/
 backend/.venv/
 backend/data/
 backend/.env
