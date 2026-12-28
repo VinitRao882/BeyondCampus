@@ -458,14 +458,14 @@ class SupabaseStore:
         return bool(res.data)
 
     def get_submission(self, submission_id: str) -> dict[str, Any] | None:
-        row = (
+        res = (
             self.client.table("submissions")
             .select("*")
             .eq("id", submission_id)
             .maybe_single()
             .execute()
-            .data
         )
+        row = res.data if res else None
         if not row:
             return None
         return {
@@ -497,7 +497,8 @@ class SupabaseStore:
         state = self.get_reveal_state()
         if state["scoresLocked"]:
             raise ValueError("Scores are locked for Reveal Gate")
-        row = self.client.table("candidates_blind").select("*").eq("id", candidate_id).single().execute().data
+        res = self.client.table("candidates_blind").select("*").eq("id", candidate_id).maybe_single().execute()
+        row = res.data if res else None
         if not row:
             raise KeyError(candidate_id)
         now = _utc_now()

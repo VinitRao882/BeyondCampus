@@ -32,7 +32,13 @@ def get_invoice_summary(user_id: str):
 
 def make_client(tmp_path: Path) -> TestClient:
     db_file = tmp_path / "test_bc.db"
-    settings = Settings(sqlite_path=str(db_file), supabase_url="", supabase_service_role_key="")
+    settings = Settings(
+        _env_file=None,
+        sqlite_path=str(db_file),
+        supabase_url="",
+        supabase_service_role_key="",
+        auth_required=False,
+    )
     store = LocalSqliteStore(str(db_file))
     return TestClient(create_app(settings=settings, store=store))
 
@@ -107,6 +113,7 @@ def test_reveal_gate_enforces_lock_before_identity_disclosure(tmp_path: Path):
 def test_auth_required_blocks_unauthenticated_requests(tmp_path: Path):
     db_file = tmp_path / "auth_bc.db"
     settings = Settings(
+        _env_file=None,
         sqlite_path=str(db_file),
         supabase_url="",
         supabase_service_role_key="",
@@ -135,9 +142,11 @@ def test_evaluator_blocks_dangerous_imports(tmp_path: Path):
 def test_task_catalog_proof_token_persistence_and_rate_limit(tmp_path: Path):
     db_file = tmp_path / "prod_bc.db"
     settings = Settings(
+        _env_file=None,
         sqlite_path=str(db_file),
         supabase_url="",
         supabase_service_role_key="",
+        auth_required=False,
         rate_limit_per_minute=2,
     )
     store = LocalSqliteStore(str(db_file))
@@ -209,7 +218,7 @@ def test_other_account_cannot_use_submission(tmp_path: Path):
     from app.auth import AuthUser
     from app.config import get_settings
     from app import auth
-    cfg = Settings(sqlite_path=str(tmp_path / "owners.db"), auth_required=True,
+    cfg = Settings(_env_file=None, sqlite_path=str(tmp_path / "owners.db"), auth_required=True,
                    supabase_url="https://synthetic.invalid", supabase_anon_key="synthetic")
     app = create_app(cfg, LocalSqliteStore(cfg.sqlite_path))
     original = auth._verify_supabase_jwt

@@ -21,6 +21,7 @@ import {
   updateReviewerDecisionApi,
 } from '../services/api';
 import { createSkillProofToken, redactPII } from '../services/proof';
+import { useAuth } from '../context/AuthContext';
 
 const STATE_STORAGE_KEY = 'beyondcampus:workflow:v1';
 
@@ -115,10 +116,11 @@ function recomputeDecisionLabel(candidate, cutoff) {
 const BeyondCampusContext = createContext(null);
 
 export function BeyondCampusProvider({ children }) {
+  const { session } = useAuth();
   const [state, setState] = useState(loadInitialState);
 
   useEffect(() => {
-    if (USE_MOCK_API) return undefined;
+    if (USE_MOCK_API || !session?.accessToken) return undefined;
     let active = true;
     fetchWorkflowState()
       .then((remote) => {
@@ -140,7 +142,7 @@ export function BeyondCampusProvider({ children }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [session?.accessToken]);
 
   useEffect(() => {
     try {
