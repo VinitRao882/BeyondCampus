@@ -578,6 +578,8 @@ class SupabaseStore:
             "submissionId": row["id"],
             "candidateId": row["candidate_id"],
             "taskId": row["task_id"],
+            "code": row.get("code", ""),
+            "results": row.get("test_results") or [],
             "passedCount": row["passed_count"],
             "totalCount": row["total_count"],
             "proofToken": row.get("proof_token"),

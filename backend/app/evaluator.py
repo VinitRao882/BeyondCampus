@@ -1,10 +1,16 @@
 import ast
+import base64
 import json
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 from typing import Any
+
+import httpx
+
+from .config import Settings
 
 
 MAX_CODE_CHARS = 16_000
@@ -415,8 +421,98 @@ def _failed_suite(detail: str, task_id: str = "task-fastapi-001") -> list[dict[s
     ]
 
 
-def evaluate_submission(code: str, task_id: str = "task-fastapi-001") -> list[dict[str, Any]]:
-    """Validate AST safety and execute the candidate's solution against the task's hidden suite."""
+_RETRYABLE_STATUS_CODES = {429, 502, 503, 504}
+
+
+def _decode_b64_text(value: str | None) -> str:
+    if not value:
+        return ""
+    try:
+        return base64.b64decode(value).decode("utf-8", errors="replace")
+    except Exception:
+        return str(value)
+
+
+def _run_in_judge0(
+    code: str,
+    harness_source: str,
+    task_id: str,
+    cfg: Settings,
+) -> list[dict[str, Any]] | None:
+    """Execute candidate submission inside Judge0 CE / RapidAPI / self-hosted sandbox with async polling."""
+    base_url = cfg.judge0_base_url.strip().rstrip("/")
+    if not base_url:
+        return None
+
+    encoded_code = base64.b64encode((code or "").encode("utf-8")).decode("ascii")
+    runner_script = (
+        "import base64, sys, tempfile\n"
+        f"_tmp = tempfile.NamedTemporaryFile('w', suffix='.py', delete=False, encoding='utf-8')\n"
+        f"_tmp.write(base64.b64decode('{encoded_code}').decode('utf-8'))\n"
+        "_tmp.close()\n"
+        "sys.argv = ['harness.py', _tmp.name]\n"
+        + harness_source
+    )
+    payload = {
+        "source_code": base64.b64encode(runner_script.encode("utf-8")).decode("ascii"),
+        "language_id": cfg.judge0_language_id,
+        "stdin": "",
+    }
+    headers = {"Content-Type": "application/json"}
+    if cfg.judge0_api_key.strip() and cfg.judge0_api_host.strip():
+        headers["X-RapidAPI-Key"] = cfg.judge0_api_key.strip()
+        headers["X-RapidAPI-Host"] = cfg.judge0_api_host.strip()
+    elif cfg.judge0_auth_token.strip():
+        headers["X-Auth-Token"] = cfg.judge0_auth_token.strip()
+
+    try:
+        data: dict[str, Any] | None = None
+        submit_url = f"{base_url}/submissions?base64_encoded=true&wait=false"
+        with httpx.Client(timeout=cfg.judge0_timeout_seconds) as client:
+            for attempt in range(2):
+                resp = client.post(submit_url, headers=headers, json=payload)
+                if resp.status_code in _RETRYABLE_STATUS_CODES and attempt == 0:
+                    time.sleep(0.8)
+                    continue
+                resp.raise_for_status()
+                submit_data = resp.json()
+                token = submit_data.get("token")
+                if not token:
+                    data = submit_data
+                    break
+                poll_url = f"{base_url}/submissions/{token}?base64_encoded=true"
+                for _ in range(12):
+                    time.sleep(0.75)
+                    poll_resp = client.get(poll_url, headers=headers)
+                    if poll_resp.status_code in _RETRYABLE_STATUS_CODES:
+                        continue
+                    poll_resp.raise_for_status()
+                    poll_data = poll_resp.json()
+                    status_id = int((poll_data.get("status") or {}).get("id") or 0)
+                    if status_id >= 3:
+                        data = poll_data
+                        break
+                if data is not None:
+                    break
+        if not data:
+            return None
+        stdout = _decode_b64_text(data.get("stdout"))
+        if stdout.strip():
+            return json.loads(stdout.strip().splitlines()[-1])
+        err = (_decode_b64_text(data.get("stderr")) or _decode_b64_text(data.get("compile_output"))).strip()
+        if err:
+            return _failed_suite(err[:300], task_id)
+    except Exception:
+        return None
+    return None
+
+
+def evaluate_submission(
+    code: str,
+    task_id: str = "task-fastapi-001",
+    settings: Settings | None = None,
+) -> list[dict[str, Any]]:
+    """Validate AST safety and execute in Judge0 (if configured) or isolated Python subprocess."""
     entry = _TASK_HARNESSES.get(task_id)
     if entry is None:
         raise ValueError(f"Task '{task_id}' does not have a configured evaluator")
@@ -425,6 +521,11 @@ def evaluate_submission(code: str, task_id: str = "task-fastapi-001") -> list[di
     violation = validate_safe_python(code)
     if violation:
         return _failed_suite(violation, task_id)
+
+    if settings and settings.judge0_base_url.strip():
+        remote_results = _run_in_judge0(code, harness_source, task_id, settings)
+        if remote_results is not None:
+            return remote_results
 
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp = Path(tmpdir)

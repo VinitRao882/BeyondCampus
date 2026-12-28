@@ -7,6 +7,7 @@ from uuid import uuid4
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 
+from .ai_viva import evaluate_viva_with_gemini, generate_viva_questions_with_gemini
 from .auth import AuthUser, require_roles
 from .config import Settings, get_settings
 from .evaluator import compute_rubric_score, evaluate_submission, evaluate_viva_answers
@@ -137,7 +138,19 @@ def create_app(
         return task
 
     @app.get("/api/v1/viva/questions")
-    def get_viva_questions():
+    def get_viva_questions(
+        submissionId: str | None = None,
+        user: AuthUser = Depends(require_roles("candidate", "reviewer", "recruiter")),
+    ):
+        if submissionId and cfg.gemini_api_key.strip():
+            report = active_store.get_submission(submissionId)
+            if report and (user.role != "candidate" or report["candidateId"] == candidate_id(user)):
+                return generate_viva_questions_with_gemini(
+                    report.get("code", ""),
+                    report.get("results"),
+                    report.get("telemetryLogs"),
+                    cfg,
+                )
         return VIVA_QUESTIONS
 
     def _scoped_candidates(user: AuthUser) -> list[dict]:
@@ -174,7 +187,7 @@ def create_app(
         client_host = request.client.host if request.client else "unknown"
         _enforce_rate_limit(f"{user.id}:{client_host}")
         try:
-            results = evaluate_submission(payload.code, payload.taskId)
+            results = evaluate_submission(payload.code, payload.taskId, settings=cfg)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         passed_count = sum(1 for item in results if item["passed"])
@@ -201,7 +214,8 @@ def create_app(
     ) -> VivaSubmitOut:
         report = owned_submission(payload.submissionId, user)
         redacted = {qid: redact_pii(text) for qid, text in payload.answers.items()}
-        viva_score, defense_rating = evaluate_viva_answers(redacted)
+        ai_grade = evaluate_viva_with_gemini(report.get("code", ""), redacted, cfg)
+        viva_score, defense_rating = ai_grade if ai_grade is not None else evaluate_viva_answers(redacted)
         rubric_score = compute_rubric_score(report["passedCount"], report["totalCount"], viva_score)
         claims = {
             "sub": report["candidateId"],

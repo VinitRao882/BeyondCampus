@@ -9,8 +9,11 @@ import {
   Calendar,
   SlidersHorizontal,
   ShieldCheck,
+  Plus,
+  X,
 } from 'lucide-react';
 import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
+import { createTaskApi } from '../../services/api';
 import EvidenceBadge from '../../components/EvidenceBadge';
 import ScoreRing from '../../components/ScoreRing';
 import CurveChart from '../../components/CurveChart';
@@ -35,10 +38,55 @@ function MiniRing({ value = 0, max = 100, tone = 'emerald' }) {
 }
 
 export default function Dashboard() {
-  const { candidates, shortlistCutoff: cutoff } = useBeyondCampus();
+  const { candidates, shortlistCutoff: cutoff, setShortlistCutoff, scoresLocked } = useBeyondCampus();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
+  const [showCreateTask, setShowCreateTask] = useState(false);
+  const [taskSaving, setTaskSaving] = useState(false);
+  const [taskStatus, setTaskStatus] = useState({ type: '', text: '' });
+  const [taskForm, setTaskForm] = useState({
+    id: '',
+    role: 'Backend Developer Intern',
+    title: '',
+    durationMinutes: 25,
+    stack: 'Python 3.11, FastAPI',
+    summary: '',
+    requirements: '',
+    starterCode: 'def solve(data):\n    return data\n',
+  });
   const searchRef = useRef(null);
+
+  const handleCreateTask = async (e) => {
+    e.preventDefault();
+    if (taskSaving) return;
+    setTaskStatus({ type: '', text: '' });
+    setTaskSaving(true);
+    try {
+      const cleanId =
+        taskForm.id.trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-') ||
+        `task-${Date.now().toString(36)}`;
+      await createTaskApi({
+        id: cleanId,
+        role: taskForm.role.trim() || 'Backend Intern',
+        title: taskForm.title.trim(),
+        durationMinutes: Number(taskForm.durationMinutes) || 25,
+        difficulty: 'Day-One Practical',
+        stack: taskForm.stack.split(',').map((s) => s.trim()).filter(Boolean),
+        summary: taskForm.summary.trim(),
+        requirements: taskForm.requirements.split('\n').map((s) => s.trim()).filter(Boolean),
+        hiddenTestsPreview: ['Automated validation harness'],
+        starterCode: taskForm.starterCode,
+        solutionHint: '',
+      });
+      setTaskStatus({ type: 'ok', text: `Task "${cleanId}" created and saved.` });
+      setShowCreateTask(false);
+      setTaskForm((prev) => ({ ...prev, id: '', title: '', summary: '', requirements: '' }));
+    } catch (err) {
+      setTaskStatus({ type: 'err', text: err.message || 'Could not create task.' });
+    } finally {
+      setTaskSaving(false);
+    }
+  };
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -114,12 +162,27 @@ export default function Dashboard() {
             ))}
           </div>
 
+          <button type="button" onClick={() => { setTaskStatus({ type: '', text: '' }); setShowCreateTask(true); }} className="lg-pill-primary inline-flex h-10 items-center gap-1.5 px-4 text-xs font-semibold whitespace-nowrap">
+            <Plus className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+            <span>Create Task</span>
+          </button>
+
           <Link to="/recruiter/comparison" className="lg-pill inline-flex h-10 items-center gap-2 px-4 text-xs font-medium whitespace-nowrap">
             <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
             <span>3-Candidate Demo</span>
           </Link>
         </div>
       </div>
+
+      {taskStatus.text && (
+        <div role={taskStatus.type === 'err' ? 'alert' : 'status'} className={`mt-4 rounded-xl border px-4 py-2.5 text-xs font-medium ${
+          taskStatus.type === 'err'
+            ? 'border-[#ca4713] bg-[#fbdfd4]/70 text-[#652309] dark:border-[#ef7f53] dark:bg-[#321205] dark:text-[#f7bfa9]'
+            : 'border-[#e0dcd4] bg-[#f5f3f1] text-[#252422] dark:border-[#403d39] dark:bg-[#161615] dark:text-[#fffcf2]'
+        }`}>
+          {taskStatus.text}
+        </div>
+      )}
 
       <div className="mt-7 grid grid-cols-1 gap-6 lg:grid-cols-12">
         <aside className="space-y-6 lg:col-span-4">
@@ -146,6 +209,22 @@ export default function Dashboard() {
                     <span className="font-mono-tabular text-xs font-medium text-[#000000] dark:text-[#e4e4e4]">{row.value}</span>
                   </div>
                 ))}
+                <div className="px-4 py-3.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <label htmlFor="cutoff-slider" className="font-medium text-[#343434] dark:text-[#a7a7a7]">Shortlist Cutoff</label>
+                    <span className="font-mono-tabular font-semibold text-[#000000] dark:text-[#e4e4e4]">{cutoff}/100 {scoresLocked ? '(Locked)' : ''}</span>
+                  </div>
+                  <input
+                    id="cutoff-slider"
+                    type="range"
+                    min={40}
+                    max={95}
+                    value={cutoff}
+                    disabled={scoresLocked}
+                    onChange={(e) => setShortlistCutoff(Number(e.target.value))}
+                    className="mt-2 w-full accent-[#eb5e28] disabled:opacity-45"
+                  />
+                </div>
               </div>
             </div>
           </div>
@@ -254,6 +333,58 @@ export default function Dashboard() {
           </div>
         </section>
       </div>
+
+      {showCreateTask && (
+        <div role="dialog" aria-modal="true" aria-labelledby="create-task-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs">
+          <div className="lg-card w-full max-w-lg rounded-2xl p-6 shadow-xl">
+            <div className="flex items-center justify-between gap-2 border-b border-[#e0dcd4] pb-3 dark:border-[#34312e]">
+              <h2 id="create-task-title" className="font-display text-lg font-semibold text-[#000000] dark:text-[#e4e4e4]">Create Practical Task</h2>
+              <button type="button" onClick={() => setShowCreateTask(false)} aria-label="Close" className="lg-pill inline-flex h-8 w-8 items-center justify-center">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <form onSubmit={handleCreateTask} className="mt-4 space-y-3 text-xs">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="block font-medium text-[#403d39] dark:text-[#ccc5b9]">Task ID (slug)</label>
+                  <input required value={taskForm.id} onChange={(e) => setTaskForm((p) => ({ ...p, id: e.target.value }))} placeholder="task-cache-004" className="lg-input mt-1 h-9 w-full rounded-lg px-3 text-xs" />
+                </div>
+                <div>
+                  <label className="block font-medium text-[#403d39] dark:text-[#ccc5b9]">Duration (mins)</label>
+                  <input type="number" min={5} max={180} value={taskForm.durationMinutes} onChange={(e) => setTaskForm((p) => ({ ...p, durationMinutes: e.target.value }))} className="lg-input mt-1 h-9 w-full rounded-lg px-3 text-xs" />
+                </div>
+              </div>
+              <div>
+                <label className="block font-medium text-[#403d39] dark:text-[#ccc5b9]">Task title</label>
+                <input required minLength={3} value={taskForm.title} onChange={(e) => setTaskForm((p) => ({ ...p, title: e.target.value }))} placeholder="Implement LRU Cache Eviction" className="lg-input mt-1 h-9 w-full rounded-lg px-3 text-xs" />
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="block font-medium text-[#403d39] dark:text-[#ccc5b9]">Role</label>
+                  <input required value={taskForm.role} onChange={(e) => setTaskForm((p) => ({ ...p, role: e.target.value }))} className="lg-input mt-1 h-9 w-full rounded-lg px-3 text-xs" />
+                </div>
+                <div>
+                  <label className="block font-medium text-[#403d39] dark:text-[#ccc5b9]">Skills (comma-separated)</label>
+                  <input value={taskForm.stack} onChange={(e) => setTaskForm((p) => ({ ...p, stack: e.target.value }))} className="lg-input mt-1 h-9 w-full rounded-lg px-3 text-xs" />
+                </div>
+              </div>
+              <div>
+                <label className="block font-medium text-[#403d39] dark:text-[#ccc5b9]">Problem summary</label>
+                <textarea required minLength={10} rows={2} value={taskForm.summary} onChange={(e) => setTaskForm((p) => ({ ...p, summary: e.target.value }))} placeholder="Describe requirements and edge cases..." className="lg-input mt-1 w-full rounded-lg p-2.5 text-xs" />
+              </div>
+              <div>
+                <label className="block font-medium text-[#403d39] dark:text-[#ccc5b9]">Starter code</label>
+                <textarea required rows={3} value={taskForm.starterCode} onChange={(e) => setTaskForm((p) => ({ ...p, starterCode: e.target.value }))} className="code-editor lg-input mt-1 w-full rounded-lg p-2.5 text-[11px]" />
+              </div>
+              {taskStatus.type === 'err' && <p role="alert" className="text-red-600">{taskStatus.text}</p>}
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setShowCreateTask(false)} className="lg-pill h-9 px-4 text-xs font-medium">Cancel</button>
+                <button type="submit" disabled={taskSaving} className="lg-pill-primary h-9 px-4 text-xs font-semibold disabled:opacity-60">{taskSaving ? 'Saving...' : 'Save Task'}</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

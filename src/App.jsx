@@ -12,6 +12,7 @@ import ThemeToggle from './components/ThemeToggle';
 import BrandLogo from './components/BrandLogo';
 import Landing from './pages/Landing';
 import Auth from './pages/Auth';
+import VerifyProof from './pages/VerifyProof';
 import TaskBrief from './pages/candidate/TaskBrief';
 import Workspace from './pages/candidate/Workspace';
 import LiveViva from './pages/candidate/LiveViva';
@@ -163,6 +164,7 @@ function AppLayout() {
         <OfflineBanner isOnline={isOnline} />
         <main className="flex-1">
           <Routes>
+            <Route path="/verify" element={<VerifyProof />} />
             <Route
               path="/candidate/task"
               element={

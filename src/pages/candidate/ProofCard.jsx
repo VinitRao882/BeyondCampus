@@ -7,7 +7,7 @@ import ScoreRing from '../../components/ScoreRing';
 import BrandLogo from '../../components/BrandLogo';
 import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
 import { verifySkillProofToken } from '../../services/proof';
-import { USE_MOCK_API, verifyProofApi } from '../../services/api';
+import { USE_MOCK_API, fetchTaskBrief, verifyProofApi } from '../../services/api';
 
 export default function ProofCard() {
   const { shortlistCutoff, liveSession, publishLiveCandidate, scoresLocked } = useBeyondCampus();
@@ -15,11 +15,16 @@ export default function ProofCard() {
   const [verifyState, setVerifyState] = useState('idle');
   const [publishError, setPublishError] = useState('');
   const [publishing, setPublishing] = useState(false);
+  const [taskMeta, setTaskMeta] = useState(null);
   const claims = liveSession.proofClaims;
   const jwsToken = liveSession.proofToken || '';
   const hasProof = Boolean(jwsToken && claims?.submissionId && claims.submissionId === liveSession.testReport?.submissionId && (USE_MOCK_API ? claims.simulated === true : !claims.simulated));
   const digestHex = jwsToken.split('.')[2] || '';
   useEffect(() => { setVerifyState('idle'); }, [jwsToken]);
+  useEffect(() => {
+    if (!claims?.taskId) return;
+    fetchTaskBrief(claims.taskId).then(setTaskMeta).catch(() => {});
+  }, [claims?.taskId]);
 
   const handleCopy = async () => {
     try {
@@ -60,6 +65,9 @@ export default function ProofCard() {
   const testsTotal = claims.testsTotal;
   const evidenceStatus = claims.evidenceStatus;
   const pasteCount = liveSession.telemetryLogs?.pasteEvents?.length ?? 0;
+  const taskTitle = typeof taskMeta?.title === 'string' ? taskMeta.title : taskMeta?.title?.en || claims.taskId;
+  const skills = taskMeta?.stack || ['Python 3.11', 'FastAPI'];
+  const issuedDate = claims.issuedAt ? new Date(claims.issuedAt).toLocaleDateString() : new Date().toLocaleDateString();
 
   return (
     <div className="mx-auto max-w-[1040px] px-4 py-6 sm:px-6 lg:px-8">
@@ -89,7 +97,15 @@ export default function ProofCard() {
               <div>
                 <p className="text-[11px] text-[#575757] dark:text-[#7a7a7a]">Anonymous ID</p>
                 <p className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#e4e4e4]">{candidateId}</p>
-                <p className="text-xs text-[#464646] dark:text-[#8f8f8f]">Python Backend Developer Intern — FastAPI Debugging</p>
+                <p className="text-xs text-[#464646] dark:text-[#8f8f8f]">{taskTitle} · Issued {issuedDate}</p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {skills.map((sk) => (
+                    <span key={sk} className="lg-well rounded-full px-2.5 py-0.5 text-[11px] font-medium text-[#403d39] dark:text-[#ccc5b9]">{sk}</span>
+                  ))}
+                  <span className="lg-well font-mono-tabular rounded-full px-2.5 py-0.5 text-[11px] text-[#575757] dark:text-[#928c84]">
+                    ID: {claims.submissionId}
+                  </span>
+                </div>
               </div>
             </div>
 
@@ -159,7 +175,7 @@ export default function ProofCard() {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e0dcd4] bg-[#f5f3f1] px-6 py-3 text-xs dark:border-[#34312e] dark:bg-[#161615]">
-          <Link to="/recruiter/comparison" className="font-semibold text-[#000000] hover:underline dark:text-[#e4e4e4]">Open 3-Candidate Demo</Link>
+          <Link to={`/verify?token=${encodeURIComponent(jwsToken)}`} className="font-semibold text-[#eb5e28] hover:underline dark:text-[#ef7f53]">Open Public Verifier</Link>
           <Link to="/" className="text-[#575757] hover:text-[#000000] dark:text-[#7a7a7a] dark:hover:text-[#e4e4e4]">Back to Overview</Link>
         </div>
       </article>

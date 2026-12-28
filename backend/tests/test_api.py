@@ -348,3 +348,104 @@ def test_task_creation_candidate_scoping_and_reset_rbac(tmp_path: Path):
         ).status_code == 403
     finally:
         auth._verify_supabase_jwt = original
+
+
+def test_judge0_async_polling_and_gemini_model_discovery(monkeypatch):
+    import base64
+    import json
+    from app import ai_viva, evaluator
+
+    monkeypatch.setattr(evaluator.time, "sleep", lambda _: None)
+    monkeypatch.setattr(ai_viva, "_CACHED_WORKING_MODEL", None)
+
+    expected_results = [{"id": "t1", "name": "Test 1", "passed": True, "detail": "ok"}]
+    encoded_out = base64.b64encode(json.dumps(expected_results).encode("utf-8")).decode("ascii")
+
+    class FakeResp:
+        def __init__(self, status_code: int, payload: dict):
+            self.status_code = status_code
+            self._payload = payload
+            self.text = json.dumps(payload)
+
+        def json(self):
+            return self._payload
+
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                raise RuntimeError(f"HTTP {self.status_code}")
+
+    j0_calls = {"poll": 0}
+
+    class FakeJudge0Client:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def post(self, url, headers=None, json=None):
+            return FakeResp(201, {"token": "tok-123"})
+
+        def get(self, url, headers=None):
+            j0_calls["poll"] += 1
+            if j0_calls["poll"] == 1:
+                return FakeResp(200, {"status": {"id": 2}})
+            return FakeResp(200, {"status": {"id": 3}, "stdout": encoded_out})
+
+    monkeypatch.setattr(evaluator.httpx, "Client", FakeJudge0Client)
+    j0_cfg = Settings(_env_file=None, judge0_base_url="https://ce.judge0.com")
+    j0_out = evaluator.evaluate_submission(FIXED_CODE, "task-fastapi-001", settings=j0_cfg)
+    assert j0_out == expected_results
+    assert j0_calls["poll"] == 2
+
+    class FakeGeminiClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def post(self, url, headers=None, json=None):
+            if "missing-model" in url:
+                return FakeResp(404, {"error": "not found"})
+            return FakeResp(
+                200,
+                {
+                    "candidates": [
+                        {
+                            "content": {
+                                "parts": [
+                                    {
+                                        "text": '{"vivaScore": 27, "defenseRating": "Strong defense"}'
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                },
+            )
+
+        def get(self, url, headers=None):
+            return FakeResp(
+                200,
+                {
+                    "models": [
+                        {
+                            "name": "models/gemini-2.5-flash",
+                            "supportedGenerationMethods": ["generateContent"],
+                        }
+                    ]
+                },
+            )
+
+    monkeypatch.setattr(ai_viva.httpx, "Client", FakeGeminiClient)
+    ai_cfg = Settings(_env_file=None, gemini_api_key="synthetic-key", gemini_model="missing-model")
+    graded = ai_viva.evaluate_viva_with_gemini(FIXED_CODE, {"vq-1": "Raises HTTPException 404"}, ai_cfg)
+    assert graded == (27, "Strong defense")
+    assert ai_viva._CACHED_WORKING_MODEL == "gemini-2.5-flash"

@@ -38,6 +38,22 @@ async function requestJson(path, options = {}) {
   return res.json();
 }
 
+export async function fetchTasks() {
+  if (!USE_MOCK_API) {
+    return requestJson('/tasks');
+  }
+  await delay(60);
+  return [TASK_BRIEF];
+}
+
+export async function createTaskApi(payload) {
+  if (USE_MOCK_API) return payload;
+  return requestJson('/tasks', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function fetchTaskBrief(taskId = 'task-fastapi-001') {
   if (!USE_MOCK_API) {
     return requestJson(`/tasks/${encodeURIComponent(taskId)}`);
@@ -55,9 +71,10 @@ export async function fetchCandidates() {
   return CANDIDATES;
 }
 
-export async function fetchVivaQuestions() {
+export async function fetchVivaQuestions(submissionId = null) {
   if (!USE_MOCK_API) {
-    return requestJson('/viva/questions');
+    const qs = submissionId ? `?submissionId=${encodeURIComponent(submissionId)}` : '';
+    return requestJson(`/viva/questions${qs}`);
   }
   await delay(80);
   return VIVA_QUESTIONS;

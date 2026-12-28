@@ -25,6 +25,14 @@ class Settings(BaseSettings):
     paste_flag_threshold: int = 40
     rate_limit_per_minute: int = 30
     sqlite_path: str = str(BACKEND_DIR / "data" / "beyondcampus.db")
+    judge0_base_url: str = ""
+    judge0_api_key: str = ""
+    judge0_api_host: str = ""
+    judge0_auth_token: str = ""
+    judge0_language_id: int = 71
+    judge0_timeout_seconds: float = 15.0
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.5-flash"
 
     @property
     def cors_origin_list(self) -> list[str]:

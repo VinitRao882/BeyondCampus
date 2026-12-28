@@ -25,26 +25,28 @@ const NAV_GROUPS = [
     label: 'Overview',
     items: [
       { to: '/', label: 'Home', Icon: Home, end: true },
-      { to: '/candidate/task', label: 'Task Brief', Icon: FileCode2 },
-      { to: '/candidate/workspace', label: 'Task Workspace', Icon: Terminal },
-      { to: '/candidate/viva', label: 'Live Viva', Icon: Mic },
-      { to: '/candidate/proof-card', label: 'Proof Card', Icon: ShieldCheck, dot: 'bg-[#eb5e28]' },
+      { to: '/verify', label: 'Verify Proof', Icon: ShieldCheck },
+      { to: '/candidate/task', label: 'Task Brief', Icon: FileCode2, roles: ['candidate'] },
+      { to: '/candidate/workspace', label: 'Task Workspace', Icon: Terminal, roles: ['candidate'] },
+      { to: '/candidate/viva', label: 'Live Viva', Icon: Mic, roles: ['candidate'] },
+      { to: '/candidate/proof-card', label: 'Proof Card', Icon: ShieldCheck, dot: 'bg-[#eb5e28]', roles: ['candidate'] },
     ],
   },
   {
     id: 'evaluation',
     label: 'Evaluation',
     items: [
-      { to: '/reviewer/console', label: 'Admin / Reviewer', Icon: ClipboardCheck, dot: 'bg-[#6a655e] dark:bg-[#ccc5b9]' },
-      { to: '/recruiter/dashboard', label: 'Recruiter Shortlist', Icon: Users, meta: '03' },
-      { to: '/recruiter/comparison', label: '3-Candidate Demo', Icon: GitCompare },
-      { to: '/recruiter/reveal', label: 'Reveal Gate', Icon: Lock, dot: 'bg-[#ab9f8b] dark:bg-[#807d76]' },
+      { to: '/reviewer/console', label: 'Admin / Reviewer', Icon: ClipboardCheck, dot: 'bg-[#6a655e] dark:bg-[#ccc5b9]', roles: ['reviewer', 'admin'] },
+      { to: '/recruiter/dashboard', label: 'Recruiter Shortlist', Icon: Users, meta: '03', roles: ['recruiter'] },
+      { to: '/recruiter/comparison', label: '3-Candidate Demo', Icon: GitCompare, roles: ['recruiter'] },
+      { to: '/recruiter/reveal', label: 'Reveal Gate', Icon: Lock, dot: 'bg-[#ab9f8b] dark:bg-[#807d76]', roles: ['recruiter'] },
     ],
   },
 ];
 
 export const ROUTE_TITLES = {
   '/': 'Overview',
+  '/verify': 'Verify Skill Proof',
   '/candidate/task': 'Task Brief',
   '/candidate/workspace': 'Task Workspace',
   '/candidate/viva': 'Live Viva',
@@ -80,12 +82,16 @@ export default function Sidebar({ open, collapsed = false, onClose, isOnline }) 
 
   const filteredGroups = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return NAV_GROUPS;
+    const activeRole = session?.role || null;
     return NAV_GROUPS.map((group) => ({
       ...group,
-      items: group.items.filter((item) => item.label.toLowerCase().includes(q)),
+      items: group.items.filter((item) => {
+        if (item.roles && activeRole && !item.roles.includes(activeRole)) return false;
+        if (item.roles && !activeRole) return false;
+        return !q || item.label.toLowerCase().includes(q);
+      }),
     })).filter((group) => group.items.length > 0);
-  }, [query]);
+  }, [query, session?.role]);
 
   const linkClass = ({ isActive }) =>
     `group flex h-8 items-center justify-between gap-2 rounded-full px-3 text-[13px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#eb5e28] ${

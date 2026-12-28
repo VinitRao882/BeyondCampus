@@ -1,13 +1,15 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Play, RotateCcw, Lightbulb, CheckCircle2, XCircle, Loader2, Clock, Lock } from 'lucide-react';
 import { useI18n } from '../../hooks/useI18n';
 import { useTelemetry } from '../../hooks/useTelemetry';
 import { useOfflineSync } from '../../hooks/useOfflineSync';
 import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
-import { fetchTaskBrief, runHiddenTests } from '../../services/api';
+import { fetchTaskBrief, fetchTasks, runHiddenTests } from '../../services/api';
 import EvidenceBadge from '../../components/EvidenceBadge';
 import StepRail from '../../components/StepRail';
+
+const ACTIVE_TASK_KEY = 'beyondcampus:activeTaskId';
 
 const PY_TOKEN_RE =
   /(#.*$|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|@\w+(?:\.\w+)*|\b(?:from|import|def|return|if|elif|else|for|in|not|and|or|raise|try|except|None|True|False)\b|\b(?:FastAPI|HTTPException|len|sum|round|str|int|float|dict|list)\b|\b[a-zA-Z_]\w*(?=\()|\b\d+(?:\.\d+)?\b)/;
@@ -73,6 +75,13 @@ function renderHighlightedLine(line, lineIndex) {
 export default function Workspace() {
   const { lang, t } = useI18n();
   const { recordTestSubmission } = useBeyondCampus();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [tasks, setTasks] = useState([]);
+  const [selectedTaskId, setSelectedTaskId] = useState(() => {
+    const q = searchParams.get('task');
+    if (q) return q;
+    try { return localStorage.getItem(ACTIVE_TASK_KEY) || 'task-fastapi-001'; } catch { return 'task-fastapi-001'; }
+  });
   const [task, setTask] = useState(null);
   const [code, setCode] = useState('');
   const [showHint, setShowHint] = useState(false);
@@ -95,13 +104,24 @@ export default function Workspace() {
 
   useEffect(() => {
     let active = true;
-    fetchTaskBrief('task-fastapi-001').then((data) => {
-      if (!active) return;
-      setTask(data);
-      setCode((current) => (current ? current : data.starterCode));
-    });
+    fetchTasks().then((list) => {
+      if (active && Array.isArray(list)) setTasks(list);
+    }).catch(() => {});
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    try { localStorage.setItem(ACTIVE_TASK_KEY, selectedTaskId); } catch { /* ignore */ }
+    fetchTaskBrief(selectedTaskId).then((data) => {
+      if (!active) return;
+      setTask(data);
+      setCode(data.starterCode);
+      setTestReport(null);
+      setSelectedTestId(null);
+    });
+    return () => { active = false; };
+  }, [selectedTaskId]);
 
   const codeLines = useMemo(() => code.split('\n'), [code]);
 
@@ -168,17 +188,38 @@ export default function Workspace() {
   const tabPct = Math.min(100, (telemetryLogs.tabSwitches / 5) * 100);
   const cadenceHistory = telemetryLogs.windowHistory.slice(-8);
 
+  const taskTitle = typeof task.title === 'string' ? task.title : task.title?.[lang] || task.title?.en || task.id;
+  const taskHint = typeof task.solutionHint === 'string' ? task.solutionHint : task.solutionHint?.[lang] || task.solutionHint?.en || '';
+
   return (
     <div className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6 lg:px-8">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#e4e4e4]">{task.title[lang]}</h1>
+          <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#e4e4e4]">{taskTitle}</h1>
           <p className="mt-1 text-xs text-[#575757] dark:text-[#7a7a7a]">
             {restoredFromCache ? `${t.workspace.restoredNote} · ` : ''}
             <span className="font-mono-tabular">{syncLabel}</span>{lastSavedAt ? ` (${formatTime(lastSavedAt)})` : ''}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {tasks.length > 1 && (
+            <select
+              aria-label="Select coding task"
+              value={selectedTaskId}
+              onChange={(e) => {
+                const nextId = e.target.value;
+                setSelectedTaskId(nextId);
+                setSearchParams({ task: nextId });
+              }}
+              className="lg-input h-8 rounded-full px-3 text-xs font-medium text-[#252422] dark:text-[#fffcf2]"
+            >
+              {tasks.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {typeof item.title === 'string' ? item.title : item.title?.[lang] || item.title?.en || item.id}
+                </option>
+              ))}
+            </select>
+          )}
           <span className="lg-well font-mono-tabular inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-medium text-[#343434] dark:text-[#a7a7a7]">
             <Clock className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
             {task.durationMinutes} min
@@ -211,7 +252,7 @@ export default function Workspace() {
 
             {showHint && (
               <div className="border-b border-[#f39f7e]/70 bg-[#fbdfd4]/45 px-4 py-2.5 text-xs leading-relaxed text-[#403d39] dark:border-[#652309] dark:bg-[#321205]/45 dark:text-[#f7bfa9]">
-                {task.solutionHint[lang]}
+                {taskHint || 'Review edge cases and error handling carefully.'}
               </div>
             )}
 

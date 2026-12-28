@@ -93,12 +93,13 @@ alter table public.submissions enable row level security;
 alter table public.reveal_state enable row level security;
 alter table public.audit_log enable row level security;
 
--- Public read access ONLY for blind tasks & blind candidate evidence (never identities!)
+-- Public read access ONLY for blind task briefs (blind candidates & identity vault are served strictly through FastAPI RBAC)
 drop policy if exists "Public read tasks" on public.tasks;
 create policy "Public read tasks" on public.tasks for select using (true);
 
 drop policy if exists "Public read blind candidates" on public.candidates_blind;
-create policy "Public read blind candidates" on public.candidates_blind for select using (true);
+drop policy if exists "Deny direct blind read" on public.candidates_blind;
+create policy "Deny direct blind read" on public.candidates_blind for select using (false);
 
 -- Explicitly deny anon access to candidate_identities; FastAPI uses service_role ONLY after Reveal Gate unlock.
 drop policy if exists "Deny anon identity read" on public.candidate_identities;
