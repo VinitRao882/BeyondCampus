@@ -21,9 +21,14 @@ class AuthUser:
 
 @lru_cache(maxsize=4)
 def _get_auth_client(supabase_url: str, auth_key: str):
-    from supabase import create_client
+    import httpx
+    from supabase import ClientOptions, create_client
 
-    return create_client(supabase_url, auth_key)
+    return create_client(
+        supabase_url,
+        auth_key,
+        options=ClientOptions(httpx_client=httpx.Client(timeout=30.0)),
+    )
 
 
 def _verify_supabase_jwt(token: str, settings: Settings) -> AuthUser:

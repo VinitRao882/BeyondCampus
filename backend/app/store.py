@@ -373,9 +373,14 @@ class SupabaseStore:
     backend_name = "supabase"
 
     def __init__(self, url: str, service_role_key: str, default_cutoff: int = 75) -> None:
-        from supabase import create_client
+        import httpx
+        from supabase import ClientOptions, create_client
 
-        self.client = create_client(url, service_role_key)
+        self.client = create_client(
+            url,
+            service_role_key,
+            options=ClientOptions(httpx_client=httpx.Client(timeout=30.0)),
+        )
         self.default_cutoff = default_cutoff
         self._ensure_seeded()
 
