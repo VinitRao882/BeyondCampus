@@ -382,7 +382,7 @@ class SupabaseStore:
             options=ClientOptions(httpx_client=httpx.Client(timeout=30.0)),
         )
         self.default_cutoff = default_cutoff
-        self._ensure_seeded()
+        self._seeded = False
 
     def _to_candidate_dict(self, row: dict[str, Any], identity_row: dict[str, Any] | None) -> dict[str, Any]:
         return {
@@ -415,6 +415,8 @@ class SupabaseStore:
         }
 
     def _ensure_seeded(self) -> None:
+        if self._seeded:
+            return
         existing_ids = {r["id"] for r in (self.client.table("tasks").select("id").execute().data or [])}
         for task in TASK_CATALOG:
             if task["id"] not in existing_ids:
@@ -438,6 +440,7 @@ class SupabaseStore:
         if not cands_res.data:
             for cand in SEED_CANDIDATES:
                 self._insert_candidate_row(cand)
+        self._seeded = True
 
     def _insert_candidate_row(self, cand: dict[str, Any]) -> None:
         self.client.table("candidates_blind").upsert(
@@ -473,6 +476,7 @@ class SupabaseStore:
             ).execute()
 
     def list_tasks(self) -> list[dict[str, Any]]:
+        self._ensure_seeded()
         rows = (
             self.client.table("tasks")
             .select("*")
@@ -514,6 +518,7 @@ class SupabaseStore:
         return _task_from_row(res.data[0]) if res.data else deepcopy(task)
 
     def get_reveal_state(self) -> dict[str, Any]:
+        self._ensure_seeded()
         row = self.client.table("reveal_state").select("*").eq("id", 1).single().execute().data
         return {
             "shortlistCutoff": row["shortlist_cutoff"],
@@ -722,6 +727,7 @@ class SupabaseStore:
         return res.data[0]
 
     def reset_demo(self) -> None:
+        self._seeded = False
         self.client.table("audit_log").delete().neq("id", "").execute()
         self.client.table("submissions").delete().neq("id", "").execute()
         self.client.table("candidate_identities").delete().neq("candidate_id", "").execute()
