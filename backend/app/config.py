@@ -26,6 +26,20 @@ class Settings(BaseSettings):
     rate_limit_per_minute: int = 30
     sqlite_path: str = str(BACKEND_DIR / "data" / "beyondcampus.db")
 
+    judge0_base_url: str = ""
+    judge0_api_key: str = ""
+    judge0_api_host: str = ""
+    judge0_auth_token: str = ""
+    judge0_language_id: int = 71
+    judge0_timeout_seconds: float = 15.0
+    allow_local_python_exec: bool = False
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.5-flash"
+
+    @property
+    def production(self) -> bool:
+        return self.app_env.lower() in {"production", "prod"}
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]

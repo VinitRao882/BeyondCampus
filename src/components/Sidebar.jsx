@@ -26,6 +26,7 @@ const NAV_GROUPS = [
     roles: ['candidate'],
     items: [
       { to: '/', labelKey: 'home', Icon: Home, end: true },
+      { to: '/verify', labelKey: 'verify', Icon: ShieldCheck },
       { to: '/candidate/task', labelKey: 'task', Icon: FileCode2 },
       { to: '/candidate/workspace', labelKey: 'workspace', Icon: Terminal },
       { to: '/candidate/viva', labelKey: 'viva', Icon: Mic },
@@ -37,16 +38,17 @@ const NAV_GROUPS = [
     labelKey: 'evaluationGroup',
     roles: ['reviewer', 'admin', 'recruiter'],
     items: [
-      { to: '/reviewer/console', labelKey: 'reviewer', Icon: ClipboardCheck, dot: 'bg-[#6a655e] dark:bg-[#ccc5b9]' },
-      { to: '/recruiter/dashboard', labelKey: 'dashboard', Icon: Users, meta: '03' },
-      { to: '/recruiter/comparison', labelKey: 'comparison', Icon: GitCompare },
-      { to: '/recruiter/reveal', labelKey: 'reveal', Icon: Lock, dot: 'bg-[#ab9f8b] dark:bg-[#807d76]' },
+      { to: '/reviewer/console', labelKey: 'reviewer', roles: ['reviewer','admin'], Icon: ClipboardCheck, dot: 'bg-[#6a655e] dark:bg-[#ccc5b9]' },
+      { to: '/recruiter/dashboard', labelKey: 'dashboard', roles: ['recruiter'], Icon: Users },
+      { to: '/recruiter/comparison', labelKey: 'comparison', roles: ['recruiter'], Icon: GitCompare },
+      { to: '/recruiter/reveal', labelKey: 'reveal', roles: ['recruiter'], Icon: Lock, dot: 'bg-[#ab9f8b] dark:bg-[#807d76]' },
     ],
   },
 ];
 
 export const ROUTE_TITLES = {
   '/': 'Overview',
+  '/verify': 'Verify Skill Proof',
   '/candidate/task': 'Task Brief',
   '/candidate/workspace': 'Task Workspace',
   '/candidate/viva': 'Live Viva',
@@ -81,9 +83,10 @@ export default function Sidebar({ open, collapsed = false, onClose, isOnline }) 
   }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const filteredGroups = useMemo(() => {
-    const allowedGroups = session?.role
-      ? NAV_GROUPS.filter((group) => group.roles.includes(session.role))
-      : [];
+    const allowedGroups = NAV_GROUPS.map(group => ({
+      ...group,
+      items: group.items.filter(item => item.to === '/' || item.to === '/verify' || (group.roles.includes(session?.role) && (!item.roles || item.roles.includes(session.role)))),
+    })).filter(group => group.items.length);
     const q = query.trim().toLowerCase();
     if (!q) return allowedGroups;
     return allowedGroups

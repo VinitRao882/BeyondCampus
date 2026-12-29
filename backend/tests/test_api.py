@@ -33,7 +33,7 @@ def get_invoice_summary(user_id: str):
 def make_client(tmp_path: Path) -> TestClient:
     db_file = tmp_path / "test_bc.db"
     settings = Settings(
-        _env_file=None,
+        _env_file=None, allow_local_python_exec=True,
         sqlite_path=str(db_file),
         supabase_url="",
         supabase_service_role_key="",
@@ -113,7 +113,7 @@ def test_reveal_gate_enforces_lock_before_identity_disclosure(tmp_path: Path):
 def test_auth_required_blocks_unauthenticated_requests(tmp_path: Path):
     db_file = tmp_path / "auth_bc.db"
     settings = Settings(
-        _env_file=None,
+        _env_file=None, allow_local_python_exec=True,
         sqlite_path=str(db_file),
         supabase_url="",
         supabase_service_role_key="",
@@ -142,7 +142,7 @@ def test_evaluator_blocks_dangerous_imports(tmp_path: Path):
 def test_task_catalog_proof_token_persistence_and_rate_limit(tmp_path: Path):
     db_file = tmp_path / "prod_bc.db"
     settings = Settings(
-        _env_file=None,
+        _env_file=None, allow_local_python_exec=True,
         sqlite_path=str(db_file),
         supabase_url="",
         supabase_service_role_key="",
@@ -221,7 +221,7 @@ def test_other_account_cannot_use_submission(tmp_path: Path):
     from app.auth import AuthUser
     from app.config import get_settings
     from app import auth
-    cfg = Settings(_env_file=None, sqlite_path=str(tmp_path / "owners.db"), auth_required=True,
+    cfg = Settings(_env_file=None, allow_local_python_exec=True, sqlite_path=str(tmp_path / "owners.db"), auth_required=True,
                    supabase_url="https://synthetic.invalid", supabase_anon_key="synthetic")
     app = create_app(cfg, LocalSqliteStore(cfg.sqlite_path))
     original = auth._verify_supabase_jwt
@@ -292,7 +292,7 @@ def test_task_creation_candidate_scoping_and_reset_rbac(tmp_path: Path):
     from app import auth
 
     cfg = Settings(
-        _env_file=None,
+        _env_file=None, allow_local_python_exec=True,
         sqlite_path=str(tmp_path / "rbac.db"),
         auth_required=True,
         supabase_url="https://synthetic.invalid",
@@ -322,9 +322,10 @@ def test_task_creation_candidate_scoping_and_reset_rbac(tmp_path: Path):
         new_task = {
             "id": "task-custom-999",
             "role": "Backend Intern",
-            "title": "Validate Webhook Signature",
-            "summary": "Verify HMAC-SHA256 webhook signatures cleanly in constant time.",
-            "starterCode": "def verify_sig(body, sig, secret):\n    return False\n",
+            "title": "Echo webhook payload",
+            "summary": "Echo a synthetic webhook payload from stdin.",
+            "starterCode": "print(input())\n",
+            "hiddenCases": [{"stdin": "payload", "expectedOutput": "payload"}],
         }
         assert client.post("/api/v1/tasks", headers=cand_h, json=new_task).status_code == 403
         created = client.post("/api/v1/tasks", headers=rec_h, json=new_task)
@@ -356,7 +357,7 @@ def test_task_creation_candidate_scoping_and_reset_rbac(tmp_path: Path):
 def test_relock_preserves_candidates_and_role_permissions(tmp_path: Path):
     from app.auth import AuthUser
     from app import auth
-    cfg = Settings(_env_file=None, sqlite_path=str(tmp_path / "relock.db"), auth_required=True,
+    cfg = Settings(_env_file=None, allow_local_python_exec=True, sqlite_path=str(tmp_path / "relock.db"), auth_required=True,
                    supabase_url="https://synthetic.invalid", supabase_anon_key="synthetic")
     app = create_app(cfg, LocalSqliteStore(cfg.sqlite_path))
     original = auth._verify_supabase_jwt
@@ -396,3 +397,172 @@ def test_proof_claims_expose_consistent_scores_and_derived_paste_flag(tmp_path: 
     assert claims["codingScore"] == 100
     assert claims["defenseScore"] == round(result.json()["vivaScore"] * 100 / 30)
     assert claims["evidenceStatus"] == "flagged"
+
+
+def test_remote_provider_required_and_no_fake_success(tmp_path):
+    from unittest.mock import patch
+    from app.remote_runner import EvaluatorUnavailable
+    cfg = Settings(_env_file=None, sqlite_path=str(tmp_path/"remote.db"), judge0_base_url="https://judge.invalid")
+    store = LocalSqliteStore(cfg.sqlite_path)
+    client = TestClient(create_app(cfg, store))
+    with patch("app.builtin_remote.execute_remote", side_effect=EvaluatorUnavailable("Judge0 unavailable")), \
+         patch("app.evaluator.subprocess.run", side_effect=AssertionError("local fallback used")):
+        failed = client.post("/api/v1/submissions/run", json={"code":FIXED_CODE})
+        assert failed.status_code == 503
+    # No Judge0 configured and local execution is disabled by default.
+    client = TestClient(create_app(Settings(_env_file=None, sqlite_path=cfg.sqlite_path),store))
+    assert client.post("/api/v1/submissions/run",json={"code":FIXED_CODE}).status_code == 503
+
+
+def test_custom_task_private_cases_real_transport_and_viva_provenance(tmp_path):
+    from unittest.mock import patch
+    from app.remote_runner import EvaluatorUnavailable
+    cfg = Settings(_env_file=None, sqlite_path=str(tmp_path/"custom.db"),
+                   judge0_base_url="https://judge.invalid", gemini_api_key="synthetic")
+    store = LocalSqliteStore(cfg.sqlite_path)
+    client = TestClient(create_app(cfg, store))
+    task = {"id":"task-double","title":"Double input","role":"Python Intern",
+        "summary":"Read stdin and double an integer","starterCode":"print(int(input()) * 2)",
+        "hiddenCases":[{"stdin":"3","expectedOutput":"6"},{"stdin":"4","expectedOutput":"8"}]}
+    created = client.post("/api/v1/tasks", json=task)
+    assert created.status_code == 201
+    assert "hiddenCases" not in created.json()
+    assert "hiddenCases" not in client.get("/api/v1/tasks/task-double").json()
+    assert all("hiddenCases" not in t for t in client.get("/api/v1/tasks").json())
+    with patch("app.remote_runner.execute_remote", side_effect=[(3,"6"),(3,"99")]) as runner:
+        sub = client.post("/api/v1/submissions/run",json={"taskId":"task-double","code":task["starterCode"]})
+        assert runner.call_count == 2
+    assert sub.status_code == 200
+    report = sub.json()
+    assert report["passedCount"] == 1 and report["codingScore"] == 50 and report["engine"] == "judge0"
+    sid = report["submissionId"]
+    questions = [{"id":"vq-1","prompt":{"en":"Why double?","hi":"क्यों?"}},
+                 {"id":"vq-2","prompt":{"en":"What about zero?","hi":"शून्य?"}}]
+    with patch("app.main.generate_viva_questions_with_gemini",return_value=None):
+        assert client.get("/api/v1/viva/questions",params={"submissionId":sid}).status_code == 503
+    with patch("app.main.generate_viva_questions_with_gemini",return_value=questions) as generate:
+        assert client.get("/api/v1/viva/questions",params={"submissionId":sid}).json()["engine"] == "gemini"
+        assert client.get("/api/v1/viva/questions",params={"submissionId":sid}).json()["questions"] == questions
+        assert generate.call_count == 1
+    body = {"submissionId":sid, "answers":{"vq-1":"Multiply by two", "vq-2":"Zero stays zero"}}
+    with patch("app.main.evaluate_viva_with_gemini",return_value=None):
+        assert client.post("/api/v1/viva/submit",json=body).status_code == 503
+        assert store.get_submission(sid).get("proofToken") is None
+    with patch("app.main.evaluate_viva_with_gemini",return_value=(25,"Strong defense")) as grade:
+        viva = client.post("/api/v1/viva/submit",json=body)
+        assert grade.call_args.args[-1] == questions
+    assert viva.status_code == 200
+    claims = viva.json()["claims"]
+    repeated = client.post("/api/v1/viva/submit",json={"submissionId":sid,"answers":{}})
+    assert repeated.json()["token"] == viva.json()["token"]
+    assert claims["rubricScore"] == 60 and claims["codingEngine"] == "judge0" and claims["vivaEngine"] == "gemini"
+    assert client.post("/api/v1/proof/verify",json={"token":viva.json()["token"]}).json()["valid"]
+    published = client.post("/api/v1/candidates/publish-live",json={"submissionId":sid})
+    assert published.status_code == 200
+    assert published.json()["vivaTranscript"][0]["q"] == "Why double?"
+
+
+def test_production_guard_and_registered_identifier_redaction(tmp_path):
+    from app.security import redact_pii
+    import json
+    cfg = Settings(_env_file=None, app_env="production", auth_required=True,
+                   proof_signing_secret="a"*40, sqlite_path=str(tmp_path/"prod.db"))
+    try:
+        create_app(cfg, LocalSqliteStore(cfg.sqlite_path))
+    except RuntimeError as exc:
+        assert "Production requires" in str(exc)
+    else:
+        raise AssertionError("Production accepted missing provider configuration")
+    result = redact_pii("Priya Sharma, +91 98765 43210, https://github.com/example", ["Priya Sharma"])
+    assert "Priya Sharma" not in result and "98765" not in result and "github.com" not in result
+
+
+def test_builtin_judge0_does_not_trust_pass_flags(tmp_path):
+    import json
+    from unittest.mock import patch
+    from app.evaluator import evaluate_submission
+    cfg = Settings(_env_file=None, judge0_base_url="https://judge.invalid")
+    forged = json.dumps([{"passed": True} for _ in range(5)])
+    with patch("app.builtin_remote.execute_remote", return_value=(3,forged)):
+        assert not any(r["passed"] for r in evaluate_submission(FIXED_CODE,settings=cfg))
+    # Simulate gateway execution using trusted test fixture only; no untrusted code is run locally here.
+    import subprocess, sys
+    def fixture_runner(script, stdin, _cfg):
+        proc = subprocess.run([sys.executable,"-c",script],input=stdin,text=True,capture_output=True,timeout=5)
+        return (3 if proc.returncode==0 else 11,proc.stdout)
+    with patch("app.builtin_remote.execute_remote", side_effect=fixture_runner):
+        assert all(r["passed"] for r in evaluate_submission(FIXED_CODE,settings=cfg))
+
+
+def test_role_provisioning_resolves_email_before_activity_check(tmp_path, monkeypatch):
+    from app.auth import AuthUser
+    from app import auth
+
+    class FakeProvisioningStore(LocalSqliteStore):
+        changed = []
+        def resolve_user_id(self, identifier):
+            users = {"candidate@example.test": "candidate-1", "new@example.test": "new-1", "reviewer@example.test": "reviewer-1"}
+            if identifier not in users:
+                raise KeyError(identifier)
+            return users[identifier]
+        def list_users(self):
+            return [{"email": "new@example.test", "role": "candidate"}]
+        def set_user_role(self, user_id, role):
+            self.changed.append((user_id, role))
+            return {"role": role}
+
+    cfg = Settings(_env_file=None, sqlite_path=str(tmp_path / "provision.db"), allow_local_python_exec=True,
+                   auth_required=True, supabase_url="https://synthetic.invalid", supabase_anon_key="synthetic")
+    store = FakeProvisioningStore(cfg.sqlite_path)
+    roles = {"candidate": AuthUser("candidate-1", "candidate@example.test", "candidate"),
+             "reviewer": AuthUser("reviewer-1", "reviewer@example.test", "reviewer"),
+             "recruiter": AuthUser("recruiter-1", "recruiter@example.test", "recruiter")}
+    monkeypatch.setattr(auth, "_verify_supabase_jwt", lambda token, _: roles[token])
+    client = TestClient(create_app(cfg, store))
+    headers = lambda role: {"Authorization": "Bearer " + role}
+    assert client.get("/api/v1/admin/users", headers=headers("candidate")).status_code == 403
+    assert client.get("/api/v1/admin/users", headers=headers("recruiter")).status_code == 403
+    assert client.get("/api/v1/admin/users", headers=headers("reviewer")).json() == store.list_users()
+    assert client.post("/api/v1/submissions/run", headers=headers("candidate"), json={"code": FIXED_CODE}).status_code == 200
+    for email in ["candidate@example.test", "reviewer@example.test"]:
+        assert client.post("/api/v1/admin/users/role", headers=headers("reviewer"), json={"userId": email, "role": "recruiter"}).status_code == 403
+    assert client.post("/api/v1/admin/users/role", headers=headers("reviewer"), json={"userId": "unknown@example.test", "role": "recruiter"}).status_code == 404
+    assert client.post("/api/v1/admin/users/role", headers=headers("reviewer"), json={"userId": "new@example.test", "role": "recruiter"}).json() == {"role": "recruiter"}
+    assert store.changed == [("new-1", "recruiter")]
+
+
+def test_questions_and_proof_are_write_once(tmp_path):
+    store = LocalSqliteStore(str(tmp_path / "write-once.db"))
+    store.save_submission({"submissionId": "SUB-one", "submittedAt": "2026-12-29T00:00:00Z"})
+    initial = {"engine": "gemini", "questions": [{"id": "vq-1"}]}
+    assert store.save_questions("SUB-one", initial) == initial
+    assert store.save_questions("SUB-one", {"engine": "other"}) == initial
+    assert store.attach_proof_token("SUB-one", "first", {"vivaScore": 10})
+    assert not store.attach_proof_token("SUB-one", "second", {"vivaScore": 30})
+    assert store.get_submission("SUB-one")["proofToken"] == "first"
+
+
+def test_judge0_http_transport_polls_and_disables_network(monkeypatch):
+    import base64
+    import httpx
+    from app import remote_runner
+    requests = []
+    def handle(request):
+        requests.append(request)
+        if request.method == "POST":
+            import json
+            data = json.loads(request.content)
+            assert data["enable_network"] is False
+            assert data["cpu_time_limit"] == 2
+            assert base64.b64decode(data["stdin"]).decode() == "2"
+            assert request.headers["X-Auth-Token"] == "synthetic-token"
+            return httpx.Response(201, json={"token": "job-1"})
+        if len(requests) == 2:
+            return httpx.Response(200, json={"status": {"id": 2}})
+        return httpx.Response(200, json={"status": {"id": 3}, "stdout": base64.b64encode(b"4").decode()})
+    real_client = httpx.Client
+    monkeypatch.setattr(remote_runner.httpx, "Client", lambda **kw: real_client(transport=httpx.MockTransport(handle), **kw))
+    monkeypatch.setattr(remote_runner.time, "sleep", lambda x: None)
+    cfg = Settings(_env_file=None, judge0_base_url="https://judge.invalid", judge0_auth_token="synthetic-token")
+    assert remote_runner.execute_remote("print(int(input())*2)", "2", cfg) == (3, "4")
+    assert len(requests) == 3

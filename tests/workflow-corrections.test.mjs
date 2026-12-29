@@ -55,3 +55,19 @@ test('strong fallback defense does not automatically clear paste risk', async ()
   assert.equal(result.trustSignals.status, 'flagged');
   assert.equal(result.trustSignals.clearedByDefense, false);
 });
+
+test('development and remote assessment sources are distinguished', () => {
+  assert.equal(assessmentSource({id:'BC-104',label:'Candidate D · Dev evaluation'}, false), 'Development assessment');
+  assert.equal(assessmentSource({id:'BC-104',label:'Candidate D · Judge0 + Gemini'}, false), 'Judge0 + Gemini assessment');
+});
+
+test('shortlist change uses only the three synthetic demo profiles', async () => {
+  const { demoShortlistChange } = await import('../src/services/workflowRules.js');
+  const result = demoShortlistChange([
+    {id:'BC-101',resumeBaseline:'Not shortlisted',shortlisted:true},
+    {id:'BC-102',resumeBaseline:'Shortlisted',shortlisted:false},
+    {id:'BC-103',resumeBaseline:'Not shortlisted',shortlisted:false},
+    {id:'BC-OTHER',resumeBaseline:'Not shortlisted',shortlisted:true},
+  ]);
+  assert.deepEqual(result, {total:3,baseline:1,blind:1,added:['BC-101'],removed:['BC-102'],changed:2});
+});

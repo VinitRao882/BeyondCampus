@@ -18,6 +18,7 @@ import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
 import {
   evaluateVivaAnswers,
   generateVivaQuestions,
+  USE_MOCK_API,
 } from '../../services/api';
 import { redactPII } from '../../services/proof';
 import StepRail from '../../components/StepRail';
@@ -49,6 +50,7 @@ export default function LiveViva() {
 
   const loadQuestions = useCallback(async ({ isRegenerate = false } = {}) => {
     setLoadingQuestions(true);
+    setSubmitError('');
     try {
       const previousQuestions = isRegenerate ? historyRef.current : [];
       const data = await generateVivaQuestions({
@@ -75,6 +77,9 @@ export default function LiveViva() {
         model: data.model,
         note: data.note,
       });
+    } catch (error) {
+      setQuestions([]);
+      setSubmitError(error.message || "Questions unavailable. Retry.");
     } finally {
       setLoadingQuestions(false);
     }
@@ -127,6 +132,7 @@ export default function LiveViva() {
 
   const handleSubmitDefense = async () => {
     if (submitting || questions.length === 0) return;
+    if (questions.some(q => !(answers[q.id] || '').trim())) { setSubmitError('Answer both questions before submitting.'); return; }
     if (!liveSession.testReport?.submissionId) { setSubmitError('Run the coding assessment before submitting your viva.'); return; }
     recognitionRef.current?.stop();
     setListeningId(null);
@@ -137,7 +143,7 @@ export default function LiveViva() {
         Object.entries(answers).map(([k, v]) => [k, redactPII(v)])
       );
       setAnswers(redactedAnswers);
-      const result = await evaluateVivaAnswers({
+      const result = USE_MOCK_API ? await evaluateVivaAnswers({
         taskId: session.testReport?.taskId || 'task-fastapi-001',
         code: session.code,
         testReport: session.testReport,
@@ -145,7 +151,7 @@ export default function LiveViva() {
         questions,
         answers: redactedAnswers,
         lang,
-      });
+      }) : {};
       const canonical = await submitVivaDefense({ answers: redactedAnswers, durationUsed: 60, evaluation: result });
       setEvaluation(canonical);
     } catch (error) {
@@ -177,10 +183,10 @@ export default function LiveViva() {
           <span className="lg-well inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-medium text-[#000000] dark:text-[#e4e4e4]">
             <Sparkles className="h-3 w-3 text-[#eb5e28]" strokeWidth={1.6} aria-hidden="true" />
             {questionMeta?.engine === 'gemini'
-              ? `Gemini AI (${questionMeta.model})`
+              ? 'Gemini AI'
               : lang === 'hi'
               ? 'AI डिफ़ेंस (लोकल फ़ॉलबैक)'
-              : 'AI Defense (Local Fallback)'}
+              : questionMeta?.engine ? 'Development questions (not Gemini)' : 'Questions not loaded'}
           </span>
           <span className="lg-well inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-medium text-[#464646] dark:text-[#a7a7a7]">
             <VideoOff className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
@@ -193,7 +199,7 @@ export default function LiveViva() {
             className="lg-pill inline-flex h-7 items-center gap-1.5 px-3 text-[11px] font-medium disabled:opacity-60"
           >
             <RefreshCw className={`h-3 w-3 ${loadingQuestions ? 'animate-spin' : ''}`} strokeWidth={1.6} aria-hidden="true" />
-            <span>{lang === 'hi' ? 'नए प्रश्न' : 'Regenerate'}</span>
+            <span>{lang === 'hi' ? 'नए प्रश्न' : 'Reload questions'}</span>
           </button>
         </div>
       </div>
@@ -362,7 +368,7 @@ export default function LiveViva() {
                 <div className="min-w-0 flex-1">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-[#eb5e28]">
                     {l(evaluation.defenseRating)} ·{' '}
-                    {evaluation.engine === 'server-rubric' ? 'Server rubric (not Gemini)' : evaluation.engine === 'gemini' ? `Gemini AI (${evaluation.model})` : lang === 'hi' ? 'लोकल मूल्यांकन फ़ॉलबैक' : 'Local Evaluator Fallback'}
+                    {evaluation.engine === 'server-rubric' ? 'Server rubric (not Gemini)' : evaluation.engine === 'gemini' ? 'Gemini AI' : lang === 'hi' ? 'लोकल मूल्यांकन फ़ॉलबैक' : 'Local Evaluator Fallback'}
                   </p>
                   <p className="mt-1 text-xs leading-relaxed text-[#252422] dark:text-[#e4e4e4]">
                     {evaluation.vivaSummary}
@@ -382,9 +388,9 @@ export default function LiveViva() {
               {evaluation.trustSignals && (
                 <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#e0dcd4] pt-3 text-[11px] text-[#464646] dark:border-[#34312e] dark:text-[#a7a7a7]">
                   <span className="font-mono-tabular rounded-full border border-[#d6d0c6] bg-white px-2.5 py-0.5 font-semibold text-[#000000] dark:border-[#34312e] dark:bg-[#1e1e1e] dark:text-[#e4e4e4]">
-                    {lang === 'hi' ? 'ट्रस्ट:' : 'Trust:'} {evaluation.trustSignals.trustScore}/100 ({evaluation.trustSignals.status})
+                    {lang === 'hi' ? 'ट्रस्ट:' : 'Trust:'} {typeof evaluation.trustSignals.trustScore === "number" ? evaluation.trustSignals.trustScore + "/100 · " : ""}{evaluation.trustSignals.status}
                   </span>
-                  <span>{lang === 'hi' ? 'कैडेंस:' : 'Cadence:'} {evaluation.trustSignals.cadenceProfile}</span>
+                  {evaluation.trustSignals.cadenceProfile && <span>{lang === 'hi' ? 'कैडेंस:' : 'Cadence:'} {evaluation.trustSignals.cadenceProfile}</span>}
                   <span>· {evaluation.trustSignals.reviewRecommendation}</span>
                 </div>
               )}

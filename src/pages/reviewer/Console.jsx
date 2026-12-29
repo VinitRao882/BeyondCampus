@@ -7,6 +7,7 @@ import { useI18n } from '../../hooks/useI18n';
 import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
 import EvidenceBadge from '../../components/EvidenceBadge';
 import ScoreRing from '../../components/ScoreRing';
+import RoleProvisioning from './RoleProvisioning';
 
 export default function Console() {
   const { t, l } = useI18n();
@@ -181,6 +182,7 @@ export default function Console() {
           </section>
         )}
       </div>
+      {isReviewer(role) && <RoleProvisioning />}
     </div>
   );
 }

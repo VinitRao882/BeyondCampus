@@ -6,18 +6,18 @@ EvidenceStatus = Literal["verified", "flagged", "cleared"]
 
 
 class TelemetryLogsIn(BaseModel):
-    totalEdits: int = 0
-    editsInWindow: int = 0
-    windowHistory: list[dict[str, Any]] = Field(default_factory=list)
-    pasteEvents: list[dict[str, Any]] = Field(default_factory=list)
-    flaggedPastes: int = 0
-    tabSwitches: int = 0
+    totalEdits: int = Field(default=0, ge=0, le=10000000)
+    editsInWindow: int = Field(default=0, ge=0, le=10000000)
+    windowHistory: list[dict[str, Any]] = Field(default_factory=list, max_length=1000)
+    pasteEvents: list[dict[str, Any]] = Field(default_factory=list, max_length=1000)
+    flaggedPastes: int = Field(default=0, ge=0, le=1000000)
+    tabSwitches: int = Field(default=0, ge=0, le=1000000)
 
 
 class SubmissionRunRequest(BaseModel):
     taskId: str = "task-fastapi-001"
     candidateId: str = "BC-104"
-    code: str
+    code: str = Field(max_length=16000)
     telemetryLogs: TelemetryLogsIn = Field(default_factory=TelemetryLogsIn)
 
 
@@ -49,10 +49,11 @@ class VivaSubmitRequest(BaseModel):
     durationUsed: int = 0
     passedCount: int = 0
     totalCount: int = 5
-    flaggedPastes: int = 0
+    flaggedPastes: int = Field(default=0, ge=0, le=1000000)
 
 
 class VivaSubmitOut(BaseModel):
+    engine: str = "server-rubric"
     vivaScore: int
     defenseRating: str
     rubricScore: int
@@ -62,7 +63,7 @@ class VivaSubmitOut(BaseModel):
 
 
 class ProofVerifyRequest(BaseModel):
-    token: str
+    token: str = Field(max_length=12000)
 
 
 class ProofVerifyOut(BaseModel):
@@ -97,6 +98,10 @@ class PublishLiveRequest(BaseModel):
     telemetryLogs: TelemetryLogsIn = Field(default_factory=TelemetryLogsIn)
 
 
+class HiddenCase(BaseModel):
+    stdin: str = Field(max_length=2000)
+    expectedOutput: str = Field(max_length=2000)
+
 class TaskCreateRequest(BaseModel):
     id: str = Field(min_length=3, max_length=64, pattern=r"^[a-z0-9-]+$")
     role: str = Field(min_length=2, max_length=120)
@@ -109,10 +114,11 @@ class TaskCreateRequest(BaseModel):
     hiddenTestsPreview: list[str] = Field(default_factory=list)
     starterCode: str = Field(min_length=1, max_length=16000)
     solutionHint: str = ""
+    hiddenCases: list[HiddenCase] = Field(default_factory=list, max_length=5)
 
 
 class UserRoleUpdateRequest(BaseModel):
-    userId: str = Field(min_length=1)
+    userId: str = Field(min_length=1, max_length=254)
     role: Literal["candidate", "reviewer", "recruiter"]
 
 
@@ -120,3 +126,6 @@ class HealthOut(BaseModel):
     status: str
     store: Literal["supabase", "sqlite-local"]
     environment: str
+    ok: bool = True
+    judge0: dict[str, Any] = Field(default_factory=dict)
+    ai: dict[str, Any] = Field(default_factory=dict)

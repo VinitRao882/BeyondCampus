@@ -14,6 +14,7 @@ import { useI18n } from '../../hooks/useI18n';
 import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
 import { USE_MOCK_API } from '../../services/api';
 import { assessmentSource } from '../../services/workflowRules';
+import TaskPublisher from './TaskPublisher';
 import EvidenceBadge from '../../components/EvidenceBadge';
 import ScoreRing from '../../components/ScoreRing';
 import CurveChart from '../../components/CurveChart';
@@ -38,9 +39,9 @@ function MiniRing({ value = 0, max = 100, tone = 'emerald' }) {
 }
 
 export default function Dashboard() {
-  const { t, l } = useI18n();
+  const { t, l, lang } = useI18n();
   const rc = t.recruiter;
-  const { candidates, shortlistCutoff: cutoff } = useBeyondCampus();
+  const { candidates, shortlistCutoff: cutoff, workflowError } = useBeyondCampus();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const searchRef = useRef(null);
@@ -73,7 +74,7 @@ export default function Dashboard() {
   }, [candidates, filter, query]);
 
   const testsSum = candidates.reduce((acc, c) => acc + c.testsPassed, 0);
-  const testsCap = candidates.reduce((acc, c) => acc + c.testsTotal, 0) || 15;
+  const testsCap = candidates.reduce((acc, c) => acc + c.testsTotal, 0);
   const avgScore = candidates.length ? Math.round(candidates.reduce((acc, c) => acc + c.rubricScore, 0) / candidates.length) : 0;
   const shortlistedCount = candidates.filter((c) => c.shortlisted).length;
   const clearedCount = candidates.filter((c) => c.evidenceStatus === 'cleared').length;
@@ -81,7 +82,7 @@ export default function Dashboard() {
   const usageRows = [
     { label: rc.hiddenTestsPassed, value: `${testsSum} / ${testsCap}`, current: testsSum, max: testsCap, tone: 'emerald' },
     { label: rc.avgRubricScore, value: `${avgScore} / 100`, current: avgScore, max: 100, tone: 'neutral' },
-    { label: rc.shortlistedBlindly, value: `${shortlistedCount} / ${candidates.length || 3}`, current: shortlistedCount, max: candidates.length || 3, tone: 'sky' },
+    { label: rc.shortlistedBlindly, value: `${shortlistedCount} / ${candidates.length}`, current: shortlistedCount, max: candidates.length, tone: 'sky' },
   ];
 
   return (
@@ -126,6 +127,8 @@ export default function Dashboard() {
         </div>
       </div>
 
+      {workflowError && <p role="alert" className="mt-3 text-sm text-red-600">{workflowError} — refresh to retry.</p>}
+      <TaskPublisher />
       <div className="mt-7 grid grid-cols-1 gap-6 lg:grid-cols-12">
         <aside className="space-y-6 lg:col-span-4">
           <div>
@@ -164,7 +167,7 @@ export default function Dashboard() {
               <p className="mt-3 max-w-[240px] text-[13px] leading-relaxed text-[#464646] dark:text-[#7a7a7a]">
                 {clearedCount > 0 ? rc.alertsClearedTpl.replace('{count}', String(clearedCount)) : rc.alertsNone}
               </p>
-              <Link to="/reviewer/console" className="lg-pill mt-4 inline-flex h-8 items-center px-4 text-xs font-medium">{rc.openConsoleBtn}</Link>
+              <p className="mt-4 text-xs">{lang === "hi" ? "समीक्षा निर्णय एडमिन द्वारा किए जाते हैं" : "Review decisions are made by the admin."}</p>
             </div>
           </div>
 
@@ -234,7 +237,7 @@ export default function Dashboard() {
                     ) : (
                       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#e0dcd4] pt-3 text-xs text-[#6a655e] dark:border-[#34312e] dark:text-[#928c84]">
                         <span className="max-w-md truncate">{l(c.reviewerDecision.note)}</span>
-                        <Link to="/reviewer/console" className="font-semibold text-[#eb5e28] hover:underline dark:text-[#ef7f53]">{rc.auditBtn}</Link>
+                        <span className="text-xs">{lang === "hi" ? "एडमिन समीक्षा" : "Admin review"}</span>
                       </div>
                     )}
                   </article>

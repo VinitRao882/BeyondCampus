@@ -48,6 +48,7 @@ function buildDefaultState(candidateId = null) {
     auditLog: [],
     liveSession: {
       candidateId,
+      taskId: 'task-fastapi-001',
       code: '',
       vivaResult: null,
       testReport: null,
@@ -123,6 +124,7 @@ export function BeyondCampusProvider({ children }) {
 }
 function WorkflowProvider({ children, session, isSupabaseAuth }) {
   const [state, setState] = useState(() => loadInitialState(session));
+  const [workflowError, setWorkflowError] = useState('');
 
   useEffect(() => {
     // Load backend state for both Supabase JWT sessions and local FastAPI SQLite demo sessions.
@@ -131,6 +133,7 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
     fetchWorkflowState()
       .then((remote) => {
         if (!active || !remote) return;
+        setWorkflowError('');
         setState((prev) => ({
           ...prev,
           candidates: remote.candidates || prev.candidates,
@@ -142,9 +145,7 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
           auditLog: remote.auditLog || prev.auditLog,
         }));
       })
-      .catch(() => {
-        // Keep local cache if FastAPI backend is temporarily unreachable
-      });
+      .catch(error => { if (active) setWorkflowError(error.message || "Unable to load backend state"); });
     return () => {
       active = false;
     };
@@ -161,12 +162,22 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
     }
   }, [state, session]);
 
+  const selectTask = useCallback((taskId) => {
+    if (session?.role !== 'candidate') return;
+    setState(prev => (prev.liveSession.taskId === taskId ? prev : {
+      ...prev, liveSession: {...buildDefaultState(prev.liveSession.candidateId).liveSession, taskId}
+    }));
+  }, [session]);
+  const clearAssessment = useCallback(() => {
+    setState(prev => ({...prev, liveSession:{...buildDefaultState(prev.liveSession.candidateId).liveSession, taskId:prev.liveSession.taskId}}));
+  }, []);
   const recordTestSubmission = useCallback((testReport, telemetryLogs, code) => {
     setState((prev) => ({
       ...prev,
       liveSession: {
         ...prev.liveSession,
         testReport,
+        taskId: testReport.taskId,
         code,
         vivaResult: null,
         telemetryLogs,
@@ -202,10 +213,10 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
       const claims = demoClaims({ candidateId: state.liveSession.candidateId, report, vivaScore, defenseRating, issuedAt: completedAt });
       result = { ...await createSkillProofToken(claims), vivaScore, defenseRating, redactedAnswers };
     }
-    const canonicalEvaluation = { ...evaluation, engine: USE_MOCK_API ? 'local-fallback' : 'server-rubric',
+    const canonicalEvaluation = { ...evaluation, engine: USE_MOCK_API ? 'local-fallback' : result.engine || 'server-rubric',
       codingScore: result.claims.codingScore, defenseScore: result.claims.defenseScore,
       combinedRubricScore: result.claims.rubricScore, defenseRating: result.defenseRating,
-      vivaSummary: 'Assessment rubric: 70% coding + 30% defense. ' + (USE_MOCK_API ? 'Simulated local evaluation.' : 'Server rubric evaluation.'),
+      vivaSummary: 'Assessment rubric: 70% coding + 30% defense. ' + (USE_MOCK_API ? 'Simulated local evaluation.' : result.engine === 'gemini' ? 'Gemini rubric evaluation.' : 'Development rubric evaluation (not Gemini).'),
       trustSignals: { ...evaluation?.trustSignals, status: result.claims.evidenceStatus, clearedByDefense: false,
         reviewRecommendation: result.claims.evidenceStatus === 'flagged' ? 'Pending human review' : 'No integrity flag detected' } };
     setState((prev) => {
@@ -248,7 +259,7 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
     if (state.candidates.find(c => c.id === liveSession.candidateId)?.reviewerDecision?.humanReviewed) throw new Error("A human reviewer has already decided this assessment.");
     if (!USE_MOCK_API) {
       await publishLiveCandidateApi({ submissionId: liveSession.testReport.submissionId });
-      const remote = await fetchWorkflowState();
+      const remote = await fetchWorkflowState().catch(() => null);
       setState((prev) => ({
         ...prev,
         candidates: remote?.candidates || prev.candidates,
@@ -466,6 +477,9 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
     () => ({
       ...state,
       candidates: state.candidates.map(c => ({ ...c, identity: state.identitiesRevealed && session?.role === 'recruiter' ? c.identity : null })),
+      workflowError,
+      clearAssessment,
+      selectTask,
       recordTestSubmission,
       submitVivaDefense,
       ensureProofCard,
@@ -480,6 +494,9 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
     [
       state,
       session,
+      workflowError,
+      clearAssessment,
+      selectTask,
       recordTestSubmission,
       submitVivaDefense,
       ensureProofCard,
