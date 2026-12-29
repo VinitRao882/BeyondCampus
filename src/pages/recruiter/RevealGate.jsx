@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import { Lock, Unlock, ShieldCheck, RotateCcw } from 'lucide-react';
 import { useI18n } from '../../hooks/useI18n';
+import { useAuth } from '../../context/AuthContext';
 import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
+import { USE_MOCK_API } from '../../services/api';
 import EvidenceBadge from '../../components/EvidenceBadge';
 
 export default function RevealGate() {
   const { t, l } = useI18n();
+  const { role } = useAuth();
   const rc = t.recruiter;
   const {
     candidates,
@@ -17,13 +20,24 @@ export default function RevealGate() {
     resetDemoWorkflow,
   } = useBeyondCampus();
   const [confirmedLock, setConfirmedLock] = useState(scoresLocked);
+  const [revealing, setRevealing] = useState(false);
+  const [revealError, setRevealError] = useState('');
 
   const ordered = [...candidates].sort((a, b) => a.blindRank - b.blindRank);
+  const canReset = USE_MOCK_API || role === 'reviewer' || role === 'admin';
 
-  const handleUnlock = () => {
-    if (!confirmedLock) return;
-    if (!scoresLocked) lockScores();
-    revealIdentities('Final interview panel shortlist');
+  const handleUnlock = async () => {
+    if (!confirmedLock || revealing) return;
+    setRevealing(true);
+    setRevealError('');
+    try {
+      if (!scoresLocked) await lockScores();
+      await revealIdentities('Final interview panel shortlist');
+    } catch (err) {
+      setRevealError(err.message || 'Could not unlock Reveal Gate.');
+    } finally {
+      setRevealing(false);
+    }
   };
 
   return (
@@ -39,7 +53,7 @@ export default function RevealGate() {
           </div>
 
           <div className="flex items-center gap-2">
-            {identitiesRevealed && (
+            {identitiesRevealed && canReset && (
               <button type="button" onClick={resetDemoWorkflow} className="lg-pill inline-flex h-9 items-center gap-1.5 px-4 text-xs font-medium">
                 <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                 <span>{rc.relockReset}</span>
@@ -48,14 +62,20 @@ export default function RevealGate() {
             <button
               type="button"
               onClick={handleUnlock}
-              disabled={identitiesRevealed || !confirmedLock}
+              disabled={identitiesRevealed || !confirmedLock || revealing}
               className="lg-pill-primary inline-flex h-9 items-center gap-1.5 px-5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Unlock className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-              <span>{identitiesRevealed ? rc.identitiesRevealedBtn : rc.lockRevealBtn}</span>
+              <span>{identitiesRevealed ? rc.identitiesRevealedBtn : revealing ? 'Unlocking…' : rc.lockRevealBtn}</span>
             </button>
           </div>
         </div>
+
+        {revealError && (
+          <p role="alert" className="mt-4 rounded-lg border border-dashed border-[#ca4713] bg-[#fbdfd4]/70 px-3 py-2 text-xs font-medium text-[#652309] dark:border-[#ef7f53] dark:bg-[#321205] dark:text-[#f7bfa9]">
+            {revealError}
+          </p>
+        )}
 
         {!identitiesRevealed && (
           <label className="lg-well mt-5 flex cursor-pointer items-start gap-3 rounded-lg p-3.5 text-xs text-[#343434] dark:text-[#a7a7a7]">

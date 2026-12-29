@@ -451,20 +451,19 @@ export function BeyondCampusProvider({ children }) {
     });
   }, []);
 
-  const lockScores = useCallback(() => {
+  const lockScores = useCallback(async () => {
     if (!USE_MOCK_API) {
-      lockScoresApi()
-        .then(() => fetchWorkflowState())
-        .then((remote) => {
-          if (!remote) return;
-          setState((prev) => ({
-            ...prev,
-            scoresLocked: Boolean(remote.scoresLocked),
-            lockedAt: remote.lockedAt || prev.lockedAt,
-            auditLog: remote.auditLog || prev.auditLog,
-          }));
-        })
-        .catch(() => {});
+      await lockScoresApi();
+      const remote = await fetchWorkflowState();
+      if (remote) {
+        setState((prev) => ({
+          ...prev,
+          scoresLocked: Boolean(remote.scoresLocked),
+          lockedAt: remote.lockedAt || prev.lockedAt,
+          auditLog: remote.auditLog || prev.auditLog,
+        }));
+      }
+      return;
     }
     setState((prev) => {
       if (prev.scoresLocked) return prev;
@@ -485,20 +484,19 @@ export function BeyondCampusProvider({ children }) {
     });
   }, []);
 
-  const revealIdentities = useCallback((reason = 'Final shortlist review') => {
+  const revealIdentities = useCallback(async (reason = 'Final shortlist review') => {
     if (!USE_MOCK_API) {
-      revealIdentitiesApi(reason)
-        .then((remote) => {
-          if (!remote) return;
-          setState((prev) => ({
-            ...prev,
-            identitiesRevealed: Boolean(remote.identitiesRevealed),
-            revealedAt: remote.revealedAt || prev.revealedAt,
-            candidates: remote.candidates || prev.candidates,
-            auditLog: remote.auditLog || prev.auditLog,
-          }));
-        })
-        .catch(() => {});
+      const remote = await revealIdentitiesApi(reason);
+      if (remote) {
+        setState((prev) => ({
+          ...prev,
+          identitiesRevealed: Boolean(remote.identitiesRevealed),
+          revealedAt: remote.revealedAt || prev.revealedAt,
+          candidates: remote.candidates || prev.candidates,
+          auditLog: remote.auditLog || prev.auditLog,
+        }));
+      }
+      return;
     }
     setState((prev) => {
       if (!prev.scoresLocked || prev.identitiesRevealed) return prev;
