@@ -146,7 +146,9 @@ export function AuthProvider({ children }) {
     const normalizedRole = normalizeRole(role);
     const displayId =
       normalizedRole === 'candidate'
-        ? email
+        ? !ENV.useMockApi && !useSupabase
+          ? 'BC-104'
+          : email
           ? generateBlindId(email)
           : 'BC-104'
         : normalizedRole === 'reviewer'
@@ -175,7 +177,7 @@ export function AuthProvider({ children }) {
     }
     setSession(next);
     return { session: next, error: null, requiresConfirmation: false };
-  }, []);
+  }, [useSupabase]);
 
   const signUp = useCallback(
     async (payload) => {

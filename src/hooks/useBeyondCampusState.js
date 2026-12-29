@@ -110,14 +110,23 @@ function recomputeDecisionLabel(candidate, cutoff) {
 const BeyondCampusContext = createContext(null);
 
 export function BeyondCampusProvider({ children }) {
-  const { session } = useAuth();
-  return createElement(WorkflowProvider, { key: session ? session.role + ':' + (accountKey(session) || session.id) : 'signed-out', session }, children);
+  const { session, isSupabaseAuth } = useAuth();
+  return createElement(
+    WorkflowProvider,
+    {
+      key: session ? session.role + ':' + (accountKey(session) || session.id) : 'signed-out',
+      session,
+      isSupabaseAuth,
+    },
+    children
+  );
 }
-function WorkflowProvider({ children, session }) {
+function WorkflowProvider({ children, session, isSupabaseAuth }) {
   const [state, setState] = useState(() => loadInitialState(session));
 
   useEffect(() => {
-    if (USE_MOCK_API || !session?.accessToken) return undefined;
+    // Load backend state for both Supabase JWT sessions and local FastAPI SQLite demo sessions.
+    if (USE_MOCK_API || !session || (isSupabaseAuth && !session?.accessToken)) return undefined;
     let active = true;
     fetchWorkflowState()
       .then((remote) => {
@@ -139,7 +148,7 @@ function WorkflowProvider({ children, session }) {
     return () => {
       active = false;
     };
-  }, [session?.accessToken]);
+  }, [session, isSupabaseAuth]);
 
   useEffect(() => {
     try {
