@@ -50,10 +50,13 @@ def _verify_supabase_jwt(token: str, settings: Settings) -> AuthUser:
                 .maybe_single()
                 .execute()
             )
-            if prof and prof.data and prof.data.get("role") in VALID_ROLES:
-                role = prof.data["role"]
-        except Exception:
-            pass
+            if not prof or not prof.data or prof.data.get("role") not in VALID_ROLES:
+                raise HTTPException(status_code=403, detail="No authorized user profile")
+            role = prof.data["role"]
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail="Role verification unavailable") from exc
 
     user_meta = getattr(auth_user, "user_metadata", None) or {}
     full_name = str(user_meta.get("full_name") or "").strip() or None

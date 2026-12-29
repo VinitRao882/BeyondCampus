@@ -75,7 +75,7 @@ export default function ProofCard() {
       <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#e4e4e4]">{t.proof.pageTitle}</h1>
-          <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">{USE_MOCK_API ? (lang === 'hi' ? 'सिम्युलेटेड डेमो प्रमाणपत्र' : 'Simulated demo credential — not server verified') : t.proof.pageSubtitle}</p>
+          <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">{USE_MOCK_API ? (lang === 'hi' ? 'सिम्युलेटेड डेमो प्रमाणपत्र' : 'Simulated demo credential — not server verified') : claims.codingEngine === 'judge0' && claims.vivaEngine === 'gemini' && ['production','prod'].includes(claims.environment) ? 'Server-issued assessment credential' : 'Development credential — not a full live assessment'}</p>
         </div>
         <span className="font-mono-tabular text-xs text-[#575757] dark:text-[#7a7a7a]">{USE_MOCK_API ? 'Demo only' : 'HS256 · JWS'}</span>
       </div>
@@ -99,7 +99,7 @@ export default function ProofCard() {
               <div>
                 <p className="text-[11px] text-[#575757] dark:text-[#7a7a7a]">{t.proof.anonymousId}</p>
                 <p className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#e4e4e4]">{candidateId}</p>
-                <p className="text-xs text-[#464646] dark:text-[#8f8f8f]">{t.proof.roleSubtitle}</p>
+                <p className="text-xs text-[#464646] dark:text-[#8f8f8f]">{claims.taskId === 'task-fastapi-001' ? t.proof.roleSubtitle : claims.taskId}</p>
               </div>
             </div>
 
@@ -157,7 +157,7 @@ export default function ProofCard() {
                     {lang === 'hi' ? 'ट्रस्ट और प्रक्रिया अखंडता' : 'Trust & Process Integrity'}
                   </p>
                   <span className="font-mono-tabular font-semibold text-[#000000] dark:text-[#e4e4e4]">
-                    {trustSignals.trustScore}/100 · {trustSignals.cadenceProfile}
+                    {typeof trustSignals.trustScore === "number" ? trustSignals.trustScore + "/100 · " : ""}{trustSignals.cadenceProfile || trustSignals.status}
                   </span>
                 </div>
                 <p className="mt-1 font-medium text-[#252422] dark:text-[#e4e4e4]">{trustSignals.reviewRecommendation}</p>
@@ -232,7 +232,7 @@ export default function ProofCard() {
             <div className="max-w-[132px]">
               <p className="inline-flex items-center gap-1 text-xs font-semibold text-[#000000] dark:text-[#e4e4e4]">
                 <QrCode className="h-3.5 w-3.5 text-[#575757] dark:text-[#7a7a7a]" strokeWidth={1.5} aria-hidden="true" />
-                <span>{t.proof.verifySeal}</span>
+                <Link to="/verify" className="hover:underline">{t.shell.navItems.verify}</Link>
               </p>
               <p className="mt-1 text-[11px] leading-relaxed text-[#575757] dark:text-[#7a7a7a]">{t.proof.noPiiEncoded}</p>
             </div>

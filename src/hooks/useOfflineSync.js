@@ -49,12 +49,13 @@ export function useOfflineSync({ taskId, code, telemetryLogs, onRestore }) {
   // Restore saved checkpoint from IndexedDB once per taskId
   useEffect(() => {
     if (!taskId || restoredTaskRef.current === taskId) return;
-    restoredTaskRef.current = taskId;
+
 
     let cancelled = false;
     (async () => {
       try {
         const saved = await get(`${STORAGE_PREFIX}${taskId}`);
+        if (!cancelled) restoredTaskRef.current = taskId;
         if (!cancelled && saved && typeof saved.code === 'string') {
           setLastSavedAt(saved.updatedAt || null);
           setRestoredFromCache(true);
@@ -72,7 +73,7 @@ export function useOfflineSync({ taskId, code, telemetryLogs, onRestore }) {
 
   const saveCheckpoint = useCallback(async () => {
     const { taskId: id, code: currentCode, telemetryLogs: logs } = latestRef.current;
-    if (!id) return;
+    if (!id || restoredTaskRef.current !== id) return;
 
     const payload = {
       taskId: id,
@@ -87,7 +88,7 @@ export function useOfflineSync({ taskId, code, telemetryLogs, onRestore }) {
       setLastSavedAt(payload.updatedAt);
       setSyncStatus(navigator.onLine ? 'synced' : 'saved-local');
     } catch {
-      setSyncStatus('saved-local');
+      setSyncStatus('error');
     }
   }, []);
 
@@ -95,7 +96,13 @@ export function useOfflineSync({ taskId, code, telemetryLogs, onRestore }) {
   useEffect(() => {
     if (!taskId) return;
     const timer = window.setInterval(saveCheckpoint, 5000);
-    return () => window.clearInterval(timer);
+    const flush = () => { if (document.visibilityState === 'hidden') saveCheckpoint(); };
+    document.addEventListener('visibilitychange', flush);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', flush);
+      saveCheckpoint();
+    };
   }, [taskId, saveCheckpoint]);
 
   return {

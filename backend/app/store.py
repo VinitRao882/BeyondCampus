@@ -56,6 +56,7 @@ def _task_from_row(row: dict[str, Any]) -> dict[str, Any]:
         "hiddenTestsPreview": row["hidden_tests_preview"],
         "starterCode": row["starter_code"],
         "solutionHint": row["solution_hint"],
+        "hiddenCases": row.get("hidden_cases") or [],
     }
 
 
@@ -214,19 +215,32 @@ class LocalSqliteStore:
 
     def attach_proof_token(self, submission_id: str, token: str, viva_result: dict[str, Any]) -> bool:
         with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
             row = conn.execute(
                 "select payload from submissions where id = ?", (submission_id,)
             ).fetchone()
             if row is None:
                 return False
             payload = json.loads(row["payload"])
+            if payload.get("proofToken"):
+                return False
             payload["proofToken"] = token
             payload["vivaResult"] = viva_result
-            conn.execute(
-                "update submissions set payload = ? where id = ?",
-                (json.dumps(payload), submission_id),
-            )
+            conn.execute("update submissions set payload = ? where id = ?", (json.dumps(payload), submission_id))
             return True
+
+    def save_questions(self, submission_id, questions):
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute("select payload from submissions where id = ?", (submission_id,)).fetchone()
+            if not row:
+                return None
+            payload = json.loads(row["payload"])
+            if payload.get("questions"):
+                return payload["questions"]
+            payload["questions"] = questions
+            conn.execute("update submissions set payload = ? where id = ?", (json.dumps(payload), submission_id))
+            return questions
 
     def get_submission(self, submission_id: str) -> dict[str, Any] | None:
         with self._connect() as conn:
@@ -437,6 +451,7 @@ class SupabaseStore:
                         "hidden_tests_preview": task["hiddenTestsPreview"],
                         "starter_code": task["starterCode"],
                         "solution_hint": task["solutionHint"],
+                "hidden_cases": task.get("hiddenCases", []),
                     }
                 ).execute()
 
@@ -515,6 +530,7 @@ class SupabaseStore:
                 "hidden_tests_preview": task["hiddenTestsPreview"],
                 "starter_code": task["starterCode"],
                 "solution_hint": task["solutionHint"],
+                "hidden_cases": task.get("hiddenCases", []),
             }
         ).execute()
         return _task_from_row(res.data[0]) if res.data else deepcopy(task)
@@ -562,6 +578,7 @@ class SupabaseStore:
                 "test_results": submission["results"],
                 "telemetry_logs": submission.get("telemetryLogs", {}),
                 "trust_signal": submission["trustSignal"],
+                "engine": submission.get("engine"),
             }
         ).execute()
 
@@ -570,9 +587,17 @@ class SupabaseStore:
             self.client.table("submissions")
             .update({"proof_token": token, "viva_result": viva_result})
             .eq("id", submission_id)
+            .is_("proof_token", "null")
             .execute()
         )
         return bool(res.data)
+
+    def save_questions(self, submission_id, questions):
+        result = self.client.table("submissions").update({"questions": questions}).eq("id", submission_id).is_("questions", "null").execute()
+        if result.data:
+            return questions
+        existing = self.get_submission(submission_id)
+        return existing.get("questions") if existing else None
 
     def get_submission(self, submission_id: str) -> dict[str, Any] | None:
         res = (
@@ -594,6 +619,10 @@ class SupabaseStore:
             "proofToken": row.get("proof_token"),
             "vivaResult": row.get("viva_result"),
             "trustSignal": row["trust_signal"],
+            "engine": row.get("engine"),
+            "code": row.get("code", ""),
+            "results": row.get("test_results", []),
+            "questions": row.get("questions"),
             "telemetryLogs": row.get("telemetry_logs", {}),
         }
 
@@ -718,6 +747,37 @@ class SupabaseStore:
             .data
         )
         return bool(subs or cands)
+
+    def _verified_auth_users(self):
+        # Paginate explicitly rather than silently ignoring accounts after the first page.
+        for page in range(1, 101):
+            users = self.client.auth.admin.list_users(page=page, per_page=100) or []
+            for user in users:
+                if getattr(user, "email_confirmed_at", None):
+                    yield user
+            if len(users) < 100:
+                break
+
+    def list_users(self) -> list[dict[str, Any]]:
+        from hashlib import sha256
+        users = []
+        for user in self._verified_auth_users():
+            uid = str(user.id)
+            cid = "BC-" + sha256(uid.encode()).hexdigest()[:24].upper()
+            # Reviewers must not receive the identity mapping for assessed candidates.
+            if self.has_candidate_activity(cid):
+                continue
+            profile = self.client.table("profiles").select("role").eq("id", uid).maybe_single().execute()
+            if profile and profile.data:
+                users.append({"email": user.email, "role": profile.data["role"]})
+        return users
+
+    def resolve_user_id(self, identifier: str) -> str:
+        target = identifier.strip().lower()
+        for user in self._verified_auth_users():
+            if target == str(user.id).lower() or target == (user.email or "").lower():
+                return str(user.id)
+        raise KeyError(identifier)
 
     def set_user_role(self, user_id: str, role: str) -> dict[str, Any]:
         anon_code = f"BC-{user_id.replace('-', '')[:6].upper()}" if role == "candidate" else None

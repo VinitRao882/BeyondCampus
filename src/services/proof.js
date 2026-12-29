@@ -8,7 +8,7 @@ const INSTITUTION_TERMS = [
   /\b(IIT|NIT|IIIT|BITS|VIT|SRM|COEP|PICT|MIT|Stanford|Harvard)\b/gi,
   /\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,3}\s+(?:University|Institute|College|Academy|School)\s*(?:of\s+[A-Za-z]+)?)\b/g,
   /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g,
-  /\b(?:\+91[\s-]?)?[6-9]\d{9}\b/g,
+  /(?<!\d)(?:\+91[\s-]?)?[6-9](?:[\s-]?\d){9}(?!\d)/g,
 ];
 
 /**
@@ -17,7 +17,7 @@ const INSTITUTION_TERMS = [
  */
 export function redactPII(text = '') {
   if (!text) return '';
-  let output = text;
+  let output = text.replace(/https?:\/\/[^\s<>]+/gi, "[REDACTED-LINK]");
   output = output.replace(INSTITUTION_TERMS[2], '[REDACTED-EMAIL]');
   output = output.replace(INSTITUTION_TERMS[3], '[REDACTED-PHONE]');
   output = output.replace(INSTITUTION_TERMS[0], '[REDACTED-INSTITUTION]');

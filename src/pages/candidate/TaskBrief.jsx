@@ -3,29 +3,37 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Clock, CheckCircle2, Database, Layers, FlaskConical } from 'lucide-react';
 import { set } from 'idb-keyval';
 import { useI18n } from '../../hooks/useI18n';
-import { fetchTaskBrief } from '../../services/api';
+import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
+import { listTasks, fetchTaskBrief } from '../../services/api';
 import StepRail from '../../components/StepRail';
 
 export default function TaskBrief() {
   const { lang, t } = useI18n();
+  const { liveSession, selectTask } = useBeyondCampus();
+  const taskId = liveSession.taskId || liveSession.testReport?.taskId || "task-fastapi-001";
+  const [catalog, setCatalog] = useState([]);
+  const [error, setError] = useState("");
   const [task, setTask] = useState(null);
   const [cached, setCached] = useState(false);
 
   useEffect(() => {
     let active = true;
-    fetchTaskBrief('task-fastapi-001').then(async (data) => {
+    setTask(null);
+    setError("");
+    listTasks().then(data => { if (active) setCatalog(data); }).catch(() => {});
+    fetchTaskBrief(taskId).then(async (data) => {
       if (!active) return;
       setTask(data);
       try { await set(`beyondcampus:brief:${data.id}`, data); if (active) setCached(true); } catch { /* ignore */ }
-    });
+    }).catch(err => { if(active) setError(err.message); });
     return () => { active = false; };
-  }, []);
+  }, [taskId]);
 
   if (!task) {
     return (
       <div className="mx-auto max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8">
         <StepRail current="task" />
-        <div className="lg-card h-48 rounded-xl" />
+        {error ? <p role="alert">{error}</p> : <div className="lg-card h-48 rounded-xl" />}
       </div>
     );
   }
@@ -33,7 +41,11 @@ export default function TaskBrief() {
   return (
     <div className="mx-auto max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8">
       <StepRail current="task" />
-
+      {catalog.length > 1 && <label className="mb-4 block text-sm">Available tasks
+        <select className="lg-input ml-2 max-w-full rounded-lg p-2" value={taskId} onChange={e => {
+          if (!liveSession.testReport || window.confirm('Switching task starts a new assessment. Continue?')) selectTask(e.target.value);
+        }}>{catalog.map(item => <option key={item.id} value={item.id}>{item.title[lang] || item.title.en}</option>)}</select>
+      </label>}
       <section className="bc-enter lg-card rounded-xl p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">

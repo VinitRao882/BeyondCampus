@@ -7,18 +7,23 @@ from typing import Any
 
 
 _EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
-_PHONE_RE = re.compile(r"\b(?:\+91[\s-]?)?[6-9]\d{9}\b")
+_PHONE_RE = re.compile(r"(?<!\d)(?:\+91[\s-]?)?[6-9](?:[\s-]?\d){9}(?!\d)")
 _ACRONYM_INST_RE = re.compile(r"\b(IIT|NIT|IIIT|BITS|VIT|SRM|COEP|PICT|MIT|Stanford|Harvard)\b", re.IGNORECASE)
 _NAMED_INST_RE = re.compile(
     r"\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,3}\s+(?:University|Institute|College|Academy|School)(?:\s+of\s+[A-Za-z]+)?)\b"
 )
 
 
-def redact_pii(text: str = "") -> str:
+def redact_pii(text: str = "", identifiers=None) -> str:
     """Redact institution names, emails, and phone numbers before blind review."""
     if not text:
         return ""
-    cleaned = _EMAIL_RE.sub("[REDACTED-EMAIL]", text)
+    cleaned = text
+    for value in identifiers or []:
+        if value and len(value.strip()) >= 3:
+            cleaned = re.sub(re.escape(value.strip()), "[REDACTED-IDENTITY]", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"https?://[^\s<>]+", "[REDACTED-LINK]", cleaned)
+    cleaned = _EMAIL_RE.sub("[REDACTED-EMAIL]", cleaned)
     cleaned = _PHONE_RE.sub("[REDACTED-PHONE]", cleaned)
     cleaned = _ACRONYM_INST_RE.sub("[REDACTED-INSTITUTION]", cleaned)
     cleaned = _NAMED_INST_RE.sub("[REDACTED-INSTITUTION]", cleaned)

@@ -7,6 +7,8 @@ from uuid import uuid4
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 
+from .ai_viva import generate_viva_questions_with_gemini, evaluate_viva_with_gemini
+from .remote_runner import EvaluatorUnavailable, grade_stdout
 from .auth import AuthUser, require_roles
 from .config import Settings, get_settings
 from .evaluator import compute_rubric_score, evaluate_submission, evaluate_viva_answers
@@ -39,12 +41,15 @@ def create_app(
     store: LocalSqliteStore | SupabaseStore | None = None,
 ) -> FastAPI:
     cfg = settings or get_settings()
-    active_store = store or create_store(cfg)
     if cfg.app_env.lower() in {"production", "prod"} and (
         not cfg.auth_required or len(cfg.proof_signing_secret) < 32
         or cfg.proof_signing_secret == "dev-beyondcampus-secret-change-in-prod"
     ):
         raise RuntimeError("Production requires AUTH_REQUIRED=true and a unique 32+ character proof signing secret")
+
+    if cfg.production and (not cfg.supabase_enabled or not cfg.judge0_base_url.strip() or not cfg.gemini_api_key.strip() or cfg.allow_local_python_exec):
+        raise RuntimeError("Production requires Supabase, Judge0 and Gemini; local code execution must be disabled")
+    active_store = store or create_store(cfg)
 
     def candidate_id(user: AuthUser) -> str:
         # Keep the original synthetic demo ID; real accounts are derived server-side.
@@ -94,6 +99,8 @@ def create_app(
             status="ok",
             store=active_store.backend_name,
             environment=cfg.app_env,
+            judge0={"configured": bool(cfg.judge0_base_url), "mode": "remote" if cfg.judge0_base_url else "local-dev" if cfg.allow_local_python_exec else "disabled"},
+            ai={"configured": bool(cfg.gemini_api_key), "provider":"gemini"},
         )
 
     @app.get("/api/v1/auth/me")
@@ -102,9 +109,12 @@ def create_app(
     ):
         return {"id": user.id, "email": user.email, "role": user.role, "candidateId": candidate_id(user) if user.role == "candidate" else None}
 
+    def public_task(task):
+        return {k: v for k, v in task.items() if k != "hiddenCases"}
+
     @app.get("/api/v1/tasks")
     def list_tasks():
-        return active_store.list_tasks()
+        return [public_task(t) for t in active_store.list_tasks()]
 
     @app.post("/api/v1/tasks", status_code=201)
     def create_task(
@@ -123,9 +133,12 @@ def create_app(
             "hiddenTestsPreview": {"en": payload.hiddenTestsPreview, "hi": payload.hiddenTestsPreview},
             "starterCode": payload.starterCode,
             "solutionHint": {"en": payload.solutionHint, "hi": payload.solutionHint},
+            "hiddenCases": [c.model_dump() for c in payload.hiddenCases],
         }
         try:
-            return active_store.create_task(task)
+            if not payload.hiddenCases:
+                raise HTTPException(status_code=422, detail="Provide at least one hidden stdin/output test case")
+            return public_task(active_store.create_task(task))
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
@@ -134,11 +147,32 @@ def create_app(
         task = active_store.get_task(task_id)
         if not task:
             raise HTTPException(status_code=404, detail=f"Task {task_id} not found")
-        return task
+        return public_task(task)
+
+    def questions_for(report, user):
+        if report.get("questions"):
+            return report["questions"]
+        identifiers = [user.full_name, user.college, user.email]
+        generated = generate_viva_questions_with_gemini(redact_pii(report.get("code",""), identifiers), report.get("results"), report.get("telemetryLogs"), cfg)
+        if generated:
+            questions = [{**q, "prompt": {lang: redact_pii(text, identifiers) for lang, text in q["prompt"].items()}} for q in generated]
+            engine = "gemini"
+        elif cfg.production or cfg.gemini_api_key:
+            raise HTTPException(status_code=503, detail="Gemini questions unavailable; retry later")
+        else:
+            questions = [{"id":q["id"], "prompt":q["prompt"]} for q in VIVA_QUESTIONS] if report["taskId"] == "task-fastapi-001" else [
+                {"id":"vq-1", "prompt":{"en":"Explain how your solution works and its complexity.", "hi":"अपने समाधान और उसकी जटिलता समझाएँ।"}},
+                {"id":"vq-2", "prompt":{"en":"Explain an edge case and how your code handles it.", "hi":"एक एज केस और उसका समाधान समझाएँ।"}}]
+            engine = "local-fallback"
+        data = {"engine":engine,"questions":questions}
+        saved = active_store.save_questions(report["submissionId"], data)
+        if not saved:
+            raise HTTPException(status_code=409, detail="Assessment no longer available")
+        return saved
 
     @app.get("/api/v1/viva/questions")
-    def get_viva_questions():
-        return VIVA_QUESTIONS
+    def get_viva_questions(submissionId: str, user: AuthUser = Depends(require_roles("candidate"))):
+        return questions_for(owned_submission(submissionId, user), user)
 
     def _scoped_candidates(user: AuthUser) -> list[dict]:
         all_candidates = active_store.list_candidates()
@@ -175,8 +209,20 @@ def create_app(
     ) -> SubmissionRunOut:
         client_host = request.client.host if request.client else "unknown"
         _enforce_rate_limit(f"{user.id}:{client_host}")
+        task = active_store.get_task(payload.taskId)
+        if not task:
+            raise HTTPException(status_code=404, detail="Task not found")
         try:
-            results = evaluate_submission(payload.code, payload.taskId)
+            if task.get("hiddenCases"):
+                if len(payload.code) > 16000:
+                    raise ValueError("Submission too long")
+                results = grade_stdout(payload.code, task["hiddenCases"], cfg)
+                engine = "judge0"
+            else:
+                results = evaluate_submission(payload.code, payload.taskId, settings=cfg)
+                engine = "judge0" if cfg.judge0_base_url else "local-python"
+        except EvaluatorUnavailable as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         passed_count = sum(1 for item in results if item["passed"])
@@ -187,7 +233,7 @@ def create_app(
             "submittedAt": _utc_now(),
             "passedCount": passed_count,
             "codingScore": round(passed_count * 100 / len(results)) if results else 0,
-            "engine": "local-python",
+            "engine": engine,
             "totalCount": len(results),
             "results": results,
             "trustSignal": "flagged" if flagged_pastes > 0 else "verified",
@@ -204,8 +250,31 @@ def create_app(
         user: AuthUser = Depends(require_roles("candidate")),
     ) -> VivaSubmitOut:
         report = owned_submission(payload.submissionId, user)
-        redacted = {qid: redact_pii(text) for qid, text in payload.answers.items()}
-        viva_score, defense_rating = evaluate_viva_answers(redacted)
+        if report.get("proofToken") and report.get("vivaResult"):
+            existing = verify_proof_token(report["proofToken"], cfg.proof_signing_secret)
+            if existing.get("valid"):
+                saved = report["vivaResult"]
+                return VivaSubmitOut(vivaScore=saved["vivaScore"], defenseRating=existing["claims"]["defenseRating"],
+                    rubricScore=existing["claims"]["rubricScore"], redactedAnswers=saved["redactedAnswers"],
+                    token=report["proofToken"], claims=existing["claims"], engine=saved.get("engine", "server-rubric"))
+        question_data = questions_for(report, user)
+        questions = question_data["questions"]
+        redacted = {q["id"]: redact_pii(payload.answers.get(q["id"], "")[:6000], [user.full_name, user.college]) for q in questions}
+        if cfg.production and any(not answer.strip() for answer in redacted.values()):
+            raise HTTPException(status_code=422, detail="Answer each viva question before submitting")
+        if cfg.production and question_data["engine"] != "gemini":
+            raise HTTPException(status_code=409, detail="Run a fresh assessment to obtain Gemini questions")
+        grade = evaluate_viva_with_gemini(redact_pii(report.get("code",""), [user.full_name, user.college, user.email]), redacted, cfg, questions)
+        if grade is not None:
+            viva_score, defense_rating = grade
+            engine = "gemini"
+        elif cfg.production or cfg.gemini_api_key:
+            raise HTTPException(status_code=503, detail="Gemini grading unavailable; retry later")
+        else:
+            viva_score, defense_rating = evaluate_viva_answers(redacted) if report["taskId"] == "task-fastapi-001" else (0, "Needs clarification")
+            engine = "server-rubric"
+        if cfg.production and report.get("engine") != "judge0":
+            raise HTTPException(status_code=409, detail="Run a new Judge0 assessment before obtaining a live credential")
         rubric_score = compute_rubric_score(report["passedCount"], report["totalCount"], viva_score)
         claims = {
             "sub": report["candidateId"],
@@ -220,13 +289,17 @@ def create_app(
             "evidenceStatus": report["trustSignal"],
             "issuedAt": _utc_now(),
             "issuer": "beyondcampus.cryptora.dev",
+            "codingEngine": report.get("engine") or "unknown",
+            "vivaEngine": engine,
+            "environment": cfg.app_env,
         }
         proof = create_proof_token(claims, cfg.proof_signing_secret)
         if not active_store.attach_proof_token(payload.submissionId, proof["token"], {
-            "redactedAnswers": redacted, "vivaScore": viva_score,
+            "redactedAnswers": redacted, "vivaScore": viva_score, "questions": questions, "engine": engine,
         }):
             raise HTTPException(status_code=409, detail="Assessment could not be saved")
         return VivaSubmitOut(
+            engine=engine,
             vivaScore=viva_score,
             defenseRating=defense_rating,
             rubricScore=rubric_score,
@@ -244,6 +317,8 @@ def create_app(
             report = active_store.get_submission(submission_id) if submission_id else None
             if not report or report.get("proofToken") != payload.token.strip():
                 return ProofVerifyOut(valid=False, reason="Credential was not issued for a current stored assessment")
+        if result.get("valid") and cfg.production and (result["claims"].get("codingEngine") != "judge0" or result["claims"].get("vivaEngine") != "gemini" or result["claims"].get("environment") not in {"production","prod"}):
+            return ProofVerifyOut(valid=False, reason="Development credential is not valid in production")
         return ProofVerifyOut(**result)
 
     @app.post("/api/v1/candidates/publish-live")
@@ -260,16 +335,20 @@ def create_app(
         if not proof.get("valid") or proof["claims"].get("submissionId") != report["submissionId"]:
             raise HTTPException(status_code=409, detail="Invalid assessment proof")
         claims = proof["claims"]
+        if cfg.production and (claims.get("codingEngine") != "judge0" or claims.get("vivaEngine") != "gemini" or claims.get("environment") not in {"production","prod"}):
+            raise HTTPException(status_code=409, detail="A production assessment is required")
         redacted = viva["redactedAnswers"]
         rubric_score = claims["rubricScore"]
         evidence_status = claims["evidenceStatus"]
         telemetry = report.get("telemetryLogs", {})
         paste_events = telemetry.get("pasteEvents", [])
-        max_paste = max((int(e.get("chars", 0)) for e in paste_events), default=0)
+        def count(value):
+            return max(0, int(value)) if isinstance(value,(int,float)) and value == value and abs(value) < 1e9 else 0
+        max_paste = max((count(e.get("chars")) for e in paste_events), default=0)
 
         candidate = {
             "id": report["candidateId"],
-            "label": "Candidate D (Live)" if report["candidateId"] == "BC-104" else f"Candidate {report['candidateId'][3:7]}",
+            "label": ("Candidate D" if report["candidateId"] == "BC-104" else f"Candidate {report['candidateId'][3:7]}") + (" · Dev evaluation" if claims.get("codingEngine") != "judge0" or claims.get("vivaEngine") != "gemini" else " · Judge0 + Gemini"),
             "taskId": report["taskId"],
             "testsPassed": report["passedCount"],
             "testsTotal": report["totalCount"],
@@ -283,30 +362,22 @@ def create_app(
                 "pasteBursts": len(paste_events),
                 "maxPasteLength": max_paste,
                 "tabSwitches": telemetry.get("tabSwitches", 0),
-                "editCadence": [int(w.get("count", 0)) for w in telemetry.get("windowHistory", [])],
+                "editCadence": [count(w.get("count")) for w in telemetry.get("windowHistory", [])],
                 "flaggedEvents": [
                     {
-                        "id": e.get("id", f"ev-{uuid4().hex[:6]}"),
+                        "id": f"ev-{uuid4().hex[:6]}",
                         "type": "paste_burst",
-                        "chars": int(e.get("chars", 0)),
-                        "timestamp": e.get("timestamp", _utc_now()),
+                        "chars": count(e.get("chars")),
+                        "timestamp": _utc_now(),
                         "flagged": True,
-                        "reason": f"Paste length ({e.get('chars', 0)} chars) exceeded 40-char threshold",
+                        "reason": f"Paste length ({count(e.get('chars'))} chars) exceeded review threshold",
                     }
                     for e in paste_events
-                    if e.get("flagged") or int(e.get("chars", 0)) > 40
+                    if e.get("flagged") or count(e.get("chars")) > cfg.paste_flag_threshold
                 ],
             },
-            "vivaTranscript": [
-                {
-                    "q": "Why did the original endpoint return HTTP 500 instead of 404?",
-                    "a": redacted.get("vq-1", "No response recorded."),
-                },
-                {
-                    "q": 'What happens if a user only has "refunded" invoices?',
-                    "a": redacted.get("vq-2", "No response recorded."),
-                },
-            ],
+            "vivaTranscript": [{"q": q["prompt"]["en"], "a":redacted.get(q["id"], "")}
+                               for q in viva.get("questions", VIVA_QUESTIONS)],
             "reviewerDecision": {
                 "status": evidence_status,
                 "note": (
@@ -328,7 +399,7 @@ def create_app(
             },
         }
         try:
-            return active_store.upsert_live_candidate(candidate)
+            return {**active_store.upsert_live_candidate(candidate), "identity": None}
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
@@ -339,7 +410,7 @@ def create_app(
         _user: AuthUser = Depends(require_roles("reviewer")),
     ):
         try:
-            return active_store.update_reviewer_decision(candidate_id, payload.status, payload.note)
+            return {**active_store.update_reviewer_decision(candidate_id, payload.status, payload.note), "identity": None}
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=f"Candidate {candidate_id} not found") from exc
         except ValueError as exc:
@@ -382,13 +453,25 @@ def create_app(
         state = active_store.relock_identities()
         return {**state, "candidates": active_store.list_candidates(), "auditLog": active_store.list_audit_log()}
 
+    @app.get("/api/v1/admin/users")
+    def list_admin_users(_user: AuthUser = Depends(require_roles("reviewer"))):
+        if not hasattr(active_store, "list_users"):
+            raise HTTPException(status_code=501, detail="User role provisioning requires Supabase store")
+        return active_store.list_users()
+
     @app.post("/api/v1/admin/users/role")
     def update_user_role(
         payload: UserRoleUpdateRequest,
         _user: AuthUser = Depends(require_roles("reviewer")),
     ):
-        derived_cid = "BC-" + sha256(payload.userId.encode()).hexdigest()[:24].upper()
-        if payload.role in {"recruiter", "reviewer"} and active_store.has_candidate_activity(derived_cid):
+        try:
+            user_id = active_store.resolve_user_id(payload.userId) if hasattr(active_store, "resolve_user_id") else payload.userId
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="Verified user not found") from exc
+        if user_id == _user.id:
+            raise HTTPException(status_code=403, detail="You cannot change your own role")
+        derived_cid = "BC-" + sha256(user_id.encode()).hexdigest()[:24].upper()
+        if active_store.has_candidate_activity(derived_cid):
             raise HTTPException(
                 status_code=403,
                 detail="Accounts with candidate assessment activity cannot be promoted to Recruiter or Admin",
@@ -396,9 +479,10 @@ def create_app(
         if not hasattr(active_store, "set_user_role"):
             raise HTTPException(status_code=501, detail="User role provisioning requires Supabase store")
         try:
-            return active_store.set_user_role(payload.userId, payload.role)
+            active_store.set_user_role(user_id, payload.role)
+            return {"role": payload.role}
         except KeyError as exc:
-            raise HTTPException(status_code=404, detail=f"User profile {payload.userId} not found") from exc
+            raise HTTPException(status_code=404, detail="User profile not found") from exc
 
     @app.post("/api/v1/demo/reset")
     def reset_demo(

@@ -93,9 +93,9 @@ alter table public.submissions enable row level security;
 alter table public.reveal_state enable row level security;
 alter table public.audit_log enable row level security;
 
--- Public read access ONLY for blind tasks & blind candidate evidence (never identities!)
+-- All task and evidence reads go through the API; hidden test inputs/outputs are private.
 drop policy if exists "Public read tasks" on public.tasks;
-create policy "Public read tasks" on public.tasks for select using (true);
+
 
 drop policy if exists "Public read blind candidates" on public.candidates_blind;
 -- Blind evidence is read through the authorized API, not directly by anon/authenticated.
@@ -152,3 +152,9 @@ create trigger on_auth_user_created
 insert into public.reveal_state (id, shortlist_cutoff, scores_locked, identities_revealed)
 values (1, 75, false, false)
 on conflict (id) do nothing;
+
+-- Final integration: private custom test cases + assessment provenance.
+alter table public.tasks add column if not exists hidden_cases jsonb not null default '[]'::jsonb;
+alter table public.submissions add column if not exists engine text;
+alter table public.submissions add column if not exists questions jsonb;
+revoke select on public.tasks, public.candidates_blind, public.candidate_identities, public.submissions, public.audit_log, public.reveal_state from anon, authenticated;

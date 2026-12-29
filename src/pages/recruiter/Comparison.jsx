@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, Lock } from 'lucide-react';
 import { USE_MOCK_API } from '../../services/api';
-import { assessmentSource, comparisonStatus } from '../../services/workflowRules';
+import { assessmentSource, comparisonStatus, demoShortlistChange } from '../../services/workflowRules';
 import { useI18n } from '../../hooks/useI18n';
 import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
 import EvidenceBadge from '../../components/EvidenceBadge';
@@ -11,6 +11,8 @@ export default function Comparison() {
   const rc = t.recruiter;
   const { candidates, shortlistCutoff: cutoff } = useBeyondCampus();
 
+  const change = demoShortlistChange(candidates);
+  const tr = (en, hi) => lang === 'hi' ? hi : en;
   const ordered = [...candidates].sort((a, b) => a.blindRank - b.blindRank);
 
   return (
@@ -26,6 +28,16 @@ export default function Comparison() {
         </Link>
       </div>
 
+      {change.total === 3 && <section className="lg-card mt-4 rounded-xl p-4">
+        <p className="text-xs font-semibold">{tr('Simulated shortlist — not an actual hiring decision', 'सिम्युलेटेड शॉर्टलिस्ट — वास्तविक भर्ती निर्णय नहीं')}</p>
+        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div><p className="text-xs">{tr('Résumé shortlist','रिज़्यूमे शॉर्टलिस्ट')}</p><p className="text-xl font-semibold">{change.baseline}/3</p></div>
+          <div><p className="text-xs">{tr('Blind shortlist','ब्लाइंड शॉर्टलिस्ट')}</p><p className="text-xl font-semibold">{change.blind}/3</p></div>
+          <div><p className="text-xs">{tr('Decisions changed','बदले निर्णय')}</p><p className="text-xl font-semibold">{change.changed}/3</p></div>
+          <div><p className="text-xs">{tr('Change in selection','चयन में बदलाव')}</p><p className="text-xs mt-1">+ {change.added.join(', ') || '—'}<br/>− {change.removed.join(', ') || '—'}</p></div>
+        </div>
+        <p className="mt-3 text-[11px]">{tr('Based only on the three synthetic candidates for the same role; not a population-level fairness measure.', 'समान भूमिका के तीन काल्पनिक उम्मीदवारों पर आधारित।')}</p>
+      </section>}
       <section className="bc-enter mt-5 grid grid-cols-1 gap-4 md:grid-cols-3">
         {ordered.map((c) => {
           const isBelowCutoff = c.rubricScore < cutoff;

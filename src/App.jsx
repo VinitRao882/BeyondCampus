@@ -13,6 +13,7 @@ import ThemeToggle from './components/ThemeToggle';
 import BrandLogo from './components/BrandLogo';
 import Landing from './pages/Landing';
 import Auth from './pages/Auth';
+import VerifyProof from './pages/VerifyProof';
 import TaskBrief from './pages/candidate/TaskBrief';
 import Workspace from './pages/candidate/Workspace';
 import LiveViva from './pages/candidate/LiveViva';
@@ -45,6 +46,8 @@ function LandingTopBar({ isOnline }) {
             <span className={`h-1.5 w-1.5 rounded-full ${isOnline ? 'bg-[#eb5e28]' : 'bg-[#ca4713] dark:bg-[#ef7f53]'}`} aria-hidden="true" />
             <span>{isOnline ? t.status.online : t.status.savedLocal}</span>
           </span>
+
+          <Link to="/verify" className="lg-pill hidden h-8 items-center px-3 text-xs font-medium sm:inline-flex">{t.shell.navItems.verify}</Link>
 
           <LangToggle />
 
@@ -154,6 +157,7 @@ function AppLayout() {
         <OfflineBanner isOnline={isOnline} />
         <main className="flex-1">
           <Routes>
+            <Route path="/verify" element={<VerifyProof />} />
             <Route
               path="/candidate/task"
               element={
@@ -189,7 +193,7 @@ function AppLayout() {
             <Route
               path="/reviewer/console"
               element={
-                <ProtectedRoute allowedRoles={['reviewer', 'admin', 'recruiter']}>
+                <ProtectedRoute allowedRoles={['reviewer', 'admin']}>
                   <Console />
                 </ProtectedRoute>
               }
@@ -205,7 +209,7 @@ function AppLayout() {
             <Route
               path="/recruiter/dashboard"
               element={
-                <ProtectedRoute allowedRoles={['reviewer', 'admin', 'recruiter']}>
+                <ProtectedRoute allowedRoles={['recruiter']}>
                   <Dashboard />
                 </ProtectedRoute>
               }
@@ -213,7 +217,7 @@ function AppLayout() {
             <Route
               path="/recruiter/comparison"
               element={
-                <ProtectedRoute allowedRoles={['reviewer', 'admin', 'recruiter']}>
+                <ProtectedRoute allowedRoles={['recruiter']}>
                   <Comparison />
                 </ProtectedRoute>
               }
@@ -221,7 +225,7 @@ function AppLayout() {
             <Route
               path="/recruiter/reveal"
               element={
-                <ProtectedRoute allowedRoles={['reviewer', 'admin', 'recruiter']}>
+                <ProtectedRoute allowedRoles={['recruiter']}>
                   <RevealGate />
                 </ProtectedRoute>
               }

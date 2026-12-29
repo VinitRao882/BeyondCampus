@@ -31,5 +31,18 @@ export function comparisonStatus(candidate, cutoff) {
   return candidate.rubricScore < cutoff ? 'failed' : 'verified';
 }
 export function assessmentSource(candidate, mockMode) {
-  return mockMode || ['BC-101','BC-102','BC-103'].includes(candidate.id) ? 'Simulated assessment' : 'Server assessment';
+  return mockMode || ['BC-101','BC-102','BC-103'].includes(candidate.id) ? 'Simulated assessment' : candidate.label?.includes('Dev evaluation') ? 'Development assessment' : candidate.label?.includes('Judge0 + Gemini') ? 'Judge0 + Gemini assessment' : 'Server assessment (source unconfirmed)';
+}
+
+// Compare the same three fictional records only; submitted assessments have no measured résumé baseline.
+export function demoShortlistChange(candidates = []) {
+  const demo = candidates.filter(c => ['BC-101','BC-102','BC-103'].includes(c.id));
+  const baseline = demo.filter(c => c.resumeBaseline === 'Shortlisted');
+  const blind = demo.filter(c => c.shortlisted);
+  const before = new Set(baseline.map(c => c.id));
+  const after = new Set(blind.map(c => c.id));
+  return { total: demo.length, baseline: baseline.length, blind: blind.length,
+    added: blind.filter(c => !before.has(c.id)).map(c=>c.id),
+    removed: baseline.filter(c => !after.has(c.id)).map(c=>c.id),
+    changed: demo.filter(c => before.has(c.id) !== after.has(c.id)).length };
 }

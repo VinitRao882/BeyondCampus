@@ -6,7 +6,7 @@ const metaEnv =
   typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env : {};
 
 export const ENV = {
-  apiBaseUrl: metaEnv.VITE_API_URL || 'http://localhost:8000/api/v1',
+  apiBaseUrl: metaEnv.VITE_API_URL || (metaEnv.PROD ? '/api/v1' : 'http://localhost:8000/api/v1'),
   useMockApi: metaEnv.VITE_USE_MOCK_API !== 'false',
   appName: metaEnv.VITE_APP_NAME || 'BeyondCampus',
   defaultLang: metaEnv.VITE_DEFAULT_LANG === 'hi' ? 'hi' : 'en',

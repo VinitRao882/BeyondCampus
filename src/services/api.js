@@ -2,6 +2,7 @@
 // Supports Janhavi's FastAPI + Supabase backend (VITE_USE_MOCK_API=false),
 // Shivraj's Judge0 + Gemini AI + Signals Engine, and full local offline fallback.
 
+import { get, set } from 'idb-keyval';
 import { CANDIDATES, SHORTLIST_CUTOFF, TASK_BRIEF, VIVA_QUESTIONS } from './mockData.js';
 import { percent } from './workflowRules.js';
 import { ENV } from './env.js';
@@ -264,9 +265,39 @@ export async function fetchBackendHealth() {
   }
 }
 
+export async function listTasks() {
+  if (USE_MOCK_API) return [TASK_BRIEF];
+  try {
+    const tasks = await requestJson('/tasks');
+    await set('bc-public-task-list-v1', tasks).catch(() => {});
+    return tasks;
+  } catch (error) {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      const cached = await get('bc-public-task-list-v1').catch(() => null);
+      if (cached) return cached;
+    }
+    throw error;
+  }
+}
+
+export async function createTaskApi(task) {
+  if (USE_MOCK_API) throw new Error('Connect the backend to publish a real task.');
+  return requestJson('/tasks', {method:'POST', body:JSON.stringify(task)});
+}
+
 export async function fetchTaskBrief(taskId = 'task-fastapi-001') {
   if (!USE_MOCK_API) {
-    return requestJson(`/tasks/${encodeURIComponent(taskId)}`);
+    try {
+      const task = await requestJson(`/tasks/${encodeURIComponent(taskId)}`);
+      await set(`bc-public-task:${taskId}`, task).catch(() => {});
+      return task;
+    } catch (error) {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        const cached = await get(`bc-public-task:${taskId}`).catch(() => null);
+        if (cached) return cached;
+      }
+      throw error;
+    }
   }
   await delay(80);
   if (taskId === TASK_BRIEF.id) return TASK_BRIEF;
@@ -281,9 +312,10 @@ export async function fetchCandidates() {
   return CANDIDATES;
 }
 
-export async function fetchVivaQuestions() {
+export async function fetchVivaQuestions(submissionId) {
   if (!USE_MOCK_API) {
-    return requestJson('/viva/questions');
+    if (!submissionId) throw new Error('Run the coding assessment first.');
+    return requestJson('/viva/questions?submissionId=' + encodeURIComponent(submissionId));
   }
   await delay(80);
   return VIVA_QUESTIONS;
@@ -407,7 +439,7 @@ function runLocalMockTests({ taskId, code, telemetryLogs, fallbackReason }) {
 
 /**
  * Runs hidden unit tests against the candidate's Python FastAPI code.
- * Uses FastAPI backend when VITE_USE_MOCK_API=false, with local weighted simulator fallback.
+ * Uses the authenticated FastAPI backend in live mode; mock mode is explicitly simulated.
  */
 export async function runHiddenTests({ taskId, code, telemetryLogs, candidateId = 'BC-104' }) {
   if (USE_MOCK_API) {
@@ -420,7 +452,7 @@ export async function runHiddenTests({ taskId, code, telemetryLogs, candidateId 
     const report = await requestJson('/submissions/run', {
       method: 'POST',
       body: JSON.stringify({ taskId, candidateId, code, telemetryLogs }),
-      signal: AbortSignal.timeout(25000),
+      signal: AbortSignal.timeout(100000),
     });
     return report;
   } catch (err) {
@@ -430,7 +462,7 @@ export async function runHiddenTests({ taskId, code, telemetryLogs, candidateId 
 
 /**
  * Generates tailored "Defend Your Work" viva questions via FastAPI -> Gemini AI,
- * with bilingual built-in fallback when offline or in mock mode.
+ * with bilingual built-in questions only in explicit mock mode.
  */
 export async function generateVivaQuestions({
   taskId = 'task-fastapi-001',
@@ -463,25 +495,12 @@ export async function generateVivaQuestions({
     return buildFallback(null);
   }
 
-  try {
-    return await requestJson('/viva/questions', {
-      method: 'POST',
-      body: JSON.stringify({
-        taskId,
-        code: code || TASK_BRIEF.starterCode,
-        testResults: testReport?.results || [],
-        telemetryLogs: telemetryLogs || {},
-        previousQuestions,
-        lang,
-      }),
-      signal: AbortSignal.timeout(45000),
-    });
-  } catch (err) {
-    await delay(120);
-    return buildFallback(
-      `Backend unreachable (${err?.message || 'offline'}) — using built-in viva questions.`
-    );
-  }
+  if (!testReport?.submissionId) throw new Error('Run the coding assessment first.');
+  const data = await requestJson('/viva/questions?submissionId=' + encodeURIComponent(testReport.submissionId), {
+    signal: AbortSignal.timeout(60000),
+  });
+  return { ...data, questions: data.questions.map((q) => ({...q, prompt: q.prompt[lang] || q.prompt.en})) };
+
 }
 
 /**
@@ -555,7 +574,7 @@ export async function evaluateVivaAnswers({
       : 0;
     const codingScore =
       testReport?.codingScore ?? computeLocalCodingScore(testReport?.results || []).codingScore;
-    const combinedRubricScore = Math.round(codingScore * 0.65 + defenseScore * 0.35);
+    const combinedRubricScore = Math.round(codingScore * 0.70 + defenseScore * 0.30);
     const cadenceAnalysis = analyzeLocalTelemetry(telemetryLogs, codingScore);
     const { skillSignals, trustSignals } = buildLocalSignals(
       testReport?.results || [],
@@ -595,26 +614,8 @@ export async function evaluateVivaAnswers({
     return runLocalEval(null);
   }
 
-  try {
-    const result = await requestJson('/viva/evaluate', {
-      method: 'POST',
-      body: JSON.stringify({
-        taskId,
-        code: code || TASK_BRIEF.starterCode,
-        questions,
-        answers,
-        testResults: testReport?.results || [],
-        telemetryLogs: telemetryLogs || {},
-        codingScore: testReport?.codingScore ?? null,
-        lang,
-      }),
-      signal: AbortSignal.timeout(45000),
-    });
-    return result;
-  } catch (err) {
-    await delay(250);
-    return runLocalEval(err?.message || 'Backend unreachable');
-  }
+  throw new Error('Live viva is graded by the authenticated submission endpoint.');
+
 }
 
 export async function submitVivaApi(payload) {
@@ -622,6 +623,7 @@ export async function submitVivaApi(payload) {
   return requestJson('/viva/submit', {
     method: 'POST',
     body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(90000),
   });
 }
 
@@ -685,4 +687,14 @@ export async function verifyProofApi(token) {
     method: 'POST',
     body: JSON.stringify({ token }),
   });
+}
+
+export async function fetchAdminUsersApi() {
+  if (USE_MOCK_API) return [];
+  return requestJson('/admin/users');
+}
+
+export async function updateUserRoleApi(userId, role) {
+  if (USE_MOCK_API) throw new Error('Role provisioning requires the live backend.');
+  return requestJson('/admin/users/role', { method: 'POST', body: JSON.stringify({ userId, role }) });
 }

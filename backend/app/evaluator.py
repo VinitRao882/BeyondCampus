@@ -7,6 +7,10 @@ from pathlib import Path
 from typing import Any
 
 
+from .remote_runner import EvaluatorUnavailable
+from .builtin_remote import grade_builtin
+from .config import Settings
+
 MAX_CODE_CHARS = 16_000
 BLOCKED_MODULES = {
     "os",
@@ -415,7 +419,7 @@ def _failed_suite(detail: str, task_id: str = "task-fastapi-001") -> list[dict[s
     ]
 
 
-def evaluate_submission(code: str, task_id: str = "task-fastapi-001") -> list[dict[str, Any]]:
+def evaluate_submission(code: str, task_id: str = "task-fastapi-001", settings: Settings | None = None) -> list[dict[str, Any]]:
     """Validate AST safety and execute the candidate's solution against the task's hidden suite."""
     entry = _TASK_HARNESSES.get(task_id)
     if entry is None:
@@ -426,6 +430,10 @@ def evaluate_submission(code: str, task_id: str = "task-fastapi-001") -> list[di
     if violation:
         return _failed_suite(violation, task_id)
 
+    if settings and settings.judge0_base_url.strip():
+        return grade_builtin(code, task_id, entry[1], settings)
+    if settings and (settings.production or not settings.allow_local_python_exec):
+        raise EvaluatorUnavailable("Judge0 is required; local execution is disabled")
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp = Path(tmpdir)
         candidate_file = tmp / "solution.py"
@@ -442,7 +450,10 @@ def evaluate_submission(code: str, task_id: str = "task-fastapi-001") -> list[di
                 check=False,
             )
             if proc.returncode == 0 and proc.stdout.strip():
-                return json.loads(proc.stdout.strip().splitlines()[-1])
+                try:
+                    return json.loads(proc.stdout.strip().splitlines()[-1])
+                except (ValueError, IndexError):
+                    return _failed_suite("Invalid execution output", task_id)
             err = (proc.stderr or proc.stdout or "Execution failed").strip()
         except subprocess.TimeoutExpired:
             err = "Execution timed out after 4 seconds"

@@ -11,6 +11,15 @@ import { ENV, isSupabaseConfigured } from '../services/env';
 
 const AuthContext = createContext(null);
 const SESSION_KEY = 'bc_demo_session';
+const OFFLINE_KEY = 'bc_offline_candidate_v1';
+function offlineCandidate() {
+  if (typeof navigator === 'undefined' || navigator.onLine) return null;
+  try {
+    const cached = JSON.parse(localStorage.getItem(OFFLINE_KEY) || 'null');
+    return cached?.role === 'candidate' && cached.userId ? { ...cached, offlineOnly: true, accessToken: null } : null;
+  } catch { return null; }
+}
+function clearOfflineCandidate() { try { localStorage.removeItem(OFFLINE_KEY); } catch {} }
 const VALID_ROLES = new Set(['candidate', 'reviewer', 'recruiter', 'admin']);
 
 function normalizeRole(role) {
@@ -40,33 +49,33 @@ export function generateBlindId(seed = '') {
 export function AuthProvider({ children }) {
   const useSupabase = Boolean(supabase && isSupabaseConfigured && ENV.authMode !== 'demo');
 
-  const [session, setSession] = useState(readStoredSession);
+  const requiresSupabase = ENV.authMode === 'supabase';
+  const [session, setSession] = useState(() => useSupabase ? offlineCandidate() : requiresSupabase ? null : readStoredSession());
   const [loading, setLoading] = useState(useSupabase);
 
   const hydrateSupabaseSession = useCallback(async (sbSession) => {
     if (!supabase || !sbSession?.user) {
       // Preserve explicit local demo session if user switched to Demo Mode
-      setSession((prev) => (prev?.isDemo ? prev : null));
+      setSession(offlineCandidate());
+      if (navigator.onLine) clearOfflineCandidate();
       setLoading(false);
       return;
     }
 
     const authUser = sbSession.user;
-    // Never read role from user_metadata (user-editable). Use app_metadata or RLS-protected profiles.
-    let resolvedRole = normalizeRole(authUser.app_metadata?.role);
-    let anonymousCode = null;
-
+    // Profiles is the server-side role source of truth. Do not fall back to stale app metadata.
+    let resolvedRole;
     try {
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('role, anonymous_code')
-        .eq('id', authUser.id)
-        .maybeSingle();
-
-      if (profile?.role) resolvedRole = normalizeRole(profile.role);
-      if (profile?.anonymous_code) anonymousCode = profile.anonymous_code;
+      const { data: profile, error } = await supabase
+        .from('profiles').select('role').eq('id', authUser.id).maybeSingle();
+      if (error || !profile || !['candidate','recruiter','reviewer'].includes(profile.role)) throw new Error('Role unavailable');
+      resolvedRole = profile.role;
     } catch {
-      // Keep app_metadata role if profiles lookup fails
+      const cached = offlineCandidate();
+      const fallback = cached?.userId === authUser.id ? cached : null;
+      setSession(fallback); setLoading(false);
+      if (navigator.onLine) clearOfflineCandidate();
+      return fallback;
     }
 
     const displayId =
@@ -87,6 +96,9 @@ export function AuthProvider({ children }) {
       isDemo: false,
       createdAt: authUser.created_at || new Date().toISOString(),
     };
+    if (resolvedRole === 'candidate') {
+      try { localStorage.setItem(OFFLINE_KEY, JSON.stringify({ id: displayId, userId: authUser.id, role: 'candidate', isDemo: false })); } catch {}
+    } else { clearOfflineCandidate(); }
     setSession(nextSession);
     setLoading(false);
     return nextSession;
@@ -99,7 +111,8 @@ export function AuthProvider({ children }) {
     }
 
     let active = true;
-    (async () => {
+    const refresh = async () => {
+      if (!navigator.onLine) { if (active) { setSession(offlineCandidate()); setLoading(false); } return; }
       try {
         if (typeof supabase.auth.getClaims === 'function') {
           const { data: claimsData } = await supabase.auth.getClaims();
@@ -113,7 +126,9 @@ export function AuthProvider({ children }) {
       } catch {
         if (active) await hydrateSupabaseSession(null);
       }
-    })();
+    };
+    refresh();
+    window.addEventListener('online', refresh);
 
     const {
       data: { subscription },
@@ -123,6 +138,7 @@ export function AuthProvider({ children }) {
 
     return () => {
       active = false;
+      window.removeEventListener('online', refresh);
       subscription.unsubscribe();
     };
   }, [useSupabase, hydrateSupabaseSession]);
@@ -140,6 +156,7 @@ export function AuthProvider({ children }) {
   }, [session]);
 
   const signInDemo = useCallback(({ role, email, fullName, college, organization, specialty }) => {
+    if (requiresSupabase) return { session: null, error: { message: 'Supabase authentication is required. Configure the live connection.' } };
     const demoProfileKey = 'bc_demo_profile_v2:' + (email || '').trim().toLowerCase();
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(demoProfileKey) || '{}'); } catch {}
@@ -177,7 +194,7 @@ export function AuthProvider({ children }) {
     }
     setSession(next);
     return { session: next, error: null, requiresConfirmation: false };
-  }, [useSupabase]);
+  }, [useSupabase, requiresSupabase]);
 
   const signUp = useCallback(
     async (payload) => {
@@ -207,8 +224,8 @@ export function AuthProvider({ children }) {
       if (!data?.session) {
         return { session: null, error: null, requiresConfirmation: true };
       }
-      await hydrateSupabaseSession(data.session);
-      return { session: data.session, error: null, requiresConfirmation: false };
+      const hydrated = await hydrateSupabaseSession(data.session);
+      return hydrated ? { session: data.session, error: null, requiresConfirmation: false } : { session: null, error: { message: 'Could not verify account role. Try signing in again.' }, requiresConfirmation: false };
     },
     [useSupabase, signInDemo, hydrateSupabaseSession]
   );
@@ -227,13 +244,13 @@ export function AuthProvider({ children }) {
       }
       if (data?.session) {
         const hydrated = await hydrateSupabaseSession(data.session);
-        if (hydrated && hydrated.role === 'candidate' && (role === 'recruiter' || role === 'reviewer')) {
+        if (!hydrated || hydrated.role !== normalizeRole(role)) {
           await supabase.auth.signOut().catch(() => {});
           setSession(null);
           return {
             session: null,
             error: {
-              message: 'This account is registered as a Candidate and cannot sign in as Recruiter or Admin.',
+              message: 'Could not verify this account for the selected role. Choose the registered role and try again.',
             },
           };
         }
@@ -244,8 +261,9 @@ export function AuthProvider({ children }) {
   );
 
   const signOut = useCallback(async () => {
+    clearOfflineCandidate();
     if (useSupabase && supabase) {
-      await supabase.auth.signOut().catch(() => {});
+      await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
     }
     try {
       window.localStorage.removeItem(SESSION_KEY);
@@ -261,13 +279,13 @@ export function AuthProvider({ children }) {
       role: session?.role || 'candidate',
       loading,
       isAuthenticated: Boolean(session),
-      isSupabaseAuth: useSupabase,
+      isSupabaseAuth: useSupabase || requiresSupabase,
       signUp,
       signIn,
       signInDemo,
       signOut,
     }),
-    [session, loading, useSupabase, signUp, signIn, signInDemo, signOut]
+    [session, loading, useSupabase, requiresSupabase, signUp, signIn, signInDemo, signOut]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

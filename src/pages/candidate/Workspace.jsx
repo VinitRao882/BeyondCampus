@@ -74,7 +74,7 @@ function renderHighlightedLine(line, lineIndex) {
 
 export default function Workspace() {
   const { lang, t, l } = useI18n();
-  const { recordTestSubmission, liveSession } = useBeyondCampus();
+  const { recordTestSubmission, clearAssessment, liveSession } = useBeyondCampus();
   const { session } = useAuth();
   const [task, setTask] = useState(null);
   const [code, setCode] = useState('');
@@ -90,7 +90,7 @@ export default function Workspace() {
   const { telemetryLogs, recordEdit, recordPaste, hydrate, resetTelemetry, pasteThreshold } = useTelemetry();
 
   const handleRestore = useCallback((saved) => {
-    if (typeof saved.code === 'string' && saved.code.length > 0) setCode(saved.code);
+    if (typeof saved.code === 'string') setCode(saved.code);
     if (saved.telemetryLogs) hydrate(saved.telemetryLogs);
   }, [hydrate]);
 
@@ -100,11 +100,11 @@ export default function Workspace() {
 
   useEffect(() => {
     let active = true;
-    fetchTaskBrief('task-fastapi-001').then((data) => {
+    fetchTaskBrief(liveSession.taskId || liveSession.testReport?.taskId || 'task-fastapi-001').then((data) => {
       if (!active) return;
       setTask(data);
       setCode((current) => (current ? current : data.starterCode));
-    });
+    }).catch(err => { if (active) setRunError(err.message); });
     fetchBackendHealth().then((health) => {
       if (!active) return;
       setBackendHealth(health);
@@ -126,12 +126,17 @@ export default function Workspace() {
     setTestReport(null);
     setSelectedTestId(null);
     resetTelemetry();
+    clearAssessment();
   };
 
   const handleRunAndSubmit = async () => {
     if (!task || running) return;
+    if (!USE_MOCK_API && !navigator.onLine) { setRunError('Offline — draft saved locally. Reconnect to run tests.'); return; }
     setRunning(true);
     setRunError('');
+    setTestReport(null);
+    setSelectedTestId(null);
+    clearAssessment();
     try {
       await saveNow();
       const report = await runHiddenTests({ taskId: task.id, code, telemetryLogs });
@@ -164,12 +169,12 @@ export default function Workspace() {
     return (
       <div className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6 lg:px-8">
         <StepRail current="workspace" />
-        <div className="lg-card h-80 rounded-xl" />
+        {runError ? <p role="alert">{runError}</p> : <div className="lg-card h-80 rounded-xl" />}
       </div>
     );
   }
 
-  const syncLabel = syncStatus === 'saving' ? t.status.saving : isOnline ? t.status.online : t.status.savedLocal;
+  const syncLabel = syncStatus === 'error' ? 'Draft save failed' : syncStatus === 'saving' ? t.status.saving : lastSavedAt ? 'Saved on this device' : 'Draft not yet saved';
   const trustStatus = testReport?.trustSignal || (telemetryLogs.flaggedPastes > 0 ? 'flagged' : null);
   const activeTest = testReport?.results?.find((r) => r.id === selectedTestId) || testReport?.results?.[0] || null;
   const activeWeight = activeTest ? (testReport?.scoreBreakdown || []).find((b) => b.id === activeTest.id) : null;
