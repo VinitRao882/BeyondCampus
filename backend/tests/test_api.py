@@ -497,3 +497,42 @@ def test_candidate_cannot_view_other_candidates_data(tmp_path: Path):
         assert any(c["id"] == cid_a and c["identity"] is None for c in rec_cands)
     finally:
         auth._verify_supabase_jwt = original
+
+
+def test_custom_task_evaluator_runs_safely_and_unknown_task_returns_400(tmp_path: Path):
+    client = make_client(tmp_path)
+
+    # Unknown task ID still returns 400
+    unknown = client.post("/api/v1/submissions/run", json={"taskId": "task-does-not-exist", "code": "x = 1"})
+    assert unknown.status_code == 400
+
+    # Custom created task evaluates cleanly (starter < 5, updated = 5/5)
+    created = client.post(
+        "/api/v1/tasks",
+        json={
+            "id": "task-lru-test",
+            "role": "Backend Intern",
+            "title": "Implement Bounded Cache",
+            "summary": "Implement a helper that trims keys above max_items.",
+            "starterCode": "def trim_cache(items, max_items=3):\n    pass\n",
+        },
+    )
+    assert created.status_code == 201
+
+    stub_run = client.post(
+        "/api/v1/submissions/run",
+        json={"taskId": "task-lru-test", "code": "def trim_cache(items, max_items=3):\n    pass\n"},
+    )
+    assert stub_run.status_code == 200
+    assert stub_run.json()["passedCount"] < 5
+
+    solved_run = client.post(
+        "/api/v1/submissions/run",
+        json={
+            "taskId": "task-lru-test",
+            "code": "def trim_cache(items, max_items=3):\n    return list(items)[-max_items:]\n",
+        },
+    )
+    assert solved_run.status_code == 200
+    assert solved_run.json()["passedCount"] == 5
+

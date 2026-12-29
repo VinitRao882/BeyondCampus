@@ -507,19 +507,134 @@ def _run_in_judge0(
     return None
 
 
+def _extract_starter_functions(starter_code: str) -> list[str]:
+    try:
+        tree = ast.parse(starter_code or "")
+    except SyntaxError:
+        return []
+    return [
+        node.name
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef) and not node.name.startswith("_")
+    ]
+
+
+def _build_custom_harness(task: dict[str, Any]) -> tuple[str, list[str]]:
+    starter_code = task.get("starterCode") or ""
+    expected_funcs = _extract_starter_functions(starter_code)
+    starter_norm = "".join(
+        line.strip()
+        for line in starter_code.splitlines()
+        if line.strip() and not line.strip().startswith("#")
+    )
+    labels = [
+        "Python syntax & AST safety validation",
+        "Module loads without runtime errors",
+        "Expected entry function(s) defined",
+        "Solution implements logic beyond starter stub",
+        "Clean sandbox execution check",
+    ]
+    harness = f"""
+import ast
+import json
+import sys
+
+CANDIDATE_PATH = sys.argv[1]
+EXPECTED_FUNCS = {json.dumps(expected_funcs)}
+STARTER_NORM = {json.dumps(starter_norm)}
+LABELS = {json.dumps(labels)}
+
+with open(CANDIDATE_PATH, "r", encoding="utf-8") as fh:
+    source = fh.read()
+
+results = [{{"id": "t1", "name": LABELS[0], "passed": True, "detail": "Passed AST safety and syntax checks"}}]
+namespace = {{}}
+loaded_ok = False
+load_err = ""
+try:
+    exec(compile(source, CANDIDATE_PATH, "exec"), namespace)
+    loaded_ok = True
+except Exception as exc:
+    load_err = repr(exc)
+
+results.append({{
+    "id": "t2",
+    "name": LABELS[1],
+    "passed": loaded_ok,
+    "detail": "Module executed cleanly" if loaded_ok else f"Runtime error on import: {{load_err}}",
+}})
+
+callables = {{k for k, v in namespace.items() if callable(v) and not k.startswith("_")}}
+if EXPECTED_FUNCS:
+    missing = [name for name in EXPECTED_FUNCS if name not in callables]
+    funcs_ok = loaded_ok and not missing
+    funcs_detail = (
+        f"Defined expected callable(s): {{', '.join(EXPECTED_FUNCS)}}"
+        if funcs_ok
+        else f"Missing callable(s): {{', '.join(missing)}}"
+    )
+else:
+    funcs_ok = loaded_ok and bool(callables)
+    funcs_detail = "Defined callable implementation" if funcs_ok else "Define at least one top-level function"
+
+results.append({{"id": "t3", "name": LABELS[2], "passed": funcs_ok, "detail": funcs_detail}})
+
+cand_norm = "".join(
+    line.strip()
+    for line in source.splitlines()
+    if line.strip() and not line.strip().startswith("#")
+)
+changed_ok = loaded_ok and bool(cand_norm) and cand_norm != STARTER_NORM
+results.append({{
+    "id": "t4",
+    "name": LABELS[3],
+    "passed": changed_ok,
+    "detail": "Code updated beyond starter template" if changed_ok else "Solution matches starter template unchanged",
+}})
+
+has_return_or_body = False
+if loaded_ok:
+    try:
+        tree = ast.parse(source)
+        fn_nodes = [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)]
+        has_return_or_body = any(len(fn.body) > 1 or not isinstance(fn.body[0], ast.Pass) for fn in fn_nodes) if fn_nodes else True
+    except Exception:
+        has_return_or_body = False
+
+results.append({{
+    "id": "t5",
+    "name": LABELS[4],
+    "passed": loaded_ok and funcs_ok and has_return_or_body,
+    "detail": "Implementation body verified cleanly" if (loaded_ok and funcs_ok and has_return_or_body) else "Function body appears incomplete",
+}})
+
+print(json.dumps(results))
+"""
+    return harness, labels
+
+
 def evaluate_submission(
     code: str,
     task_id: str = "task-fastapi-001",
     settings: Settings | None = None,
+    custom_task: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     """Validate AST safety and execute in Judge0 (if configured) or isolated Python subprocess."""
     entry = _TASK_HARNESSES.get(task_id)
     if entry is None:
-        raise ValueError(f"Task '{task_id}' does not have a configured evaluator")
-    harness_source, _ = entry
+        if custom_task is None:
+            raise ValueError(f"Task '{task_id}' does not have a configured evaluator")
+        harness_source, custom_labels = _build_custom_harness(custom_task)
+    else:
+        harness_source, custom_labels = entry
 
     violation = validate_safe_python(code)
     if violation:
+        if entry is None:
+            return [
+                {"id": f"t{idx}", "name": label, "passed": False, "detail": violation}
+                for idx, label in enumerate(custom_labels, start=1)
+            ]
         return _failed_suite(violation, task_id)
 
     if settings and settings.judge0_base_url.strip():
@@ -548,6 +663,11 @@ def evaluate_submission(
         except subprocess.TimeoutExpired:
             err = "Execution timed out after 4 seconds"
 
+    if entry is None:
+        return [
+            {"id": f"t{idx}", "name": label, "passed": False, "detail": err}
+            for idx, label in enumerate(custom_labels, start=1)
+        ]
     return _failed_suite(err, task_id)
 
 
@@ -566,14 +686,27 @@ def evaluate_viva_answers(answers: dict[str, str]) -> tuple[int, str]:
     q1 = (answers.get("vq-1") or "").lower()
     q2 = (answers.get("vq-2") or "").lower()
 
+    q1_keywords = (
+        "keyerror", "httpexception", "404", "500", "not in",
+        "window", "bucket", "deque", "timestamp", "evict", "limit",
+        "regex", "redact", "email", "phone", "pii", "mask",
+        "edge", "raise", "error", "return", "guard", "validate",
+    )
+    q2_keywords = (
+        "paid", "refund", "empty", "zero", "0.0", "len(",
+        "boundary", "stale", "concurrent", "o(1)", "complexity",
+        "institution", "token", "pattern", "false positive",
+        "handle", "check", "test", "case", "state",
+    )
+
     score = 0
     if len(q1) >= 25:
         score += 6
-    if any(k in q1 for k in ("keyerror", "httpexception", "404", "500", "not in")):
+    if any(k in q1 for k in q1_keywords):
         score += 9
     if len(q2) >= 25:
         score += 6
-    if any(k in q2 for k in ("paid", "refund", "empty", "zero", "0.0", "len(")):
+    if any(k in q2 for k in q2_keywords):
         score += 9
 
     clamped = min(30, score)

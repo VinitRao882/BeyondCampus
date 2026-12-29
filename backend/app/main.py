@@ -190,8 +190,18 @@ def create_app(
     ) -> SubmissionRunOut:
         client_host = request.client.host if request.client else "unknown"
         _enforce_rate_limit(f"{user.id}:{client_host}")
+        custom_task = (
+            None
+            if payload.taskId in {"task-fastapi-001", "task-python-002", "task-sql-003"}
+            else active_store.get_task(payload.taskId)
+        )
         try:
-            results = evaluate_submission(payload.code, payload.taskId, settings=cfg)
+            results = evaluate_submission(
+                payload.code,
+                payload.taskId,
+                settings=cfg,
+                custom_task=custom_task,
+            )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         passed_count = sum(1 for item in results if item["passed"])
@@ -311,13 +321,10 @@ def create_app(
             },
             "vivaTranscript": [
                 {
-                    "q": "Why did the original endpoint return HTTP 500 instead of 404?",
-                    "a": redacted.get("vq-1", "No response recorded."),
-                },
-                {
-                    "q": 'What happens if a user only has "refunded" invoices?',
-                    "a": redacted.get("vq-2", "No response recorded."),
-                },
+                    "q": q["prompt"]["en"],
+                    "a": redacted.get(q["id"], "No response recorded."),
+                }
+                for q in VIVA_QUESTIONS
             ],
             "reviewerDecision": {
                 "status": evidence_status,
@@ -389,12 +396,28 @@ def create_app(
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
+    @app.get("/api/v1/admin/users")
+    def list_admin_users(
+        _user: AuthUser = Depends(require_roles("reviewer")),
+    ):
+        if not hasattr(active_store, "list_users"):
+            return []
+        return active_store.list_users()
+
     @app.post("/api/v1/admin/users/role")
     def update_user_role(
         payload: UserRoleUpdateRequest,
         _user: AuthUser = Depends(require_roles("reviewer")),
     ):
-        derived_cid = "BC-" + sha256(payload.userId.encode()).hexdigest()[:24].upper()
+        if hasattr(active_store, "resolve_user_id"):
+            try:
+                resolved_uid = active_store.resolve_user_id(payload.userId)
+            except KeyError as exc:
+                raise HTTPException(status_code=404, detail=f"User {payload.userId} not found") from exc
+        else:
+            resolved_uid = payload.userId
+
+        derived_cid = "BC-" + sha256(resolved_uid.encode()).hexdigest()[:24].upper()
         if payload.role in {"recruiter", "reviewer"} and active_store.has_candidate_activity(derived_cid):
             raise HTTPException(
                 status_code=403,
@@ -403,9 +426,9 @@ def create_app(
         if not hasattr(active_store, "set_user_role"):
             raise HTTPException(status_code=501, detail="User role provisioning requires Supabase store")
         try:
-            return active_store.set_user_role(payload.userId, payload.role)
+            return active_store.set_user_role(resolved_uid, payload.role)
         except KeyError as exc:
-            raise HTTPException(status_code=404, detail=f"User profile {payload.userId} not found") from exc
+            raise HTTPException(status_code=404, detail=f"User profile {resolved_uid} not found") from exc
 
     @app.post("/api/v1/demo/reset")
     def reset_demo(

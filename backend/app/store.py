@@ -711,16 +711,54 @@ class SupabaseStore:
         )
         return bool(subs or cands)
 
+    def list_users(self) -> list[dict[str, Any]]:
+        auth_users = self.client.auth.admin.list_users() or []
+        profiles_rows = (
+            self.client.table("profiles")
+            .select("id, role, anonymous_code")
+            .execute()
+            .data
+        ) or []
+        profile_map = {row["id"]: row for row in profiles_rows}
+        users: list[dict[str, Any]] = []
+        for u in auth_users:
+            uid = str(getattr(u, "id", "") or "")
+            prof = profile_map.get(uid, {})
+            app_meta = getattr(u, "app_metadata", None) or {}
+            role = prof.get("role") or app_meta.get("role") or "candidate"
+            users.append(
+                {
+                    "id": uid,
+                    "email": getattr(u, "email", None) or "",
+                    "role": role,
+                    "anonymousCode": prof.get("anonymous_code"),
+                }
+            )
+        return users
+
+    def resolve_user_id(self, identifier: str) -> str:
+        raw = identifier.strip()
+        if "@" not in raw:
+            return raw
+        target = raw.lower()
+        for u in self.client.auth.admin.list_users() or []:
+            if (getattr(u, "email", None) or "").strip().lower() == target:
+                return str(u.id)
+        raise KeyError(raw)
+
     def set_user_role(self, user_id: str, role: str) -> dict[str, Any]:
         anon_code = f"BC-{user_id.replace('-', '')[:6].upper()}" if role == "candidate" else None
         res = (
             self.client.table("profiles")
-            .update({"role": role, "anonymous_code": anon_code})
-            .eq("id", user_id)
+            .upsert({"id": user_id, "role": role, "anonymous_code": anon_code}, on_conflict="id")
             .execute()
         )
         if not res.data:
             raise KeyError(user_id)
+        try:
+            self.client.auth.admin.update_user_by_id(user_id, {"app_metadata": {"role": role}})
+        except Exception:
+            pass
         self.client.table("audit_log").insert(
             {"id": f"aud-{uuid4().hex[:8]}", "action": f"Admin set user {user_id[:8]} role -> {role}"}
         ).execute()

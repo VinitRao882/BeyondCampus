@@ -86,6 +86,7 @@ export default function Workspace() {
   const [code, setCode] = useState('');
   const [showHint, setShowHint] = useState(false);
   const [running, setRunning] = useState(false);
+  const [runError, setRunError] = useState('');
   const [testReport, setTestReport] = useState(null);
   const [selectedTestId, setSelectedTestId] = useState(null);
   const highlightRef = useRef(null);
@@ -117,6 +118,7 @@ export default function Workspace() {
       if (!active) return;
       setTask(data);
       setCode(data.starterCode);
+      setRunError('');
       setTestReport(null);
       setSelectedTestId(null);
     });
@@ -134,6 +136,7 @@ export default function Workspace() {
   const handleReset = () => {
     if (!task) return;
     setCode(task.starterCode);
+    setRunError('');
     setTestReport(null);
     setSelectedTestId(null);
     resetTelemetry();
@@ -142,12 +145,15 @@ export default function Workspace() {
   const handleRunAndSubmit = async () => {
     if (!task || running) return;
     setRunning(true);
+    setRunError('');
     try {
       await saveNow();
       const report = await runHiddenTests({ taskId: task.id, code, telemetryLogs });
       setTestReport(report);
       setSelectedTestId(report.results?.[0]?.id ?? null);
       recordTestSubmission(report, telemetryLogs);
+    } catch (err) {
+      setRunError(err.message || 'Could not evaluate submission. Please retry.');
     } finally { setRunning(false); }
   };
 
@@ -306,10 +312,14 @@ export default function Workspace() {
               )}
             </div>
 
-            {!testReport ? (
+            {runError ? (
+              <div role="alert" className="px-4 py-4 text-xs font-medium text-[#ca4713] dark:text-[#ef7f53]">
+                {runError}
+              </div>
+            ) : !testReport ? (
               <div className="flex items-center gap-2.5 px-4 py-5 text-xs text-[#575757] dark:text-[#7a7a7a]">
                 <Lock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-                <span>5 hidden unit tests evaluate your FastAPI endpoint on submit</span>
+                <span>Hidden unit tests evaluate your {taskTitle} solution on submit</span>
               </div>
             ) : (
               <div className="grid grid-cols-1 divide-y divide-[#e0dcd4] md:grid-cols-12 md:divide-x md:divide-y-0 dark:divide-[#34312e]">

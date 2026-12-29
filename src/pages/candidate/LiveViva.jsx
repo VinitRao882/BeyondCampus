@@ -109,7 +109,7 @@ export default function LiveViva() {
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#e4e4e4]">Live Viva Defense</h1>
-          <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">2-minute audio explanation of your FastAPI fix with automatic identifier redaction</p>
+          <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">2-minute audio defense of your submitted code with automatic identifier redaction</p>
         </div>
         <div className="flex items-center gap-2">
           <span className="lg-well font-mono-tabular inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-medium text-[#464646] dark:text-[#a7a7a7]">

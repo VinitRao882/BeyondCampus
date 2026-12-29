@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { ShieldCheck, AlertTriangle, CheckCircle2, Lock, RotateCcw } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ShieldCheck, AlertTriangle, CheckCircle2, Lock, RotateCcw, UserPlus } from 'lucide-react';
 import { useI18n } from '../../hooks/useI18n';
 import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
+import { USE_MOCK_API, fetchAdminUsersApi, updateUserRoleApi } from '../../services/api';
 import EvidenceBadge from '../../components/EvidenceBadge';
 import ScoreRing from '../../components/ScoreRing';
 
@@ -16,6 +17,42 @@ export default function Console() {
     resetDemoWorkflow,
   } = useBeyondCampus();
   const [selectedId, setSelectedId] = useState('BC-103');
+  const [users, setUsers] = useState([]);
+  const [targetUser, setTargetUser] = useState('');
+  const [targetRole, setTargetRole] = useState('recruiter');
+  const [roleSaving, setRoleSaving] = useState(false);
+  const [roleFeedback, setRoleFeedback] = useState({ type: '', text: '' });
+
+  useEffect(() => {
+    if (USE_MOCK_API) return undefined;
+    let active = true;
+    fetchAdminUsersApi()
+      .then((list) => {
+        if (active && Array.isArray(list)) setUsers(list);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleAssignRole = async (e) => {
+    e.preventDefault();
+    const cleaned = targetUser.trim();
+    if (!cleaned || roleSaving) return;
+    setRoleSaving(true);
+    setRoleFeedback({ type: '', text: '' });
+    try {
+      await updateUserRoleApi(cleaned, targetRole);
+      setRoleFeedback({ type: 'ok', text: `Updated ${cleaned} -> ${targetRole}.` });
+      const refreshed = await fetchAdminUsersApi().catch(() => null);
+      if (Array.isArray(refreshed)) setUsers(refreshed);
+    } catch (err) {
+      setRoleFeedback({ type: 'err', text: err.message || 'Could not update user role.' });
+    } finally {
+      setRoleSaving(false);
+    }
+  };
 
   const activeCandidate = candidates.find((c) => c.id === selectedId) || candidates[0] || null;
   const activeStatus = activeCandidate ? activeCandidate.evidenceStatus : 'verified';
@@ -173,6 +210,89 @@ export default function Console() {
           </section>
         )}
       </div>
+
+      <section className="bc-enter bc-delay-2 lg-card mt-4 rounded-xl p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#e0dcd4] pb-4 dark:border-[#34312e]">
+          <div>
+            <h2 className="font-display flex items-center gap-2 text-base font-semibold text-[#000000] dark:text-[#e4e4e4]">
+              <UserPlus className="h-4 w-4 text-[#eb5e28]" strokeWidth={1.75} aria-hidden="true" />
+              <span>Recruiter &amp; Role Provisioning</span>
+            </h2>
+            <p className="mt-1 text-xs text-[#575757] dark:text-[#7a7a7a]">
+              Promote verified accounts (with zero candidate submissions) to Recruiter or Admin/Reviewer.
+            </p>
+          </div>
+          <span className="lg-well font-mono-tabular rounded-full px-3 py-1 text-[11px] text-[#464646] dark:text-[#a7a7a7]">
+            {USE_MOCK_API ? 'Demo mode' : `${users.length} Supabase users`}
+          </span>
+        </div>
+
+        <form onSubmit={handleAssignRole} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-12 sm:items-end">
+          <div className="sm:col-span-6">
+            <label htmlFor="admin-user-identifier" className="block text-xs font-medium text-[#403d39] dark:text-[#ccc5b9]">
+              User Email or Supabase UUID
+            </label>
+            <input
+              id="admin-user-identifier"
+              list="admin-user-options"
+              required
+              value={targetUser}
+              onChange={(e) => setTargetUser(e.target.value)}
+              placeholder="new.recruiter@company.com or uuid"
+              className="lg-input mt-1 h-9 w-full rounded-lg px-3 text-xs text-[#252422] dark:text-[#fffcf2]"
+            />
+            {users.length > 0 && (
+              <datalist id="admin-user-options">
+                {users.map((u) => (
+                  <option key={u.id} value={u.email || u.id}>
+                    {u.email ? `${u.email} (${u.role})` : `${u.id} (${u.role})`}
+                  </option>
+                ))}
+              </datalist>
+            )}
+          </div>
+
+          <div className="sm:col-span-3">
+            <label htmlFor="admin-role-select" className="block text-xs font-medium text-[#403d39] dark:text-[#ccc5b9]">
+              Assign Role
+            </label>
+            <select
+              id="admin-role-select"
+              value={targetRole}
+              onChange={(e) => setTargetRole(e.target.value)}
+              className="lg-input mt-1 h-9 w-full rounded-lg px-3 text-xs text-[#252422] dark:text-[#fffcf2]"
+            >
+              <option value="recruiter">Recruiter</option>
+              <option value="reviewer">Admin / Reviewer</option>
+              <option value="candidate">Candidate</option>
+            </select>
+          </div>
+
+          <div className="sm:col-span-3">
+            <button
+              type="submit"
+              disabled={roleSaving || USE_MOCK_API}
+              className="lg-pill-primary inline-flex h-9 w-full items-center justify-center gap-1.5 px-4 text-xs font-semibold disabled:opacity-50"
+            >
+              <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{roleSaving ? 'Updating...' : 'Update Role'}</span>
+            </button>
+          </div>
+        </form>
+
+        {roleFeedback.text && (
+          <p
+            role={roleFeedback.type === 'err' ? 'alert' : 'status'}
+            className={`mt-3 rounded-lg border px-3 py-2 text-xs font-medium ${
+              roleFeedback.type === 'err'
+                ? 'border-dashed border-[#ca4713] bg-[#fbdfd4]/70 text-[#652309] dark:border-[#ef7f53] dark:bg-[#321205] dark:text-[#f7bfa9]'
+                : 'border-[#e0dcd4] bg-[#f5f3f1] text-[#252422] dark:border-[#403d39] dark:bg-[#161615] dark:text-[#fffcf2]'
+            }`}
+          >
+            {roleFeedback.text}
+          </p>
+        )}
+      </section>
     </div>
   );
 }

@@ -241,6 +241,19 @@ export async function resetDemoApi() {
   return requestJson('/demo/reset', { method: 'POST' });
 }
 
+export async function fetchAdminUsersApi() {
+  if (USE_MOCK_API) return [];
+  return requestJson('/admin/users');
+}
+
+export async function updateUserRoleApi(userId, role) {
+  if (USE_MOCK_API) return { id: userId, role };
+  return requestJson('/admin/users/role', {
+    method: 'POST',
+    body: JSON.stringify({ userId, role }),
+  });
+}
+
 /**
  * Computes a deterministic 0-100 rubric score from hidden tests + viva defense.
  */
