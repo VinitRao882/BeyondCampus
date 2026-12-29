@@ -1,14 +1,17 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { get, set } from 'idb-keyval';
+import { useAuth } from '../context/AuthContext';
 
 const STORAGE_PREFIX = 'beyondcampus:checkpoint:';
 
 /**
  * Offline-resilient IndexedDB checkpoint hook.
  * Automatically persists { taskId, code, telemetryLogs, updatedAt } every 5s
- * and listens for browser online/offline transitions.
+ * scoped to the active user so another account on the same browser cannot see peer code.
  */
 export function useOfflineSync({ taskId, code, telemetryLogs, onRestore }) {
+  const { session } = useAuth();
+  const userScope = session?.userId || session?.id || 'anon';
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
@@ -20,12 +23,12 @@ export function useOfflineSync({ taskId, code, telemetryLogs, onRestore }) {
   const [lastSavedAt, setLastSavedAt] = useState(null);
   const [restoredFromCache, setRestoredFromCache] = useState(false);
 
-  const latestRef = useRef({ taskId, code, telemetryLogs });
-  const restoredTaskRef = useRef(null);
+  const latestRef = useRef({ taskId, code, telemetryLogs, userScope });
+  const restoredKeyRef = useRef(null);
 
   useEffect(() => {
-    latestRef.current = { taskId, code, telemetryLogs };
-  }, [taskId, code, telemetryLogs]);
+    latestRef.current = { taskId, code, telemetryLogs, userScope };
+  }, [taskId, code, telemetryLogs, userScope]);
 
   // Listen to online / offline reconnect events
   useEffect(() => {
@@ -46,15 +49,19 @@ export function useOfflineSync({ taskId, code, telemetryLogs, onRestore }) {
     };
   }, []);
 
-  // Restore saved checkpoint from IndexedDB once per taskId
+  // Restore saved checkpoint from IndexedDB once per (userScope, taskId)
   useEffect(() => {
-    if (!taskId || restoredTaskRef.current === taskId) return;
-    restoredTaskRef.current = taskId;
+    if (!taskId) return;
+    const scopedKey = `${userScope}:${taskId}`;
+    if (restoredKeyRef.current === scopedKey) return;
+    restoredKeyRef.current = scopedKey;
+    setRestoredFromCache(false);
+    setLastSavedAt(null);
 
     let cancelled = false;
     (async () => {
       try {
-        const saved = await get(`${STORAGE_PREFIX}${taskId}`);
+        const saved = await get(`${STORAGE_PREFIX}${scopedKey}`);
         if (!cancelled && saved && typeof saved.code === 'string') {
           setLastSavedAt(saved.updatedAt || null);
           setRestoredFromCache(true);
@@ -68,10 +75,10 @@ export function useOfflineSync({ taskId, code, telemetryLogs, onRestore }) {
     return () => {
       cancelled = true;
     };
-  }, [taskId, onRestore]);
+  }, [taskId, userScope, onRestore]);
 
   const saveCheckpoint = useCallback(async () => {
-    const { taskId: id, code: currentCode, telemetryLogs: logs } = latestRef.current;
+    const { taskId: id, code: currentCode, telemetryLogs: logs, userScope: scope } = latestRef.current;
     if (!id) return;
 
     const payload = {
@@ -83,7 +90,7 @@ export function useOfflineSync({ taskId, code, telemetryLogs, onRestore }) {
 
     setSyncStatus('saving');
     try {
-      await set(`${STORAGE_PREFIX}${id}`, payload);
+      await set(`${STORAGE_PREFIX}${scope}:${id}`, payload);
       setLastSavedAt(payload.updatedAt);
       setSyncStatus(navigator.onLine ? 'synced' : 'saved-local');
     } catch {

@@ -449,3 +449,51 @@ def test_judge0_async_polling_and_gemini_model_discovery(monkeypatch):
     graded = ai_viva.evaluate_viva_with_gemini(FIXED_CODE, {"vq-1": "Raises HTTPException 404"}, ai_cfg)
     assert graded == (27, "Strong defense")
     assert ai_viva._CACHED_WORKING_MODEL == "gemini-2.5-flash"
+
+
+def test_candidate_cannot_view_other_candidates_data(tmp_path: Path):
+    from app.auth import AuthUser
+    from app import auth
+
+    cfg = Settings(
+        _env_file=None,
+        sqlite_path=str(tmp_path / "isolation.db"),
+        auth_required=True,
+        supabase_url="https://synthetic.invalid",
+        supabase_anon_key="synthetic",
+    )
+    app = create_app(cfg, LocalSqliteStore(cfg.sqlite_path))
+    original = auth._verify_supabase_jwt
+    roles = {
+        "cand-a": AuthUser("uid-cand-a", "a@example.com", "candidate", "Alice", "College A"),
+        "cand-b": AuthUser("uid-cand-b", "b@example.com", "candidate", "Bob", "College B"),
+        "rec-1": AuthUser("uid-rec-1", "r@example.com", "recruiter"),
+    }
+    try:
+        auth._verify_supabase_jwt = lambda token, settings: roles[token]
+        client = TestClient(app)
+        h_a = {"Authorization": "Bearer cand-a"}
+        h_b = {"Authorization": "Bearer cand-b"}
+        h_r = {"Authorization": "Bearer rec-1"}
+
+        # Candidate A submits, completes viva, and publishes to blind queue
+        run_a = client.post("/api/v1/submissions/run", headers=h_a, json={"code": FIXED_CODE}).json()
+        sub_a = run_a["submissionId"]
+        assert client.post("/api/v1/viva/submit", headers=h_a, json={"submissionId": sub_a, "answers": {"vq-1": "HTTPException 404"}}).status_code == 200
+        pub_a = client.post("/api/v1/candidates/publish-live", headers=h_a, json={"submissionId": sub_a})
+        assert pub_a.status_code == 200
+        cid_a = pub_a.json()["id"]
+
+        # Candidate B cannot list candidates, read Candidate A in /state, or query Candidate A's viva questions
+        assert client.get("/api/v1/candidates", headers=h_b).status_code == 403
+        assert client.get(f"/api/v1/viva/questions?submissionId={sub_a}", headers=h_b).status_code == 404
+        state_b = client.get("/api/v1/state", headers=h_b)
+        assert state_b.status_code == 200
+        assert state_b.json()["candidates"] == []
+        assert state_b.json()["auditLog"] == []
+
+        # Recruiter can see Candidate A's blind record (with identity sealed)
+        rec_cands = client.get("/api/v1/candidates", headers=h_r).json()
+        assert any(c["id"] == cid_a and c["identity"] is None for c in rec_cands)
+    finally:
+        auth._verify_supabase_jwt = original

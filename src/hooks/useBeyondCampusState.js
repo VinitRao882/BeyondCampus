@@ -23,7 +23,8 @@ import {
 import { createSkillProofToken, redactPII } from '../services/proof';
 import { useAuth } from '../context/AuthContext';
 
-const STATE_STORAGE_KEY = 'beyondcampus:workflow:v1';
+const LEGACY_STATE_KEY = 'beyondcampus:workflow:v1';
+const STATE_KEY_PREFIX = 'beyondcampus:workflow:v2:';
 
 function cloneInitialCandidates() {
   return CANDIDATES.map((c) => ({
@@ -35,9 +36,10 @@ function cloneInitialCandidates() {
   }));
 }
 
-function buildDefaultState() {
+function buildDefaultState(role = null, candidateId = 'BC-104') {
+  const allowDemoCohort = USE_MOCK_API && (role === 'recruiter' || role === 'reviewer' || role === 'admin');
   return {
-    candidates: cloneInitialCandidates(),
+    candidates: allowDemoCohort ? cloneInitialCandidates() : [],
     shortlistCutoff: SHORTLIST_CUTOFF,
     scoresLocked: false,
     lockedAt: null,
@@ -45,7 +47,7 @@ function buildDefaultState() {
     revealedAt: null,
     auditLog: [],
     liveSession: {
-      candidateId: 'BC-104',
+      candidateId: candidateId || 'BC-104',
       testReport: null,
       telemetryLogs: null,
       vivaAnswers: {},
@@ -60,24 +62,43 @@ function buildDefaultState() {
   };
 }
 
-function loadInitialState() {
+function getScopeStorageKey(scopeKey) {
+  return scopeKey ? `${STATE_KEY_PREFIX}${scopeKey}` : null;
+}
+
+function loadScopedState(scopeKey, role = null, candidateId = 'BC-104') {
   try {
-    const raw = localStorage.getItem(STATE_STORAGE_KEY);
-    if (!raw) return buildDefaultState();
+    // Clear legacy unscoped state so another account on this browser cannot inherit peer data
+    localStorage.removeItem(LEGACY_STATE_KEY);
+    const key = getScopeStorageKey(scopeKey);
+    if (!key) return buildDefaultState(role, candidateId);
+    const raw = localStorage.getItem(key);
+    if (!raw) return buildDefaultState(role, candidateId);
     const parsed = JSON.parse(raw);
     if (!parsed || !Array.isArray(parsed.candidates)) {
-      return buildDefaultState();
+      return buildDefaultState(role, candidateId);
     }
+    const base = buildDefaultState(role, candidateId);
+    const isCandidateOrLive = !USE_MOCK_API || role === 'candidate';
+    const filteredCandidates =
+      role === 'candidate'
+        ? parsed.candidates.filter((c) => c?.id === candidateId)
+        : isCandidateOrLive
+        ? []
+        : parsed.candidates;
     return {
-      ...buildDefaultState(),
+      ...base,
       ...parsed,
+      candidates: filteredCandidates,
+      auditLog: role === 'candidate' ? [] : parsed.auditLog || base.auditLog,
       liveSession: {
-        ...buildDefaultState().liveSession,
+        ...base.liveSession,
         ...(parsed.liveSession || {}),
+        candidateId: parsed.liveSession?.candidateId || candidateId || 'BC-104',
       },
     };
   } catch {
-    return buildDefaultState();
+    return buildDefaultState(role, candidateId);
   }
 }
 
@@ -117,7 +138,16 @@ const BeyondCampusContext = createContext(null);
 
 export function BeyondCampusProvider({ children }) {
   const { session } = useAuth();
-  const [state, setState] = useState(loadInitialState);
+  const scopeKey = session?.userId || session?.id || null;
+  const activeRole = session?.role || null;
+  const activeCandidateId = session?.role === 'candidate' ? session?.id || 'BC-104' : 'BC-104';
+
+  const [state, setState] = useState(() => loadScopedState(scopeKey, activeRole, activeCandidateId));
+
+  // Reset workflow state whenever the signed-in user changes or signs out
+  useEffect(() => {
+    setState(loadScopedState(scopeKey, activeRole, activeCandidateId));
+  }, [scopeKey, activeRole, activeCandidateId]);
 
   useEffect(() => {
     if (USE_MOCK_API || !session?.accessToken) return undefined;
@@ -127,30 +157,32 @@ export function BeyondCampusProvider({ children }) {
         if (!active || !remote) return;
         setState((prev) => ({
           ...prev,
-          candidates: remote.candidates || prev.candidates,
+          candidates: remote.candidates || [],
           shortlistCutoff: remote.shortlistCutoff ?? prev.shortlistCutoff,
           scoresLocked: Boolean(remote.scoresLocked),
           lockedAt: remote.lockedAt || null,
           identitiesRevealed: Boolean(remote.identitiesRevealed),
           revealedAt: remote.revealedAt || null,
-          auditLog: remote.auditLog || prev.auditLog,
+          auditLog: remote.auditLog || [],
         }));
       })
       .catch(() => {
-        // Keep local cache if FastAPI backend is temporarily unreachable
+        // Keep local scoped state if FastAPI backend is temporarily unreachable
       });
     return () => {
       active = false;
     };
-  }, [session?.accessToken]);
+  }, [session?.accessToken, scopeKey]);
 
   useEffect(() => {
+    const key = getScopeStorageKey(scopeKey);
+    if (!key) return;
     try {
-      localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(state));
+      localStorage.setItem(key, JSON.stringify(state));
     } catch {
       // Ignore quota/private-mode storage errors
     }
-  }, [state]);
+  }, [state, scopeKey]);
 
   const recordTestSubmission = useCallback((testReport, telemetryLogs) => {
     setState((prev) => ({
@@ -491,14 +523,16 @@ export function BeyondCampusProvider({ children }) {
     if (!USE_MOCK_API) {
       resetDemoApi().catch(() => {});
     }
-    const fresh = buildDefaultState();
+    const fresh = buildDefaultState(activeRole, activeCandidateId);
     setState(fresh);
     try {
-      localStorage.removeItem(STATE_STORAGE_KEY);
+      const key = getScopeStorageKey(scopeKey);
+      if (key) localStorage.removeItem(key);
+      localStorage.removeItem(LEGACY_STATE_KEY);
     } catch {
       // Ignore storage errors
     }
-  }, []);
+  }, [scopeKey, activeRole, activeCandidateId]);
 
   const value = useMemo(
     () => ({

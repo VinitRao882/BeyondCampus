@@ -142,9 +142,13 @@ def create_app(
         submissionId: str | None = None,
         user: AuthUser = Depends(require_roles("candidate", "reviewer", "recruiter")),
     ):
-        if submissionId and cfg.gemini_api_key.strip():
-            report = active_store.get_submission(submissionId)
-            if report and (user.role != "candidate" or report["candidateId"] == candidate_id(user)):
+        if submissionId:
+            report = (
+                owned_submission(submissionId, user)
+                if user.role == "candidate"
+                else active_store.get_submission(submissionId)
+            )
+            if report and cfg.gemini_api_key.strip():
                 return generate_viva_questions_with_gemini(
                     report.get("code", ""),
                     report.get("results"),
@@ -174,7 +178,7 @@ def create_app(
 
     @app.get("/api/v1/candidates")
     def list_candidates(
-        user: AuthUser = Depends(require_roles("reviewer", "recruiter", "candidate")),
+        user: AuthUser = Depends(require_roles("reviewer", "recruiter")),
     ):
         return _scoped_candidates(user)
 

@@ -105,6 +105,15 @@ create policy "Deny direct blind read" on public.candidates_blind for select usi
 drop policy if exists "Deny anon identity read" on public.candidate_identities;
 create policy "Deny anon identity read" on public.candidate_identities for select using (false);
 
+drop policy if exists "Deny direct submissions read" on public.submissions;
+create policy "Deny direct submissions read" on public.submissions for select using (false);
+
+drop policy if exists "Deny direct audit read" on public.audit_log;
+create policy "Deny direct audit read" on public.audit_log for select using (false);
+
+drop policy if exists "Deny direct reveal read" on public.reveal_state;
+create policy "Deny direct reveal read" on public.reveal_state for select using (false);
+
 -- 0. Authenticated User Profiles (role source of truth — never trust user_metadata)
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
