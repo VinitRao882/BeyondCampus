@@ -209,3 +209,8 @@ The supplied demo baseline uses fictional profiles from `src/services/mockData.j
 - Demo the Hindi toggle, mobile-sized workspace, written viva alternative and offline draft restoration. Reconnect for actual Judge0/Gemini runs.
 - Verified users may register as candidates. A reviewer can provision an eligible verified account without assessment activity via the role management panel; bootstrap the first reviewer securely in Supabase according to step 2. The public verifier at `/verify` accepts a copied JWS token; development/demo tokens are not production credentials.
 - Live staging still requires the actual credentials, migrated database, deploy URLs, and a low-end mobile/slow-network check. Do not represent mocked providers as a live demo.
+
+
+### Optional Vercel Sandbox execution provider
+
+Deploy `sandbox-runner/` as a separate Vercel Hobby project (Other framework, OIDC enabled). Set a randomly generated `RUNNER_SECRET` as a sensitive production variable; set the identical value as `SANDBOX_RUNNER_TOKEN` only on Render. Set `CODE_EXECUTION_PROVIDER=vercel-sandbox` and `SANDBOX_RUNNER_URL` to the project's `/api/execute` HTTPS endpoint. Never add these secrets to the frontend or Git. Keep `ALLOW_LOCAL_PYTHON_EXEC=false`. Judge0 remains supported; select it with `CODE_EXECUTION_PROVIDER=judge0`. The runner executes in disposable network-denied microVMs, and FastAPI compares outputs against server-held expectations. Hobby quotas are capped; quota exhaustion returns an unavailable error, not a simulated passing result. Credentials record the actual engine.

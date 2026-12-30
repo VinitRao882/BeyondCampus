@@ -211,7 +211,9 @@ export default function Workspace() {
   const cadenceHistory = telemetryLogs.windowHistory.slice(-8);
 
   const engineLabel =
-    testReport?.engine === 'judge0'
+    testReport?.engine === 'vercel-sandbox'
+      ? 'Vercel Sandbox Live'
+      : testReport?.engine === 'judge0'
       ? `Judge0 Live (${testReport.judge0Mode || 'ce'})`
       : testReport?.engine === 'local-python'
       ? 'Local Python (Dev)'
@@ -233,8 +235,8 @@ export default function Workspace() {
               className="lg-well font-mono-tabular inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-medium text-[#343434] dark:text-[#a7a7a7]"
               title={
                 backendHealth.ok
-                  ? `Judge0: ${backendHealth.judge0?.mode} · AI: ${backendHealth.ai?.configured ? 'Gemini live' : 'fallback'}`
-                  : 'Start backend server for live Judge0 + Gemini AI'
+                  ? `Code runner (${backendHealth.judge0?.provider || 'judge0'}): ${backendHealth.judge0?.mode} · AI: ${backendHealth.ai?.configured ? 'Gemini live' : 'fallback'}`
+                  : 'Start backend server for live code execution + Gemini AI'
               }
             >
               <span
@@ -322,7 +324,9 @@ export default function Workspace() {
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e0dcd4] bg-[#f5f3f1] px-4 py-2.5 dark:border-[#34312e] dark:bg-[#161615]">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-xs font-semibold text-[#000000] dark:text-[#e4e4e4]">
-                  {testReport?.engine === 'judge0'
+                  {testReport?.engine === 'vercel-sandbox'
+                    ? 'Vercel Sandbox Execution Results'
+                    : testReport?.engine === 'judge0'
                     ? 'Judge0 Execution Results'
                     : testReport?.engine === 'local-python'
                     ? 'Local Python Execution Results'

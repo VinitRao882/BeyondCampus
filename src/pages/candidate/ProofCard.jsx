@@ -75,7 +75,7 @@ export default function ProofCard() {
       <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#e4e4e4]">{t.proof.pageTitle}</h1>
-          <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">{USE_MOCK_API ? (lang === 'hi' ? 'सिम्युलेटेड डेमो प्रमाणपत्र' : 'Simulated demo credential — not server verified') : claims.codingEngine === 'judge0' && claims.vivaEngine === 'gemini' && ['production','prod'].includes(claims.environment) ? 'Server-issued assessment credential' : 'Development credential — not a full live assessment'}</p>
+          <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">{USE_MOCK_API ? (lang === 'hi' ? 'सिम्युलेटेड डेमो प्रमाणपत्र' : 'Simulated demo credential — not server verified') : ['judge0','vercel-sandbox'].includes(claims.codingEngine) && claims.vivaEngine === 'gemini' && ['production','prod'].includes(claims.environment) ? 'Server-issued assessment credential' : 'Development credential — not a full live assessment'}</p>
         </div>
         <span className="font-mono-tabular text-xs text-[#575757] dark:text-[#7a7a7a]">{USE_MOCK_API ? 'Demo only' : 'HS256 · JWS'}</span>
       </div>

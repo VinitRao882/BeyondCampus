@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 
-from .remote_runner import EvaluatorUnavailable
+from .remote_runner import EvaluatorUnavailable, grade_stdout
 from .builtin_remote import grade_builtin
 from .config import Settings
 
@@ -701,10 +701,10 @@ def evaluate_submission(code: str, task_id: str = "task-fastapi-001", settings: 
     if violation:
         return _failed_suite(violation, task_id)
 
-    if settings and settings.judge0_base_url.strip():
+    if settings and settings.remote_configured:
         return grade_builtin(code, task_id, entry[1], settings)
     if settings and (settings.production or not settings.allow_local_python_exec):
-        raise EvaluatorUnavailable("Judge0 is required; local execution is disabled")
+        raise EvaluatorUnavailable("An isolated execution provider is required; local execution is disabled")
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp = Path(tmpdir)
         candidate_file = tmp / "solution.py"
