@@ -217,7 +217,7 @@ export default function Landing() {
                 <h2 className="font-display mt-1.5 text-xl font-semibold tracking-[-0.02em] text-[#000000] sm:text-2xl dark:text-[#e4e4e4]">{demoPreview.title}</h2>
                 <p className="mt-1 text-xs text-[#575757] dark:text-[#7a7a7a]">{demoPreview.role}</p>
               </div>
-              <Link to="/recruiter/comparison" className="lg-pill-dark group inline-flex h-9 shrink-0 items-center gap-1.5 px-5 text-xs font-semibold">
+              <Link to="/candidate/task" className="lg-pill-dark group inline-flex h-9 shrink-0 items-center gap-1.5 px-5 text-xs font-semibold">
                 <span>{demoPreview.cta}</span>
                 <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5" strokeWidth={1.75} aria-hidden="true" />
               </Link>
