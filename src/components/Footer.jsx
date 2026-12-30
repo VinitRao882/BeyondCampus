@@ -44,8 +44,7 @@ export default function Footer() {
 
   const secondaryLinks = [
     { to: '/verify', label: t.shell.navItems.verify },
-    ...(!session ? [{ to: '/login?role=recruiter', label: t.authPage.roles.recruiter.label }] : []),
-    ...(session ? [{ to: '/', label: t.shell.navItems.home }] : []),
+    { to: '/', label: t.shell.navItems.home },
   ];
 
   return (
