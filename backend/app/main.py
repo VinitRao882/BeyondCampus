@@ -7,15 +7,26 @@ from uuid import uuid4
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 
-from .ai_viva import generate_viva_questions_with_gemini, evaluate_viva_with_gemini
+from .ai_viva import (
+    evaluate_viva_with_gemini,
+    generate_problem_twin_task,
+    generate_viva_questions_with_gemini,
+)
 from .remote_runner import EvaluatorUnavailable, grade_stdout
 from .auth import AuthUser, require_roles
 from .config import Settings, get_settings
-from .evaluator import compute_rubric_score, evaluate_submission, evaluate_viva_answers
+from .evaluator import (
+    compute_rubric_score,
+    evaluate_submission,
+    evaluate_twist,
+    evaluate_viva_answers,
+    get_twist_spec,
+)
 from .schemas import (
     CandidateProfileRequest,
     CutoffUpdateRequest,
     HealthOut,
+    ProblemTwinRequest,
     ProofVerifyOut,
     ProofVerifyRequest,
     PublishLiveRequest,
@@ -24,6 +35,7 @@ from .schemas import (
     SubmissionRunOut,
     SubmissionRunRequest,
     TaskCreateRequest,
+    TwistRunOut,
     UserRoleUpdateRequest,
     VivaSubmitOut,
     VivaSubmitRequest,
@@ -196,6 +208,62 @@ def create_app(
         if not task:
             raise HTTPException(status_code=404, detail=f"Task {task_id} not found")
         return public_task(task)
+
+    @app.post("/api/v1/tasks/problem-twin")
+    def generate_problem_twin(
+        payload: ProblemTwinRequest,
+        _user: AuthUser = Depends(require_roles("recruiter", "reviewer")),
+    ):
+        return generate_problem_twin_task(
+            raw_problem=payload.rawProblem,
+            company_terms=payload.companyTerms,
+            target_role=payload.targetRole,
+            duration_minutes=payload.durationMinutes,
+            cfg=cfg,
+        )
+
+    @app.get("/api/v1/tasks/{task_id}/twist")
+    def get_task_twist(task_id: str):
+        task = active_store.get_task(task_id)
+        if not task:
+            raise HTTPException(status_code=404, detail=f"Task {task_id} not found")
+        return get_twist_spec(task_id)
+
+    @app.post("/api/v1/submissions/twist", response_model=TwistRunOut)
+    def run_submission_twist(
+        payload: SubmissionRunRequest,
+        request: Request,
+        user: AuthUser = Depends(require_roles("candidate")),
+    ) -> TwistRunOut:
+        client_host = request.client.host if request.client else "unknown"
+        _enforce_rate_limit(f"twist:{user.id}:{client_host}")
+        task = active_store.get_task(payload.taskId)
+        if not task:
+            raise HTTPException(status_code=404, detail="Task not found")
+        spec = get_twist_spec(payload.taskId)
+        try:
+            results = evaluate_twist(
+                payload.code,
+                payload.taskId,
+                settings=cfg,
+                hidden_cases=task.get("hiddenCases"),
+            )
+            engine = "judge0" if (task.get("hiddenCases") and cfg.judge0_base_url) else "local-twist"
+        except EvaluatorUnavailable as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        passed_count = sum(1 for item in results if item["passed"])
+        return TwistRunOut(
+            taskId=payload.taskId,
+            twistTitle=spec["twistTitle"],
+            twistPrompt=spec["twistPrompt"],
+            passedCount=passed_count,
+            totalCount=len(results),
+            results=results,
+            engine=engine,
+            evaluatedAt=_utc_now(),
+        )
 
     def questions_for(report, user):
         if report.get("questions"):

@@ -625,3 +625,81 @@ def test_candidate_profile_stays_sealed_until_reveal_gate(tmp_path: Path):
     finally:
         auth._verify_supabase_jwt = orig
 
+
+def test_problem_twin_and_live_challenge_twist(tmp_path: Path):
+    from app import auth
+    from app.auth import AuthUser
+
+    cfg = Settings(
+        _env_file=None,
+        sqlite_path=str(tmp_path / "ppt_features.db"),
+        auth_required=True,
+        allow_local_python_exec=True,
+        supabase_url="https://synthetic.invalid",
+        supabase_anon_key="synthetic",
+    )
+    app = create_app(cfg, LocalSqliteStore(cfg.sqlite_path))
+    orig = auth._verify_supabase_jwt
+    users = {
+        "cand": AuthUser("uid-cand-ppt", "c@example.test", "candidate"),
+        "rec": AuthUser("uid-rec-ppt", "r@example.test", "recruiter"),
+    }
+    try:
+        auth._verify_supabase_jwt = lambda tok, _cfg: users[tok]
+        client = TestClient(app)
+        hc = {"Authorization": "Bearer cand"}
+        hr = {"Authorization": "Bearer rec"}
+
+        assert client.post(
+            "/api/v1/tasks/problem-twin",
+            headers=hc,
+            json={"rawProblem": "AcmePay crash on negative invoices at https://internal.acmepay.dev"},
+        ).status_code == 403
+
+        twin = client.post(
+            "/api/v1/tasks/problem-twin",
+            headers=hr,
+            json={
+                "rawProblem": "AcmePay ledger at https://internal.acmepay.dev crashes when negative amounts arrive. Contact ops@acmepay.dev.",
+                "companyTerms": ["AcmePay"],
+                "targetRole": "Backend Engineer",
+            },
+        )
+        assert twin.status_code == 200
+        tbody = twin.json()
+        assert "AcmePay" not in tbody["summary"]
+        assert "ops@acmepay.dev" not in tbody["summary"]
+        assert "internal.acmepay.dev" not in tbody["summary"]
+        assert tbody["redactedCount"] >= 2
+        assert len(tbody["hiddenCases"]) >= 1
+
+        twist_meta = client.get("/api/v1/tasks/task-fastapi-001/twist")
+        assert twist_meta.status_code == 200
+        assert "discount" in twist_meta.json()["twistPrompt"]["en"].lower()
+
+        assert client.post("/api/v1/submissions/twist", headers=hr, json={"code": FIXED_CODE}).status_code == 403
+
+        twist_fail = client.post("/api/v1/submissions/twist", headers=hc, json={"code": FIXED_CODE})
+        assert twist_fail.status_code == 200
+        assert twist_fail.json()["passedCount"] == 1
+
+        twist_code = '''from fastapi import HTTPException
+USERS_DB = {}
+def get_invoice_summary(user_id: str, discount_pct: float = 0.0):
+    if discount_pct < 0 or discount_pct > 100:
+        raise HTTPException(status_code=400, detail="Invalid discount")
+    if user_id not in USERS_DB:
+        raise HTTPException(status_code=404, detail="User not found")
+    paid = [inv["amount"] * (1.0 - discount_pct / 100.0) for inv in USERS_DB[user_id] if inv["status"] == "paid"]
+    total = sum(paid)
+    avg = total / len(paid) if paid else 0.0
+    return {"user_id": user_id, "paid_count": len(paid), "total_paid": round(total, 2), "average_invoice": round(avg, 2)}
+'''
+        twist_pass = client.post("/api/v1/submissions/twist", headers=hc, json={"code": twist_code})
+        assert twist_pass.status_code == 200
+        assert twist_pass.json()["passedCount"] == 3
+        assert twist_pass.json()["totalCount"] == 3
+    finally:
+        auth._verify_supabase_jwt = orig
+
+

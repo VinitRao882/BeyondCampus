@@ -726,3 +726,73 @@ export async function saveCandidateProfileApi(profile, profileKey = 'local') {
     body: JSON.stringify(profile),
   });
 }
+
+export async function generateProblemTwinApi({ rawProblem, companyTerms = [], targetRole = 'Backend Developer Intern', durationMinutes = 25 }) {
+  if (USE_MOCK_API) {
+    const terms = (companyTerms || []).map((t) => t.trim()).filter(Boolean);
+    let sanitized = String(rawProblem || '').replace(/https?:\/\/\S+/g, '[INTERNAL-URL]');
+    for (const term of terms) {
+      sanitized = sanitized.replace(new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), '[COMPANY-TERM]');
+    }
+    return {
+      id: `task-twin-${Date.now().toString(36).slice(-4)}`,
+      title: `Problem Twin: ${targetRole} Bugfix`,
+      role: targetRole,
+      durationMinutes,
+      summary: `Sanitized workplace equivalent: ${sanitized.slice(0, 280)}`,
+      starterCode: "import sys\n\ndef solve(line: str) -> str:\n    return '0'\n\nprint(solve(sys.stdin.read().strip()))\n",
+      hiddenCases: [
+        { stdin: '10, 20, -5\n', expectedOutput: '30' },
+        { stdin: '\n', expectedOutput: '0' },
+      ],
+      redactedCount: terms.length,
+      engine: 'mock-sanitizer',
+    };
+  }
+  return requestJson('/tasks/problem-twin', {
+    method: 'POST',
+    body: JSON.stringify({ rawProblem, companyTerms, targetRole, durationMinutes }),
+  });
+}
+
+export async function fetchTaskTwist(taskId = 'task-fastapi-001') {
+  const defaultSpec = {
+    taskId,
+    twistTitle: {
+      en: 'Live Challenge Twist: Add Tiered Discount Rule',
+      hi: 'लाइव चैलेंज ट्विस्ट: डिस्काउंट नियम जोड़ें',
+    },
+    twistPrompt: {
+      en: 'Modify `get_invoice_summary(user_id, discount_pct=0.0)` to apply `discount_pct` (0–100) to paid totals and average, reject out-of-range discounts, and preserve default `0.0` compatibility.',
+      hi: '`get_invoice_summary(user_id, discount_pct=0.0)` में `discount_pct` (0–100) लागू करें और डिफ़ॉल्ट `0.0` व्यवहार सुरक्षित रखें।',
+    },
+  };
+  if (USE_MOCK_API) return defaultSpec;
+  return requestJson(`/tasks/${encodeURIComponent(taskId)}/twist`);
+}
+
+export async function runLiveTwist({ taskId = 'task-fastapi-001', code, telemetryLogs = {} }) {
+  if (USE_MOCK_API) {
+    await delay(180);
+    const hasParam = /discount_pct/.test(code || '');
+    const hasBounds = /<\s*0|>\s*100|discount_pct/.test(code || '');
+    const results = [
+      { id: 'tw1', name: 'Backward compatibility: omitted discount_pct defaults to 0.0', passed: Boolean(code && /get_invoice_summary/.test(code)), detail: 'Checked default signature compatibility' },
+      { id: 'tw2', name: 'Applies discount_pct (10%) to paid totals', passed: hasParam, detail: hasParam ? 'Discount parameter detected' : 'Add discount_pct=0.0 parameter' },
+      { id: 'tw3', name: 'Rejects out-of-range discount_pct (<0 or >100)', passed: hasParam && hasBounds, detail: hasBounds ? 'Range validation detected' : 'Validate 0 <= discount_pct <= 100' },
+    ];
+    return {
+      taskId,
+      ...(await fetchTaskTwist(taskId)),
+      passedCount: results.filter((r) => r.passed).length,
+      totalCount: results.length,
+      results,
+      engine: 'mock-twist',
+      evaluatedAt: new Date().toISOString(),
+    };
+  }
+  return requestJson('/submissions/twist', {
+    method: 'POST',
+    body: JSON.stringify({ taskId, code, telemetryLogs }),
+  });
+}

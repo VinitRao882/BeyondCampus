@@ -117,6 +117,24 @@ class TaskCreateRequest(BaseModel):
     hiddenCases: list[HiddenCase] = Field(default_factory=list, max_length=5)
 
 
+class ProblemTwinRequest(BaseModel):
+    rawProblem: str = Field(min_length=15, max_length=6000)
+    companyTerms: list[str] = Field(default_factory=list, max_length=25)
+    targetRole: str = Field(default="Backend Developer Intern", min_length=2, max_length=120)
+    durationMinutes: int = Field(default=25, ge=5, le=180)
+
+
+class TwistRunOut(BaseModel):
+    taskId: str
+    twistTitle: dict[str, str]
+    twistPrompt: dict[str, str]
+    passedCount: int
+    totalCount: int
+    results: list[TestCaseResultOut]
+    engine: str
+    evaluatedAt: str
+
+
 class UserRoleUpdateRequest(BaseModel):
     userId: str = Field(min_length=1, max_length=254)
     role: Literal["candidate", "reviewer", "recruiter"]

@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import re
 from typing import Any
+from uuid import uuid4
 
 import httpx
 
@@ -159,6 +160,99 @@ Tests:
         return None
 
 
+def generate_problem_twin_task(
+    raw_problem: str,
+    company_terms: list[str],
+    target_role: str,
+    duration_minutes: int,
+    cfg: Settings,
+) -> dict[str, Any]:
+    """Sanitize a confidential workplace problem into an equivalent reviewable coding task."""
+    clean_terms = [t.strip() for t in (company_terms or []) if isinstance(t, str) and t.strip()][:25]
+    masked_urls, url_count = re.subn(r"https?://[^\s)\"']+", "[INTERNAL-URL]", raw_problem or "")
+    sanitized = redact_pii(masked_urls, clean_terms)
+    term_hits = url_count
+    lower_raw = (raw_problem or "").lower()
+    for term in clean_terms:
+        if term.lower() in lower_raw:
+            sanitized = re.sub(re.escape(term), "[COMPANY-TERM]", sanitized, flags=re.IGNORECASE)
+            term_hits += 1
+
+    slug_suffix = uuid4().hex[:6]
+    default_draft = {
+        "id": f"task-twin-{slug_suffix}",
+        "title": f"Problem Twin: {target_role} Bugfix",
+        "role": target_role,
+        "durationMinutes": duration_minutes,
+        "summary": f"Sanitized workplace equivalent: {sanitized[:320]}",
+        "requirements": [
+            "Read structured input from stdin and print the exact transformed summary.",
+            "Handle missing or empty edge-case inputs safely without crashing.",
+        ],
+        "starterCode": (
+            "import sys\n\n"
+            "def solve(line: str) -> str:\n"
+            "    # Equivalent sanitized workflow: compute valid positive total from comma-separated numbers\n"
+            "    return '0'\n\n"
+            "print(solve(sys.stdin.read().strip()))\n"
+        ),
+        "hiddenCases": [
+            {"stdin": "10, 20, -5\n", "expectedOutput": "30"},
+            {"stdin": "0, 15, 25\n", "expectedOutput": "40"},
+            {"stdin": "\n", "expectedOutput": "0"},
+        ],
+        "solutionHint": "Parse valid non-negative integers, skip empty/negative values, and return the sum as a string.",
+        "sanitizedText": sanitized,
+        "redactedCount": term_hits + sanitized.count("[REDACTED-"),
+        "engine": "sanitizer-template",
+    }
+
+    if not cfg.gemini_api_key.strip():
+        return default_draft
+
+    prompt = f"""Convert the following ALREADY SANITIZED employer problem description into a compact standalone Python stdin/stdout coding assessment draft ("Confidential Problem Twin").
+Rules:
+- Do NOT include real company names, emails, or URLs.
+- Keep the code single-file Python 3.11 reading from stdin and printing exact expected output.
+- Return strict JSON:
+{{
+  "title": "<short practical task title>",
+  "summary": "<2-3 sentence anonymized problem statement>",
+  "requirements": ["<req 1>", "<req 2>"],
+  "starterCode": "<buggy or starter Python code reading sys.stdin.read()>",
+  "hiddenCases": [{{"stdin": "...", "expectedOutput": "..."}}],
+  "solutionHint": "<concise hint>"
+}}
+
+Target Role: {target_role}
+Sanitized Problem:
+{sanitized[:3000]}
+"""
+    try:
+        parsed = _call_gemini_json(prompt, cfg, temperature=0.3)
+        raw_cases = parsed.get("hiddenCases") if isinstance(parsed, dict) else None
+        if isinstance(raw_cases, list) and 1 <= len(raw_cases) <= 5:
+            valid_cases = [
+                {"stdin": str(c.get("stdin", "")), "expectedOutput": str(c.get("expectedOutput", ""))}
+                for c in raw_cases
+                if isinstance(c, dict) and str(c.get("expectedOutput", "")).strip() != ""
+            ]
+            if valid_cases and str(parsed.get("starterCode", "")).strip():
+                return {
+                    **default_draft,
+                    "title": str(parsed.get("title") or default_draft["title"])[:160],
+                    "summary": redact_pii(str(parsed.get("summary") or default_draft["summary"]), clean_terms)[:1000],
+                    "requirements": [str(r)[:200] for r in (parsed.get("requirements") or default_draft["requirements"])[:5]],
+                    "starterCode": str(parsed["starterCode"])[:12000],
+                    "hiddenCases": valid_cases,
+                    "solutionHint": str(parsed.get("solutionHint") or default_draft["solutionHint"])[:500],
+                    "engine": "gemini",
+                }
+    except Exception:
+        pass
+    return default_draft
+
+
 def evaluate_viva_with_gemini(
     code: str,
     redacted_answers: dict[str, str],
@@ -203,3 +297,96 @@ Redacted candidate answers:
         return score, rating
     except Exception:
         return None
+
+
+def generate_problem_twin_task(
+    raw_problem: str,
+    company_terms: list[str],
+    target_role: str,
+    duration_minutes: int,
+    cfg: Settings,
+) -> dict[str, Any]:
+    """Sanitize a confidential workplace problem into an equivalent reviewable coding task."""
+    clean_terms = [t.strip() for t in (company_terms or []) if isinstance(t, str) and t.strip()][:25]
+    masked_urls, url_count = re.subn(r"https?://[^\s)\"']+", "[INTERNAL-URL]", raw_problem or "")
+    sanitized = redact_pii(masked_urls, clean_terms)
+    term_hits = url_count
+    lower_raw = (raw_problem or "").lower()
+    for term in clean_terms:
+        if term.lower() in lower_raw:
+            sanitized = re.sub(re.escape(term), "[COMPANY-TERM]", sanitized, flags=re.IGNORECASE)
+            term_hits += 1
+
+    slug_suffix = uuid4().hex[:6]
+    default_draft = {
+        "id": f"task-twin-{slug_suffix}",
+        "title": f"Problem Twin: {target_role} Bugfix",
+        "role": target_role,
+        "durationMinutes": duration_minutes,
+        "summary": f"Sanitized workplace equivalent: {sanitized[:320]}",
+        "requirements": [
+            "Read structured input from stdin and print the exact transformed summary.",
+            "Handle missing or empty edge-case inputs safely without crashing.",
+        ],
+        "starterCode": (
+            "import sys\n\n"
+            "def solve(line: str) -> str:\n"
+            "    # Equivalent sanitized workflow: compute valid positive total from comma-separated numbers\n"
+            "    return '0'\n\n"
+            "print(solve(sys.stdin.read().strip()))\n"
+        ),
+        "hiddenCases": [
+            {"stdin": "10, 20, -5\n", "expectedOutput": "30"},
+            {"stdin": "0, 15, 25\n", "expectedOutput": "40"},
+            {"stdin": "\n", "expectedOutput": "0"},
+        ],
+        "solutionHint": "Parse valid non-negative integers, skip empty/negative values, and return the sum as a string.",
+        "sanitizedText": sanitized,
+        "redactedCount": term_hits + sanitized.count("[REDACTED-"),
+        "engine": "sanitizer-template",
+    }
+
+    if not cfg.gemini_api_key.strip():
+        return default_draft
+
+    prompt = f"""Convert the following ALREADY SANITIZED employer problem description into a compact standalone Python stdin/stdout coding assessment draft ("Confidential Problem Twin").
+Rules:
+- Do NOT include real company names, emails, or URLs.
+- Keep the code single-file Python 3.11 reading from stdin and printing exact expected output.
+- Return strict JSON:
+{{
+  "title": "<short practical task title>",
+  "summary": "<2-3 sentence anonymized problem statement>",
+  "requirements": ["<req 1>", "<req 2>"],
+  "starterCode": "<buggy or starter Python code reading sys.stdin.read()>",
+  "hiddenCases": [{{"stdin": "...", "expectedOutput": "..."}}],
+  "solutionHint": "<concise hint>"
+}}
+
+Target Role: {target_role}
+Sanitized Problem:
+{sanitized[:3000]}
+"""
+    try:
+        parsed = _call_gemini_json(prompt, cfg, temperature=0.3)
+        raw_cases = parsed.get("hiddenCases") if isinstance(parsed, dict) else None
+        if isinstance(raw_cases, list) and 1 <= len(raw_cases) <= 5:
+            valid_cases = [
+                {"stdin": str(c.get("stdin", "")), "expectedOutput": str(c.get("expectedOutput", ""))}
+                for c in raw_cases
+                if isinstance(c, dict) and str(c.get("expectedOutput", "")).strip() != ""
+            ]
+            if valid_cases and str(parsed.get("starterCode", "")).strip():
+                return {
+                    **default_draft,
+                    "title": str(parsed.get("title") or default_draft["title"])[:160],
+                    "summary": redact_pii(str(parsed.get("summary") or default_draft["summary"]), clean_terms)[:1000],
+                    "requirements": [str(r)[:200] for r in (parsed.get("requirements") or default_draft["requirements"])[:5]],
+                    "starterCode": str(parsed["starterCode"])[:12000],
+                    "hiddenCases": valid_cases,
+                    "solutionHint": str(parsed.get("solutionHint") or default_draft["solutionHint"])[:500],
+                    "engine": "gemini",
+                }
+    except Exception:
+        pass
+    return default_draft

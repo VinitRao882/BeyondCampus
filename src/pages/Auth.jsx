@@ -16,6 +16,7 @@ import { useToast } from '../context/ToastContext';
 import { useI18n } from '../hooks/useI18n';
 import { ENV } from '../services/env';
 import BrandLogo from '../components/BrandLogo';
+import MfaChallengePanel from '../components/MfaChallengePanel';
 
 const ROLE_META = [
   { id: 'candidate', Icon: Code2, redirect: '/candidate/dashboard' },
@@ -29,7 +30,7 @@ export default function Auth({ defaultMode = 'signup' }) {
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const { signUp, signIn, signInDemo, isSupabaseAuth, session } = useAuth();
+  const { signUp, signIn, signOut, signInDemo, isSupabaseAuth, session, mfa, mfaChallengeRequired } = useAuth();
   const toast = useToast();
   const { lang, setLang, t } = useI18n();
   const a = t.authPage;
@@ -93,6 +94,7 @@ export default function Auth({ defaultMode = 'signup' }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
+  const [pendingMfa, setPendingMfa] = useState(null);
 
   const roles = useMemo(
     () => ROLE_META.map((m) => ({ ...m, ...a.roles[m.id] })),
@@ -172,13 +174,23 @@ export default function Auth({ defaultMode = 'signup' }) {
           return;
         }
         if (res?.role) targetRole = res.role;
-        const activeName = res?.session?.fullName || res?.session?.user?.email || email.trim();
-        const activeId = res?.session?.id || (targetRole === 'candidate' ? previewBlindId : targetRole === 'reviewer' ? 'REV-07' : 'REC-01');
+        const activeName = res?.session?.user?.user_metadata?.full_name || res?.session?.user?.email || email.trim();
+        const activeId = targetRole === 'candidate' ? previewBlindId : targetRole === 'reviewer' ? 'REV-01' : 'REC-01';
+        if (res?.mfaRequired) {
+          setPendingMfa({
+            targetRole,
+            factors: res.factors || mfa.factors || [],
+            activeName,
+            activeId,
+          });
+          return;
+        }
+        const resolvedRoleLabel = a.roles[targetRole]?.label || activeRole.label;
         toast.success(
           t.toasts.signedInTitle,
           t.toasts.signedInMsgTpl
             .replace('{name}', activeName)
-            .replace('{role}', activeRole.label)
+            .replace('{role}', resolvedRoleLabel)
             .replace('{id}', activeId)
         );
       }
@@ -262,6 +274,30 @@ export default function Auth({ defaultMode = 'signup' }) {
             {mode === 'signin' ? a.signInSubhead || previewRole.shortDesc : previewRole.shortDesc}
           </p>
 
+          {(pendingMfa || mfaChallengeRequired) ? (
+            <div className="mt-6">
+              <MfaChallengePanel
+                factors={pendingMfa?.factors?.length ? pendingMfa.factors : mfa.factors}
+                onVerified={() => {
+                  const destRole = pendingMfa?.targetRole || session?.role || 'candidate';
+                  const resolvedRoleLabel = a.roles[destRole]?.label || destRole;
+                  toast.success(
+                    t.toasts.signedInTitle,
+                    t.toasts.signedInMsgTpl
+                      .replace('{name}', pendingMfa?.activeName || session?.fullName || session?.email || '')
+                      .replace('{role}', resolvedRoleLabel)
+                      .replace('{id}', pendingMfa?.activeId || session?.id || '')
+                  );
+                  setPendingMfa(null);
+                  navigate(resolveDestination(destRole), { replace: true });
+                }}
+                onCancel={async () => {
+                  await signOut();
+                  setPendingMfa(null);
+                }}
+              />
+            </div>
+          ) : (
           <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
             {mode === 'signup' && (
               <div>
@@ -370,6 +406,7 @@ export default function Auth({ defaultMode = 'signup' }) {
               )}
             </p>
           </form>
+          )}
 
           <div className="mt-5 border-t border-[#e0dcd4] pt-4 dark:border-[#34312e]">
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#6a655e] dark:text-[#928c84]">

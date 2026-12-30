@@ -58,6 +58,12 @@ export function AuthProvider({ children }) {
   const requiresSupabase = ENV.authMode === 'supabase';
   const [session, setSession] = useState(() => useSupabase ? offlineCandidate() : requiresSupabase ? null : readStoredSession());
   const [loading, setLoading] = useState(useSupabase);
+  const [mfaState, setMfaState] = useState({
+    currentLevel: 'aal1',
+    nextLevel: 'aal1',
+    factors: [],
+    loading: false,
+  });
   const [profile, setProfile] = useState(() =>
     readStoredProfile(useSupabase ? offlineCandidate() : requiresSupabase ? null : readStoredSession())
   );
@@ -136,13 +142,43 @@ export function AuthProvider({ children }) {
     [profile, session?.role]
   );
 
+  const refreshMfaState = useCallback(async (accessToken) => {
+    if (!useSupabase || !supabase || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+      const empty = { currentLevel: 'aal1', nextLevel: 'aal1', factors: [], loading: false };
+      setMfaState(empty);
+      return empty;
+    }
+    try {
+      const [aalRes, factorsRes] = await Promise.all([
+        supabase.auth.mfa.getAuthenticatorAssuranceLevel(accessToken),
+        supabase.auth.mfa.listFactors(),
+      ]);
+      const verifiedFactors = (factorsRes?.data?.totp || factorsRes?.data?.all || []).filter(
+        (f) => f.factor_type === 'totp' && f.status === 'verified'
+      );
+      const nextMfa = {
+        currentLevel: aalRes?.data?.currentLevel || 'aal1',
+        nextLevel: aalRes?.data?.nextLevel || (verifiedFactors.length > 0 ? 'aal2' : 'aal1'),
+        factors: verifiedFactors,
+        loading: false,
+      };
+      setMfaState(nextMfa);
+      return nextMfa;
+    } catch {
+      const fallback = { currentLevel: 'aal1', nextLevel: 'aal1', factors: [], loading: false };
+      setMfaState(fallback);
+      return fallback;
+    }
+  }, [useSupabase]);
+
   const hydrateSupabaseSession = useCallback(async (sbSession) => {
     if (!supabase || !sbSession?.user) {
       // Preserve explicit local demo session if user switched to Demo Mode
       setSession(offlineCandidate());
+      setMfaState({ currentLevel: 'aal1', nextLevel: 'aal1', factors: [], loading: false });
       if (navigator.onLine) clearOfflineCandidate();
       setLoading(false);
-      return;
+      return null;
     }
 
     const authUser = sbSession.user;
@@ -156,10 +192,14 @@ export function AuthProvider({ children }) {
     } catch {
       const cached = offlineCandidate();
       const fallback = cached?.userId === authUser.id ? cached : null;
-      setSession(fallback); setLoading(false);
+      setSession(fallback);
+      setMfaState({ currentLevel: 'aal1', nextLevel: 'aal1', factors: [], loading: false });
+      setLoading(false);
       if (navigator.onLine) clearOfflineCandidate();
       return fallback;
     }
+
+    const mfaInfo = await refreshMfaState(sbSession.access_token);
 
     const displayId =
       resolvedRole === 'candidate'
@@ -177,6 +217,9 @@ export function AuthProvider({ children }) {
       college: authUser.user_metadata?.college || '',
       accessToken: sbSession.access_token || null,
       isDemo: false,
+      aal: mfaInfo.currentLevel,
+      nextAal: mfaInfo.nextLevel,
+      mfaFactors: mfaInfo.factors,
       createdAt: authUser.created_at || new Date().toISOString(),
     };
     if (resolvedRole === 'candidate') {
@@ -185,7 +228,7 @@ export function AuthProvider({ children }) {
     setSession(nextSession);
     setLoading(false);
     return nextSession;
-  }, []);
+  }, [refreshMfaState]);
 
   useEffect(() => {
     if (!useSupabase || !supabase) {
@@ -348,12 +391,98 @@ export function AuthProvider({ children }) {
             },
           };
         }
-        return { session: data.session, role: hydrated.role, error: null };
+        const mfaRequired = hydrated.aal === 'aal1' && hydrated.nextAal === 'aal2';
+        return {
+          session: data.session,
+          role: hydrated.role,
+          mfaRequired,
+          factors: hydrated.mfaFactors || [],
+          error: null,
+        };
       }
-      return { session: data?.session || null, role: normalizeRole(role), error: null };
+      return { session: data?.session || null, role: normalizeRole(role), mfaRequired: false, factors: [], error: null };
     },
     [useSupabase, signInDemo, hydrateSupabaseSession]
   );
+
+  const enrollTotp = useCallback(async (friendlyName = 'Authenticator App') => {
+    if (!useSupabase || !supabase) {
+      return { data: null, error: { message: 'Multi-factor authentication requires live Supabase authentication.' } };
+    }
+    try {
+      const existing = await supabase.auth.mfa.listFactors();
+      const stale = (existing?.data?.all || []).filter(
+        (f) => f.factor_type === 'totp' && f.status === 'unverified'
+      );
+      for (const f of stale) {
+        await supabase.auth.mfa.unenroll({ factorId: f.id }).catch(() => {});
+      }
+      const { data, error } = await supabase.auth.mfa.enroll({
+        factorType: 'totp',
+        friendlyName: (friendlyName || 'Authenticator App').slice(0, 48),
+      });
+      if (error || !data) return { data: null, error: error || { message: 'Could not start 2FA enrollment.' } };
+      const rawQr = data.totp?.qr_code || '';
+      const qrCode = rawQr.startsWith('data:image/')
+        ? rawQr
+        : rawQr
+        ? `data:image/svg+xml;utf8,${encodeURIComponent(rawQr)}`
+        : '';
+      return {
+        data: {
+          factorId: data.id,
+          qrCode,
+          secret: data.totp?.secret || '',
+          uri: data.totp?.uri || '',
+        },
+        error: null,
+      };
+    } catch (err) {
+      return { data: null, error: { message: err?.message || 'Could not initialize 2FA setup.' } };
+    }
+  }, [useSupabase]);
+
+  const verifyTotp = useCallback(async ({ factorId, code }) => {
+    if (!useSupabase || !supabase) {
+      return { data: null, error: { message: 'Multi-factor authentication requires live Supabase authentication.' } };
+    }
+    const cleanCode = String(code || '').replace(/\s+/g, '');
+    if (!/^\d{6}$/.test(cleanCode)) {
+      return { data: null, error: { message: 'Enter the 6-digit code from your authenticator app.' } };
+    }
+    const { data, error } = await supabase.auth.mfa.challengeAndVerify({
+      factorId,
+      code: cleanCode,
+    });
+    if (error) {
+      return { data: null, error };
+    }
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (sessionData?.session) {
+      await hydrateSupabaseSession(sessionData.session);
+    } else {
+      await refreshMfaState();
+    }
+    return { data, error: null };
+  }, [useSupabase, hydrateSupabaseSession, refreshMfaState]);
+
+  const unenrollTotp = useCallback(async (factorId) => {
+    if (!useSupabase || !supabase) {
+      return { data: null, error: { message: 'Multi-factor authentication requires live Supabase authentication.' } };
+    }
+    const { data, error } = await supabase.auth.mfa.unenroll({ factorId });
+    if (error) {
+      return { data: null, error };
+    }
+    await supabase.auth.refreshSession().catch(() => {});
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (sessionData?.session) {
+      await hydrateSupabaseSession(sessionData.session);
+    } else {
+      await refreshMfaState();
+    }
+    return { data, error: null };
+  }, [useSupabase, hydrateSupabaseSession, refreshMfaState]);
 
   const signOut = useCallback(async () => {
     clearOfflineCandidate();
@@ -365,8 +494,13 @@ export function AuthProvider({ children }) {
     } catch {
       // Ignore storage errors
     }
+    setMfaState({ currentLevel: 'aal1', nextLevel: 'aal1', factors: [], loading: false });
     setSession(null);
   }, [useSupabase]);
+
+  const mfaChallengeRequired = Boolean(
+    useSupabase && session && !session.offlineOnly && mfaState.currentLevel === 'aal1' && mfaState.nextLevel === 'aal2'
+  );
 
   const value = useMemo(
     () => ({
@@ -377,14 +511,20 @@ export function AuthProvider({ children }) {
       loading,
       isAuthenticated: Boolean(session),
       isSupabaseAuth: useSupabase || requiresSupabase,
+      mfa: mfaState,
+      mfaChallengeRequired,
       signUp,
       signIn,
       signInDemo,
       signOut,
+      enrollTotp,
+      verifyTotp,
+      unenrollTotp,
+      refreshMfaState,
       updateProfile,
       resetProfile,
     }),
-    [session, profile, profileCompletion, loading, useSupabase, requiresSupabase, signUp, signIn, signInDemo, signOut, updateProfile, resetProfile]
+    [session, profile, profileCompletion, loading, useSupabase, requiresSupabase, mfaState, mfaChallengeRequired, signUp, signIn, signInDemo, signOut, enrollTotp, verifyTotp, unenrollTotp, refreshMfaState, updateProfile, resetProfile]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

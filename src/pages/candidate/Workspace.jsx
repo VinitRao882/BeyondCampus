@@ -1,13 +1,13 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Play, RotateCcw, Lightbulb, CheckCircle2, XCircle, Loader2, Clock, Lock } from 'lucide-react';
+import { ArrowRight, Play, RotateCcw, Lightbulb, CheckCircle2, XCircle, Loader2, Clock, Lock, Sparkles } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { accountKey } from '../../services/workflowRules';
 import { useI18n } from '../../hooks/useI18n';
 import { useTelemetry } from '../../hooks/useTelemetry';
 import { useOfflineSync } from '../../hooks/useOfflineSync';
 import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
-import { fetchTaskBrief, runHiddenTests, fetchBackendHealth, USE_MOCK_API } from '../../services/api';
+import { fetchTaskBrief, fetchTaskTwist, runHiddenTests, runLiveTwist, fetchBackendHealth, USE_MOCK_API } from '../../services/api';
 import EvidenceBadge from '../../components/EvidenceBadge';
 import StepRail from '../../components/StepRail';
 
@@ -84,6 +84,10 @@ export default function Workspace() {
   const [runError, setRunError] = useState('');
   const [selectedTestId, setSelectedTestId] = useState(null);
   const [backendHealth, setBackendHealth] = useState(null);
+  const [twistSpec, setTwistSpec] = useState(null);
+  const [twistReport, setTwistReport] = useState(null);
+  const [runningTwist, setRunningTwist] = useState(false);
+  const [twistError, setTwistError] = useState('');
   const highlightRef = useRef(null);
   const gutterRef = useRef(null);
 
@@ -104,6 +108,7 @@ export default function Workspace() {
       if (!active) return;
       setTask(data);
       setCode((current) => (current ? current : data.starterCode));
+      fetchTaskTwist(data.id).then((tw) => { if (active) setTwistSpec(tw); }).catch(() => {});
     }).catch(err => { if (active) setRunError(err.message); });
     fetchBackendHealth().then((health) => {
       if (!active) return;
@@ -125,8 +130,29 @@ export default function Workspace() {
     setCode(task.starterCode);
     setTestReport(null);
     setSelectedTestId(null);
+    setTwistReport(null);
+    setTwistError('');
     resetTelemetry();
     clearAssessment();
+  };
+
+  const handleRunLiveTwist = async () => {
+    if (!task || runningTwist) return;
+    if (!USE_MOCK_API && !navigator.onLine) {
+      setTwistError('Offline — reconnect to run Live Challenge Twist.');
+      return;
+    }
+    setRunningTwist(true);
+    setTwistError('');
+    try {
+      await saveNow();
+      const res = await runLiveTwist({ taskId: task.id, code, telemetryLogs });
+      setTwistReport(res);
+    } catch (err) {
+      setTwistError(err.message || 'Twist check failed. Please retry.');
+    } finally {
+      setRunningTwist(false);
+    }
   };
 
   const handleRunAndSubmit = async () => {
@@ -446,6 +472,57 @@ export default function Workspace() {
               </>
             )}
           </div>
+
+          {testReport && twistSpec && (
+            <div className="lg-card overflow-hidden rounded-xl border-[#f39f7e] dark:border-[#97350e]">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e0dcd4] bg-[#fbdfd4]/35 px-4 py-2.5 dark:border-[#34312e] dark:bg-[#321205]/40">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-3.5 w-3.5 text-[#eb5e28]" aria-hidden="true" />
+                  <h2 className="text-xs font-semibold text-[#252422] dark:text-[#fffcf2]">
+                    {l(twistSpec.twistTitle)}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleRunLiveTwist}
+                  disabled={runningTwist}
+                  className="lg-pill-primary inline-flex h-7 items-center gap-1.5 px-3 text-[11px] font-semibold disabled:opacity-60"
+                >
+                  {runningTwist ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : <Play className="h-3 w-3" aria-hidden="true" />}
+                  <span>{lang === 'hi' ? 'लाइव ट्विस्ट जाँचें' : 'Verify Live Twist'}</span>
+                </button>
+              </div>
+              <div className="space-y-3 p-4 text-xs">
+                <p className="leading-relaxed text-[#403d39] dark:text-[#ccc5b9]">
+                  {l(twistSpec.twistPrompt)}
+                </p>
+                {twistError && <p role="alert" className="text-red-600">{twistError}</p>}
+                {twistReport && (
+                  <div className="space-y-2 border-t border-[#e0dcd4] pt-3 dark:border-[#34312e]">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-[#252422] dark:text-[#fffcf2]">
+                        {lang === 'hi' ? 'ट्विस्ट परिणाम' : 'Twist Results'}: {twistReport.passedCount}/{twistReport.totalCount}
+                      </span>
+                      <span className="font-mono-tabular text-[11px] text-[#575757] dark:text-[#8f8f8f]">{twistReport.engine}</span>
+                    </div>
+                    <ul className="space-y-1.5">
+                      {twistReport.results.map((item) => (
+                        <li key={item.id} className="lg-well flex items-start justify-between gap-2 rounded-lg px-3 py-2">
+                          <span className="flex items-start gap-2">
+                            {item.passed ? <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#16a34a] dark:text-[#4ade80]" aria-hidden="true" /> : <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#dc2626] dark:text-[#f87171]" aria-hidden="true" />}
+                            <span>
+                              <span className="block font-medium text-[#252422] dark:text-[#fffcf2]">{item.name}</span>
+                              <span className="block text-[11px] text-[#575757] dark:text-[#8f8f8f]">{item.detail}</span>
+                            </span>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
         </section>
 
         <aside className="flex flex-col gap-4 lg:col-span-4">

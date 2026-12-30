@@ -411,6 +411,277 @@ _TASK_HARNESSES = {
 }
 
 
+_INVOICE_TWIST_HARNESS = '''
+import json
+import sys
+import types
+
+try:
+    from fastapi import FastAPI, HTTPException  # noqa: F401
+except Exception:
+    fastapi_mod = types.ModuleType("fastapi")
+    class HTTPException(Exception):
+        def __init__(self, status_code: int, detail: str = ""):
+            super().__init__(detail)
+            self.status_code = status_code
+            self.detail = detail
+    class FastAPI:
+        def get(self, *args, **kwargs):
+            return lambda fn: fn
+    fastapi_mod.FastAPI = FastAPI
+    fastapi_mod.HTTPException = HTTPException
+    sys.modules["fastapi"] = fastapi_mod
+
+CANDIDATE_PATH = sys.argv[1]
+with open(CANDIDATE_PATH, "r", encoding="utf-8") as fh:
+    source = fh.read()
+
+namespace = {}
+labels = [
+    ("tw1", "Backward compatibility: omitted discount_pct defaults to 0.0"),
+    ("tw2", "Applies discount_pct (10%) to paid total_paid and average_invoice"),
+    ("tw3", "Rejects out-of-range discount_pct (<0 or >100) cleanly"),
+]
+try:
+    exec(compile(source, CANDIDATE_PATH, "exec"), namespace)
+except Exception as exc:
+    print(json.dumps([{"id": tid, "name": name, "passed": False, "detail": f"Syntax/runtime error: {exc}"} for tid, name in labels]))
+    sys.exit(0)
+
+fn = namespace.get("get_invoice_summary")
+users_db = namespace.get("USERS_DB")
+if not isinstance(users_db, dict):
+    users_db = {}
+    namespace["USERS_DB"] = users_db
+
+users_db["u_tw"] = [
+    {"amount": 1000.0, "status": "paid"},
+    {"amount": 500.0, "status": "pending"},
+    {"amount": 500.0, "status": "paid"},
+]
+
+if not callable(fn):
+    print(json.dumps([{"id": tid, "name": name, "passed": False, "detail": "get_invoice_summary not found"} for tid, name in labels]))
+    sys.exit(0)
+
+results = []
+try:
+    base = fn("u_tw")
+    ok = isinstance(base, dict) and base.get("total_paid") == 1500.0 and base.get("average_invoice") == 750.0
+    results.append({"id": "tw1", "name": labels[0][1], "passed": bool(ok), "detail": "Default discount_pct=0.0 preserved" if ok else f"Got {base}"})
+except Exception as exc:
+    results.append({"id": "tw1", "name": labels[0][1], "passed": False, "detail": repr(exc)})
+
+try:
+    disc = fn("u_tw", discount_pct=10.0)
+    ok = isinstance(disc, dict) and disc.get("total_paid") == 1350.0 and disc.get("average_invoice") == 675.0 and disc.get("paid_count") == 2
+    results.append({"id": "tw2", "name": labels[1][1], "passed": bool(ok), "detail": "10% discount computed accurately" if ok else f"Got {disc}"})
+except Exception as exc:
+    results.append({"id": "tw2", "name": labels[1][1], "passed": False, "detail": repr(exc)})
+
+try:
+    bad = fn("u_tw", discount_pct=120.0)
+    results.append({"id": "tw3", "name": labels[2][1], "passed": False, "detail": f"Expected HTTPException(400) or ValueError, got {bad}"})
+except Exception as exc:
+    ok = getattr(exc, "status_code", None) == 400 or isinstance(exc, ValueError)
+    results.append({"id": "tw3", "name": labels[2][1], "passed": bool(ok), "detail": "Rejected invalid discount cleanly" if ok else repr(exc)})
+
+print(json.dumps(results))
+'''
+
+_RATE_TWIST_HARNESS = '''
+import json
+import sys
+
+CANDIDATE_PATH = sys.argv[1]
+with open(CANDIDATE_PATH, "r", encoding="utf-8") as fh:
+    source = fh.read()
+
+namespace = {}
+labels = [
+    ("tw1", "Default cost=1 backward compatibility"),
+    ("tw2", "Weighted request cost=3 consumes 3 slots accurately"),
+]
+try:
+    exec(compile(source, CANDIDATE_PATH, "exec"), namespace)
+except Exception as exc:
+    print(json.dumps([{"id": tid, "name": name, "passed": False, "detail": f"Syntax/runtime error: {exc}"} for tid, name in labels]))
+    sys.exit(0)
+
+fn = namespace.get("allow_request")
+if not callable(fn):
+    print(json.dumps([{"id": tid, "name": name, "passed": False, "detail": "allow_request not found"} for tid, name in labels]))
+    sys.exit(0)
+
+results = []
+try:
+    b = {}
+    ok = fn(b, "u1", 10, limit=2, window_sec=60) is True and fn(b, "u1", 11, limit=2, window_sec=60) is True and fn(b, "u1", 12, limit=2, window_sec=60) is False
+    results.append({"id": "tw1", "name": labels[0][1], "passed": bool(ok), "detail": "Passed" if ok else "Failed default single-slot behavior"})
+except Exception as exc:
+    results.append({"id": "tw1", "name": labels[0][1], "passed": False, "detail": repr(exc)})
+
+try:
+    b = {}
+    r1 = fn(b, "u1", 10, limit=5, window_sec=60, cost=3)
+    r2 = fn(b, "u1", 15, limit=5, window_sec=60, cost=3)
+    r3 = fn(b, "u1", 20, limit=5, window_sec=60, cost=2)
+    ok = r1 is True and r2 is False and r3 is True
+    results.append({"id": "tw2", "name": labels[1][1], "passed": bool(ok), "detail": f"seq={[r1, r2, r3]}"})
+except Exception as exc:
+    results.append({"id": "tw2", "name": labels[1][1], "passed": False, "detail": repr(exc)})
+
+print(json.dumps(results))
+'''
+
+_REDACT_TWIST_HARNESS = '''
+import json
+import sys
+
+CANDIDATE_PATH = sys.argv[1]
+with open(CANDIDATE_PATH, "r", encoding="utf-8") as fh:
+    source = fh.read()
+
+namespace = {}
+labels = [
+    ("tw1", "Default call still masks emails & colleges"),
+    ("tw2", "Masks custom extra_terms as [REDACTED-TERM]"),
+]
+try:
+    exec(compile(source, CANDIDATE_PATH, "exec"), namespace)
+except Exception as exc:
+    print(json.dumps([{"id": tid, "name": name, "passed": False, "detail": f"Syntax/runtime error: {exc}"} for tid, name in labels]))
+    sys.exit(0)
+
+fn = namespace.get("sanitize_transcript")
+if not callable(fn):
+    print(json.dumps([{"id": tid, "name": name, "passed": False, "detail": "sanitize_transcript not found"} for tid, name in labels]))
+    sys.exit(0)
+
+results = []
+try:
+    out = fn("Email me at dev@test.edu.")
+    ok = "[REDACTED-EMAIL]" in out and "dev@test.edu" not in out
+    results.append({"id": "tw1", "name": labels[0][1], "passed": bool(ok), "detail": out})
+except Exception as exc:
+    results.append({"id": "tw1", "name": labels[0][1], "passed": False, "detail": repr(exc)})
+
+try:
+    out = fn("Worked on ProjectOrion at FinVault.", extra_terms=["ProjectOrion", "FinVault"])
+    ok = "[REDACTED-TERM]" in out and "ProjectOrion" not in out and "FinVault" not in out
+    results.append({"id": "tw2", "name": labels[1][1], "passed": bool(ok), "detail": out})
+except Exception as exc:
+    results.append({"id": "tw2", "name": labels[1][1], "passed": False, "detail": repr(exc)})
+
+print(json.dumps(results))
+'''
+
+_TWIST_SPECS = {
+    "task-fastapi-001": {
+        "title": {
+            "en": "Live Challenge Twist: Add Tiered Discount Rule",
+            "hi": "लाइव चैलेंज ट्विस्ट: डिस्काउंट नियम जोड़ें",
+        },
+        "prompt": {
+            "en": "Modify `get_invoice_summary(user_id, discount_pct=0.0)` to apply `discount_pct` (0–100) to paid totals and average, reject out-of-range discounts with HTTP 400 or ValueError, and preserve default `0.0` compatibility.",
+            "hi": "`get_invoice_summary(user_id, discount_pct=0.0)` में `discount_pct` (0–100) लागू करें, अमान्य छूट पर HTTP 400 या ValueError लौटाएँ, और डिफ़ॉल्ट `0.0` व्यवहार सुरक्षित रखें।",
+        },
+        "harness": _INVOICE_TWIST_HARNESS,
+        "labels": [
+            "Backward compatibility: omitted discount_pct defaults to 0.0",
+            "Applies discount_pct (10%) to paid total_paid and average_invoice",
+            "Rejects out-of-range discount_pct (<0 or >100) cleanly",
+        ],
+    },
+    "task-python-002": {
+        "title": {
+            "en": "Live Challenge Twist: Weighted Request Cost",
+            "hi": "लाइव चैलेंज ट्विस्ट: वेटेड रिक्वेस्ट कॉस्ट",
+        },
+        "prompt": {
+            "en": "Extend `allow_request(buckets, user_id, now_sec, limit=5, window_sec=60, cost=1)` so expensive endpoints consume `cost` slots atomically without blocking smaller requests that still fit.",
+            "hi": "`allow_request(..., cost=1)` में भारी अनुरोधों के लिए `cost` स्लॉट की गिनती जोड़ें।",
+        },
+        "harness": _RATE_TWIST_HARNESS,
+        "labels": [
+            "Default cost=1 backward compatibility",
+            "Weighted request cost=3 consumes 3 slots accurately",
+        ],
+    },
+    "task-sql-003": {
+        "title": {
+            "en": "Live Challenge Twist: Runtime Proprietary Term Scrubbing",
+            "hi": "लाइव चैलेंज ट्विस्ट: कस्टम गोपनीय शब्द मास्किंग",
+        },
+        "prompt": {
+            "en": "Update `sanitize_transcript(text, extra_terms=None)` to scrub caller-supplied company/product terms with `[REDACTED-TERM]` while preserving all PII protections.",
+            "hi": "`sanitize_transcript(text, extra_terms=None)` में कस्टम गोपनीय शब्दों को `[REDACTED-TERM]` से मास्क करें।",
+        },
+        "harness": _REDACT_TWIST_HARNESS,
+        "labels": [
+            "Default call still masks emails & colleges",
+            "Masks custom extra_terms as [REDACTED-TERM]",
+        ],
+    },
+}
+
+
+def get_twist_spec(task_id: str) -> dict[str, Any]:
+    spec = _TWIST_SPECS.get(task_id)
+    if spec:
+        return {"taskId": task_id, "twistTitle": spec["title"], "twistPrompt": spec["prompt"]}
+    return {
+        "taskId": task_id,
+        "twistTitle": {
+            "en": "Live Challenge Twist: Re-verify Adapted Solution",
+            "hi": "लाइव चैलेंज ट्विस्ट: संशोधित समाधान की पुनर्जाँच",
+        },
+        "twistPrompt": {
+            "en": "Refactor your solution to handle malformed or boundary stdin safely and re-verify against the hidden test suite.",
+            "hi": "अपने समाधान को सीमा स्थितियों के लिए सुरक्षित बनाएँ और छिपे हुए टेस्ट के विरुद्ध पुनः सत्यापित करें।",
+        },
+    }
+
+
+def evaluate_twist(code: str, task_id: str, settings: Settings | None = None, hidden_cases: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+    """Run live adaptation twist verification after AST safety validation."""
+    violation = validate_safe_python(code)
+    spec = _TWIST_SPECS.get(task_id)
+    if violation:
+        labels = spec["labels"] if spec else ["Live adaptation check"]
+        return [{"id": f"tw{i}", "name": lbl, "passed": False, "detail": violation} for i, lbl in enumerate(labels, 1)]
+
+    if not spec:
+        if hidden_cases and settings:
+            return grade_stdout(code, hidden_cases, settings)
+        raise ValueError(f"Live twist not configured for task '{task_id}'")
+
+    if settings and (settings.production or not settings.allow_local_python_exec):
+        raise EvaluatorUnavailable("Local twist execution is disabled in this environment")
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp = Path(tmpdir)
+        candidate_file = tmp / "solution.py"
+        harness_file = tmp / "twist_harness.py"
+        candidate_file.write_text(code or "", encoding="utf-8")
+        harness_file.write_text(spec["harness"], encoding="utf-8")
+        try:
+            proc = subprocess.run(
+                [sys.executable, str(harness_file), str(candidate_file)],
+                capture_output=True,
+                text=True,
+                timeout=4,
+                check=False,
+            )
+            if proc.returncode == 0 and proc.stdout.strip():
+                return json.loads(proc.stdout.strip().splitlines()[-1])
+            err = (proc.stderr or proc.stdout or "Execution failed").strip()
+        except Exception as exc:
+            err = str(exc)
+
+    return [{"id": f"tw{i}", "name": lbl, "passed": False, "detail": err} for i, lbl in enumerate(spec["labels"], 1)]
+
+
 def _failed_suite(detail: str, task_id: str = "task-fastapi-001") -> list[dict[str, Any]]:
     labels = _TASK_HARNESSES.get(task_id, _TASK_HARNESSES["task-fastapi-001"])[1]
     return [

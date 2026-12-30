@@ -10,7 +10,7 @@ import ScoreRing from '../../components/ScoreRing';
 import RoleProvisioning from './RoleProvisioning';
 
 export default function Console() {
-  const { t, l } = useI18n();
+  const { t, l, lang } = useI18n();
   const r = t.reviewer;
   const { role } = useAuth();
   const [error, setError] = useState('');
@@ -18,6 +18,7 @@ export default function Console() {
     candidates,
     shortlistCutoff: cutoff,
     scoresLocked,
+    auditLog,
     updateReviewerDecision,
     resetDemoWorkflow,
   } = useBeyondCampus();
@@ -183,6 +184,25 @@ export default function Console() {
         )}
       </div>
       {isReviewer(role) && <RoleProvisioning />}
+
+      {auditLog?.length > 0 && (
+        <section className="bc-enter lg-card mt-4 rounded-xl p-6">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-display text-sm font-semibold text-[#000000] dark:text-[#e4e4e4]">
+              {lang === 'hi' ? 'ऑडिट लॉग और निर्णय इतिहास' : 'Audit Log & Decision Trail'}
+            </h2>
+            <span className="font-mono-tabular text-[11px] text-[#575757] dark:text-[#7a7a7a]">{auditLog.length}</span>
+          </div>
+          <ul className="mt-3 space-y-1.5 text-xs text-[#464646] dark:text-[#a7a7a7]">
+            {auditLog.slice(0, 8).map((entry) => (
+              <li key={entry.id} className="lg-well flex items-center justify-between gap-3 rounded-lg px-3.5 py-2">
+                <span>{l(entry.action)}</span>
+                <span className="font-mono-tabular shrink-0 text-[11px]">{new Date(entry.timestamp).toLocaleTimeString()}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

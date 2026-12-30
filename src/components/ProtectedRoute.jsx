@@ -2,9 +2,10 @@ import { Link, Navigate, useLocation } from 'react-router-dom';
 import { Loader2, ShieldAlert, ArrowLeft } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../hooks/useI18n';
+import MfaChallengePanel from './MfaChallengePanel';
 
 export default function ProtectedRoute({ allowedRoles, children }) {
-  const { isAuthenticated, role, loading, isSupabaseAuth, signInDemo } = useAuth();
+  const { isAuthenticated, role, loading, isSupabaseAuth, signInDemo, signOut, mfa, mfaChallengeRequired } = useAuth();
   const { t } = useI18n();
   const location = useLocation();
 
@@ -20,21 +21,25 @@ export default function ProtectedRoute({ allowedRoles, children }) {
   }
 
   if (!isAuthenticated) {
-    const inferredRole =
-      allowedRoles && allowedRoles.length === 1
-        ? allowedRoles[0]
-        : location.pathname.startsWith('/recruiter')
-        ? 'recruiter'
-        : location.pathname.startsWith('/reviewer') || location.pathname.startsWith('/admin')
-        ? 'reviewer'
-        : 'candidate';
-
     return (
       <Navigate
-        to={`/login?role=${inferredRole}`}
+        to="/login"
         state={{ from: location }}
         replace
       />
+    );
+  }
+
+  if (mfaChallengeRequired) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-14 sm:px-6">
+        <div className="lg-card rounded-2xl p-6 sm:p-8">
+          <MfaChallengePanel
+            factors={mfa.factors}
+            onCancel={() => signOut()}
+          />
+        </div>
+      </div>
     );
   }
 
@@ -79,11 +84,11 @@ export default function ProtectedRoute({ allowedRoles, children }) {
               </button>
             )}
             <Link
-              to={`/login?role=${allowedRoles[0]}`}
+              to="/login"
               state={{ from: location }}
               className="lg-pill inline-flex h-9 items-center px-4 text-xs font-semibold"
             >
-              {t.protected.signInAs} {roleLabel(allowedRoles[0])}
+              {t.shell.signIn}
             </Link>
             <Link
               to="/"

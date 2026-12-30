@@ -32,6 +32,7 @@ import ProfileAvatar, {
   PROFILE_AVATAR_PRESETS,
   PROFILE_BANNERS,
 } from '../components/ProfileAvatar';
+import MfaSettingsCard from '../components/MfaSettingsCard';
 import {
   isValidProfileUrl,
   processAvatarImageFile,
@@ -1299,6 +1300,8 @@ export default function Profile() {
               {t.profile.storageNote}
             </p>
           </div>
+
+          <MfaSettingsCard />
         </div>
       )}
 

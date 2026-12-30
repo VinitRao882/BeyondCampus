@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Clock, Layers, Plus, Sparkles, X } from 'lucide-react';
-import { createTaskApi, listTasks, USE_MOCK_API } from '../../services/api';
+import { Clock, Layers, Plus, ShieldCheck, Sparkles, X } from 'lucide-react';
+import { createTaskApi, generateProblemTwinApi, listTasks, USE_MOCK_API } from '../../services/api';
 import { useI18n } from '../../hooks/useI18n';
 
 const SAMPLE_CASES = JSON.stringify(
@@ -20,8 +20,17 @@ export default function TaskPublisher() {
 
   const [tasks, setTasks] = useState([]);
   const [openForm, setOpenForm] = useState(false);
+  const [taskId, setTaskId] = useState('');
+  const [duration, setDuration] = useState(25);
+  const [title, setTitle] = useState('');
+  const [targetRole, setTargetRole] = useState('');
+  const [summary, setSummary] = useState('');
   const [casesText, setCasesText] = useState(SAMPLE_CASES);
   const [starterText, setStarterText] = useState('n = int(input().strip())\nprint(n * 2)\n');
+  const [rawConfidential, setRawConfidential] = useState('');
+  const [companyTerms, setCompanyTerms] = useState('');
+  const [generatingTwin, setGeneratingTwin] = useState(false);
+  const [twinNotice, setTwinNotice] = useState('');
   const [status, setStatus] = useState({ type: '', text: '' });
   const [pending, setPending] = useState(false);
 
@@ -39,10 +48,42 @@ export default function TaskPublisher() {
 
   if (USE_MOCK_API) return null;
 
+  async function handleGenerateTwin() {
+    if (generatingTwin || rawConfidential.trim().length < 15) return;
+    setGeneratingTwin(true);
+    setStatus({ type: '', text: '' });
+    setTwinNotice('');
+    try {
+      const twin = await generateProblemTwinApi({
+        rawProblem: rawConfidential.trim(),
+        companyTerms: companyTerms.split(',').map((s) => s.trim()).filter(Boolean),
+        targetRole: targetRole.trim() || 'Backend Developer Intern',
+        durationMinutes: Number(duration) || 25,
+      });
+      setTaskId(twin.id || '');
+      setTitle(twin.title || '');
+      setTargetRole(twin.role || targetRole || 'Backend Developer Intern');
+      setDuration(twin.durationMinutes || 25);
+      setSummary(twin.summary || '');
+      setStarterText(twin.starterCode || starterText);
+      if (Array.isArray(twin.hiddenCases)) {
+        setCasesText(JSON.stringify(twin.hiddenCases, null, 2));
+      }
+      setTwinNotice(
+        tr(
+          `Problem Twin generated (${twin.redactedCount || 0} confidential items scrubbed via ${twin.engine}). Review & edit below before clicking Approve & Publish.`,
+          `प्रॉब्लम ट्विन तैयार है (${twin.redactedCount || 0} गोपनीय शब्द हटाए गए · ${twin.engine})। प्रकाशित करने से पहले नीचे समीक्षा करें।`
+        )
+      );
+    } catch (err) {
+      setStatus({ type: 'err', text: err.message || tr('Could not generate Problem Twin.', 'प्रॉब्लम ट्विन तैयार नहीं हो सका।') });
+    } finally {
+      setGeneratingTwin(false);
+    }
+  }
+
   async function publish(e) {
     e.preventDefault();
-    const form = e.currentTarget;
-    const fields = new FormData(form);
     setPending(true);
     setStatus({ type: '', text: '' });
     try {
@@ -51,12 +92,12 @@ export default function TaskPublisher() {
         throw new Error(tr('Supply 1–5 JSON test cases.', '1–5 JSON टेस्ट केस दर्ज करें।'));
       }
       const created = await createTaskApi({
-        id: String(fields.get('id') || '').trim(),
-        title: String(fields.get('title') || '').trim(),
-        role: String(fields.get('role') || '').trim(),
-        summary: String(fields.get('summary') || '').trim(),
+        id: taskId.trim(),
+        title: title.trim(),
+        role: targetRole.trim(),
+        summary: summary.trim(),
         starterCode: starterText,
-        durationMinutes: Number(fields.get('duration')) || 25,
+        durationMinutes: Number(duration) || 25,
         hiddenCases: cases,
         requirements: ['Read input from stdin and print exact expected output.'],
         hiddenTestsPreview: cases.map((_, i) => `Hidden test case ${i + 1}`),
@@ -65,11 +106,17 @@ export default function TaskPublisher() {
       setStatus({
         type: 'ok',
         text: tr(
-          `Published "${created.id}". Candidates now see it on their Dashboard & Task Brief.`,
-          `"${created.id}" प्रकाशित हो गया। यह अब उम्मीदवारों के डैशबोर्ड पर दिखाई देगा।`
+          `Approved & published "${created.id}". Candidates now see it on their Dashboard & Task Brief.`,
+          `"${created.id}" स्वीकृत और प्रकाशित हो गया। यह अब उम्मीदवारों के डैशबोर्ड पर दिखाई देगा।`
         ),
       });
-      form.reset();
+      setTaskId('');
+      setTitle('');
+      setTargetRole('');
+      setSummary('');
+      setRawConfidential('');
+      setCompanyTerms('');
+      setTwinNotice('');
       setOpenForm(false);
     } catch (err) {
       setStatus({ type: 'err', text: err.message || tr('Publishing failed.', 'टास्क प्रकाशन विफल रहा।') });
@@ -145,35 +192,82 @@ export default function TaskPublisher() {
 
       {openForm && (
         <form onSubmit={publish} className="mt-5 grid gap-3.5 border-t border-[#e0dcd4] pt-4 text-xs sm:grid-cols-2 dark:border-[#34312e]">
+          <div className="lg-well rounded-xl p-4 sm:col-span-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-[#eb5e28]" aria-hidden="true" />
+                <span className="font-display text-xs font-semibold text-[#000000] dark:text-[#e4e4e4]">
+                  {tr('Confidential Problem Twin (AI Sanitizer)', 'गोपनीय प्रॉब्लम ट्विन (AI सैनिटाइज़र)')}
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={generatingTwin || rawConfidential.trim().length < 15}
+                onClick={handleGenerateTwin}
+                className="lg-pill-dark inline-flex h-8 items-center gap-1.5 px-3.5 text-[11px] font-semibold disabled:opacity-50"
+              >
+                <Sparkles className="h-3 w-3" aria-hidden="true" />
+                <span>{generatingTwin ? tr('Sanitizing…', 'तैयार हो रहा है…') : tr('Sanitize & Generate Twin', 'गोपनीय डेटा हटाएँ व ट्विन बनाएँ')}</span>
+              </button>
+            </div>
+            <p className="mt-1 text-[11px] text-[#575757] dark:text-[#8f8f8f]">
+              {tr(
+                'Paste an internal production bug below; company URLs, emails, and listed proprietary terms are scrubbed into a safe equivalent task for your approval.',
+                'आंतरिक समस्या यहाँ पेस्ट करें; कंपनी के नाम, ईमेल और URL हटाकर एक सुरक्षित समकक्ष टास्क ड्राफ्ट तैयार होगा।'
+              )}
+            </p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-3">
+              <textarea
+                rows={2}
+                value={rawConfidential}
+                onChange={(e) => setRawConfidential(e.target.value)}
+                placeholder={tr('e.g. AcmePay internal ledger https://internal.acmepay.dev failed when negative invoice line items arrived...', 'उदा. आंतरिक बिलिंग सेवा में नेगेटिव मान आने पर त्रुटि...')}
+                className={`${inputClass} sm:col-span-2`}
+              />
+              <input
+                type="text"
+                value={companyTerms}
+                onChange={(e) => setCompanyTerms(e.target.value)}
+                placeholder={tr('Confidential terms (comma separated)', 'गोपनीय शब्द (कॉमा से अलग)')}
+                className={inputClass}
+              />
+            </div>
+            {twinNotice && (
+              <p role="status" className="mt-2 text-[11px] font-medium text-[#15803d] dark:text-[#86efac]">
+                {twinNotice}
+              </p>
+            )}
+          </div>
+
           <div>
             <label className="block font-medium text-[#403d39] dark:text-[#ccc5b9]">
               {tr('Task ID (slug)', 'टास्क ID (स्लग)')}
             </label>
-            <input className={inputClass} name="id" required pattern="[a-z0-9-]{3,64}" placeholder="task-arrays-004" />
+            <input className={inputClass} name="id" required pattern="[a-z0-9-]{3,64}" value={taskId} onChange={(e) => setTaskId(e.target.value)} placeholder="task-arrays-004" />
           </div>
           <div>
             <label className="block font-medium text-[#403d39] dark:text-[#ccc5b9]">
               {tr('Duration (minutes)', 'अवधि (मिनट)')}
             </label>
-            <input className={inputClass} name="duration" type="number" min={5} max={180} defaultValue={25} required />
+            <input className={inputClass} name="duration" type="number" min={5} max={180} value={duration} onChange={(e) => setDuration(Number(e.target.value) || 25)} required />
           </div>
           <div>
             <label className="block font-medium text-[#403d39] dark:text-[#ccc5b9]">
               {tr('Assessment Title', 'असेसमेंट शीर्षक')}
             </label>
-            <input className={inputClass} name="title" required minLength={3} placeholder="Double Input Pipeline" />
+            <input className={inputClass} name="title" required minLength={3} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Double Input Pipeline" />
           </div>
           <div>
             <label className="block font-medium text-[#403d39] dark:text-[#ccc5b9]">
               {tr('Target Role', 'लक्षित भूमिका')}
             </label>
-            <input className={inputClass} name="role" required minLength={2} placeholder="Backend Engineer Intern" />
+            <input className={inputClass} name="role" required minLength={2} value={targetRole} onChange={(e) => setTargetRole(e.target.value)} placeholder="Backend Engineer Intern" />
           </div>
           <div className="sm:col-span-2">
             <label className="block font-medium text-[#403d39] dark:text-[#ccc5b9]">
               {tr('Problem Statement', 'समस्या विवरण')}
             </label>
-            <textarea className={inputClass} name="summary" rows={2} required minLength={10} placeholder="Read stdin input and print the required output cleanly." />
+            <textarea className={inputClass} name="summary" rows={2} required minLength={10} value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="Read stdin input and print the required output cleanly." />
           </div>
           <div>
             <label className="block font-medium text-[#403d39] dark:text-[#ccc5b9]">
@@ -202,7 +296,7 @@ export default function TaskPublisher() {
               {tr('Cancel', 'रद्द करें')}
             </button>
             <button type="submit" disabled={pending} className="lg-pill-primary h-9 px-5 text-xs font-semibold disabled:opacity-60">
-              {pending ? tr('Publishing…', 'प्रकाशित हो रहा है…') : tr('Publish Assessment', 'असेसमेंट प्रकाशित करें')}
+              {pending ? tr('Publishing…', 'प्रकाशित हो रहा है…') : tr('Approve & Publish Assessment', 'स्वीकृत करें और प्रकाशित करें')}
             </button>
           </div>
         </form>
