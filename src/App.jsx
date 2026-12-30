@@ -23,7 +23,7 @@ import Dashboard from './pages/recruiter/Dashboard';
 import Comparison from './pages/recruiter/Comparison';
 import RevealGate from './pages/recruiter/RevealGate';
 
-function LandingTopBar({ isOnline }) {
+function LandingTopBar() {
   const { t } = useI18n();
   const { session } = useAuth();
   const { pathname } = useLocation();
@@ -38,15 +38,6 @@ function LandingTopBar({ isOnline }) {
         </Link>
 
         <div className="flex items-center gap-2">
-          <span
-            title={isOnline ? t.status.online : t.status.offline}
-            aria-live="polite"
-            className={`hidden h-8 items-center gap-2 px-3 text-xs font-medium whitespace-nowrap sm:inline-flex ${isOnline ? 'lg-pill' : 'lg-pill-amber'}`}
-          >
-            <span className={`h-1.5 w-1.5 rounded-full ${isOnline ? 'bg-[#eb5e28]' : 'bg-[#ca4713] dark:bg-[#ef7f53]'}`} aria-hidden="true" />
-            <span>{isOnline ? t.status.online : t.status.savedLocal}</span>
-          </span>
-
           <Link to="/verify" className="lg-pill hidden h-8 items-center px-3 text-xs font-medium sm:inline-flex">{t.shell.navItems.verify}</Link>
 
           <LangToggle />
@@ -136,7 +127,7 @@ function AppLayout() {
   if (isLanding || isAuthPage) {
     return (
       <div className="lg-backdrop flex min-h-screen flex-col text-[#252422] dark:text-[#fffcf2]">
-        <LandingTopBar isOnline={isOnline} />
+        <LandingTopBar />
         <OfflineBanner isOnline={isOnline} />
         <main className="flex-1">
           {isLanding ? (
@@ -153,7 +144,7 @@ function AppLayout() {
     <div className="vercel-canvas flex min-h-screen text-[#252422] dark:text-[#fffcf2]">
       <Sidebar open={sidebarOpen} collapsed={sidebarCollapsed} onClose={() => setSidebarOpen(false)} isOnline={isOnline} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <Navbar sidebarOpen={sidebarOpen} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={handleToggleSidebar} isOnline={isOnline} />
+        <Navbar sidebarOpen={sidebarOpen} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={handleToggleSidebar} />
         <OfflineBanner isOnline={isOnline} />
         <main className="flex-1">
           <Routes>

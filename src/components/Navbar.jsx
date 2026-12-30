@@ -7,7 +7,7 @@ import ThemeToggle from './ThemeToggle';
 import { BrandMark } from './BrandLogo';
 import { ROUTE_TITLES } from './Sidebar';
 
-export default function Navbar({ sidebarOpen, sidebarCollapsed, onToggleSidebar, isOnline }) {
+export default function Navbar({ sidebarOpen, sidebarCollapsed, onToggleSidebar }) {
   const { t } = useI18n();
   const { session } = useAuth();
   const { pathname } = useLocation();
@@ -47,15 +47,6 @@ export default function Navbar({ sidebarOpen, sidebarCollapsed, onToggleSidebar,
       </div>
 
       <div className="flex items-center gap-2">
-        <span
-          title={isOnline ? t.status.online : t.status.offline}
-          aria-live="polite"
-          className={`hidden h-8 items-center gap-2 px-3 text-xs font-medium whitespace-nowrap sm:inline-flex ${isOnline ? 'lg-pill' : 'lg-pill-amber'}`}
-        >
-          <span className={`h-1.5 w-1.5 rounded-full ${isOnline ? 'bg-[#eb5e28]' : 'bg-[#ca4713] dark:bg-[#ef7f53]'}`} aria-hidden="true" />
-          <span>{isOnline ? t.status.online : t.status.savedLocal}</span>
-        </span>
-
         <LangToggle />
 
         <ThemeToggle />
