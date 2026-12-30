@@ -4,8 +4,7 @@ import {
   ArrowRight,
   Check,
   ShieldCheck,
-  ClipboardCheck,
-  Lock,
+  Code2,
   Database,
   KeyRound,
   Mic,
@@ -148,7 +147,7 @@ export default function Landing() {
         <section aria-label="Platform highlights" className="relative z-10 mx-auto w-full max-w-6xl px-4 pb-20 pt-6 sm:px-6 sm:pb-24" onMouseLeave={() => setHoveredCard(null)}>
           <div className="flex flex-col items-stretch gap-5 md:flex-row md:items-stretch md:justify-center md:gap-0">
             <div className="bc-deck-slot order-2 md:relative md:order-1 md:w-[32%] md:-mr-4" style={getSlotStyle('left')} onMouseEnter={() => setHoveredCard('left')} onFocus={() => setHoveredCard('left')} onBlur={() => setHoveredCard(null)}>
-              <DeckCard to="/reviewer/console" Icon={ClipboardCheck} moduleLabel={left.moduleLabel} badgeText={left.tag} accent="sky" title={left.title} subtitle={left.subtitle} pills={left.pills} action={left.action}>
+              <DeckCard to="/candidate/workspace" Icon={Code2} moduleLabel={left.moduleLabel} badgeText={left.tag} accent="sky" title={left.title} subtitle={left.subtitle} pills={left.pills} action={left.action}>
                 <ComparisonSlot fromLabel={left.fromLabel} fromValue={left.fromValue} toLabel={left.toLabel} toValue={left.toValue} />
               </DeckCard>
             </div>
@@ -179,7 +178,7 @@ export default function Landing() {
             </div>
 
             <div className="bc-deck-slot order-3 md:relative md:order-3 md:w-[32%] md:-ml-4" style={getSlotStyle('right')} onMouseEnter={() => setHoveredCard('right')} onFocus={() => setHoveredCard('right')} onBlur={() => setHoveredCard(null)}>
-              <DeckCard to="/recruiter/comparison" Icon={Lock} moduleLabel={right.moduleLabel} badgeText={right.tag} accent="amber" title={right.title} subtitle={right.subtitle} pills={right.pills} action={right.action}>
+              <DeckCard to="/candidate/proof-card" Icon={KeyRound} moduleLabel={right.moduleLabel} badgeText={right.tag} accent="amber" title={right.title} subtitle={right.subtitle} pills={right.pills} action={right.action}>
                 <ComparisonSlot fromLabel={right.fromLabel} fromValue={right.fromValue} toLabel={right.toLabel} toValue={right.toValue} />
               </DeckCard>
             </div>
