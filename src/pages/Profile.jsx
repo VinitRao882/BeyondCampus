@@ -775,7 +775,7 @@ export default function Profile() {
                   id="pf-handle"
                   name="handle"
                   type="text"
-                  pattern="[a-zA-Z0-9_-]{3,24}"
+                  pattern="[a-zA-Z0-9_\-]{3,24}"
                   value={draft.handle}
                   onChange={(e) => updateField('handle', e.target.value)}
                   onBlur={() => setTouched((p) => ({ ...p, handle: true }))}
