@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation, Link } from 'react-router-dom';
 import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ToastProvider } from './context/ToastContext';
 import { BeyondCampusProvider } from './hooks/useBeyondCampusState';
 import { I18nProvider, useI18n } from './hooks/useI18n';
 import Sidebar from './components/Sidebar';
@@ -238,11 +239,13 @@ export default function App() {
     <ThemeProvider>
       <AuthProvider>
         <I18nProvider>
-          <BeyondCampusProvider>
-            <BrowserRouter>
-              <AppLayout />
-            </BrowserRouter>
-          </BeyondCampusProvider>
+          <ToastProvider>
+            <BeyondCampusProvider>
+              <BrowserRouter>
+                <AppLayout />
+              </BrowserRouter>
+            </BeyondCampusProvider>
+          </ToastProvider>
         </I18nProvider>
       </AuthProvider>
     </ThemeProvider>

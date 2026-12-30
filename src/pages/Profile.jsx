@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { useToast } from '../context/ToastContext';
 import { useI18n } from '../hooks/useI18n';
 import { useBeyondCampus } from '../hooks/useBeyondCampusState';
 import ProfileAvatar, {
@@ -65,6 +66,7 @@ function SwitchRow({ id, title, desc, checked, onChange }) {
 export default function Profile() {
   const { session, profile, profileCompletion, isSupabaseAuth, updateProfile, resetProfile, signOut } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const toast = useToast();
   const { lang, setLang, t } = useI18n();
   const { candidates, liveSession, shortlistCutoff } = useBeyondCampus();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -238,6 +240,7 @@ export default function Profile() {
     setDraft((prev) => ({ ...prev, notifications: nextNotifications }));
     await updateProfile({ notifications: nextNotifications });
     setStatusMsg(t.profile.savedToast);
+    toast.success(t.toasts.prefUpdatedTitle, t.profile.savedToast);
   };
 
   const handleAvatarUpload = async (event) => {
@@ -251,7 +254,9 @@ export default function Profile() {
       setDraft((prev) => ({ ...prev, avatarDataUrl: dataUrl }));
       setStatusMsg('');
     } catch (err) {
-      setUploadError(err.message || t.profile.errUpload);
+      const msg = err.message || t.profile.errUpload;
+      setUploadError(msg);
+      toast.error(t.toasts.uploadFailedTitle, msg);
     } finally {
       setUploading(false);
     }
@@ -290,6 +295,7 @@ export default function Profile() {
     const firstErrorKey = ['fullName', 'handle', 'github', 'linkedin', 'website'].find((k) => errors[k]);
     if (firstErrorKey) {
       setErrorMsg(t.profile.errFixFields);
+      toast.error(t.toasts.checkFieldsTitle, t.profile.errFixFields);
       const refMap = { fullName: nameRef, handle: handleRef, github: githubRef, linkedin: linkedinRef, website: websiteRef };
       refMap[firstErrorKey]?.current?.focus();
       return;
@@ -305,8 +311,11 @@ export default function Profile() {
         location: (draft.location || '').trim(),
       });
       setStatusMsg(t.profile.savedToast);
+      toast.success(t.toasts.profileSavedTitle, t.toasts.profileSavedMsg);
     } catch (err) {
-      setErrorMsg(err?.message || t.profile.errSave);
+      const msg = err?.message || t.profile.errSave;
+      setErrorMsg(msg);
+      toast.error(t.toasts.saveFailedTitle, msg);
     } finally {
       setSaving(false);
     }
@@ -336,6 +345,7 @@ export default function Profile() {
     a.click();
     URL.revokeObjectURL(url);
     setStatusMsg(t.profile.exportedToast);
+    toast.success(t.toasts.profileExportedTitle, t.toasts.profileExportedMsg);
   };
 
   const handleConfirmReset = () => {
@@ -343,11 +353,13 @@ export default function Profile() {
     if (fresh) setDraft(fresh);
     setTouched({});
     setStatusMsg(t.profile.resetToast);
+    toast.info(t.toasts.profileResetTitle, t.toasts.profileResetMsg);
     resetDialogRef.current?.close();
   };
 
   const handleSignOut = async () => {
     await signOut();
+    toast.info(t.toasts.signedOutTitle, t.toasts.signedOutMsg);
     navigate('/');
   };
 

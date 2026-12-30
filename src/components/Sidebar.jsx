@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../hooks/useI18n';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import BrandLogo from './BrandLogo';
 import ProfileAvatar from './ProfileAvatar';
 
@@ -65,6 +66,7 @@ export const ROUTE_TITLES = {
 export default function Sidebar({ open, collapsed = false, onClose, isOnline }) {
   const { t } = useI18n();
   const { session, profile, signOut } = useAuth();
+  const toast = useToast();
   const { pathname } = useLocation();
   const [query, setQuery] = useState('');
   const searchRef = useRef(null);
@@ -192,7 +194,16 @@ export default function Sidebar({ open, collapsed = false, onClose, isOnline }) 
                 </p>
               </div>
             </Link>
-            <button type="button" onClick={signOut} title={t.shell.signOut} aria-label={t.shell.signOut} className="lg-pill inline-flex h-7 w-7 shrink-0 items-center justify-center">
+            <button
+              type="button"
+              onClick={async () => {
+                await signOut();
+                toast.info(t.toasts.signedOutTitle, t.toasts.signedOutMsg);
+              }}
+              title={t.shell.signOut}
+              aria-label={t.shell.signOut}
+              className="lg-pill inline-flex h-7 w-7 shrink-0 items-center justify-center"
+            >
               <LogOut className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
             </button>
           </div>

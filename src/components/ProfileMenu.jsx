@@ -16,12 +16,14 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { useToast } from '../context/ToastContext';
 import { useI18n } from '../hooks/useI18n';
 import ProfileAvatar from './ProfileAvatar';
 
 export default function ProfileMenu({ compact = false }) {
   const { session, profile, profileCompletion, signOut } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const toast = useToast();
   const { lang, toggleLang, t } = useI18n();
   const navigate = useNavigate();
   const rawId = useId();
@@ -141,6 +143,7 @@ export default function ProfileMenu({ compact = false }) {
   const handleSignOut = async () => {
     closeMenu();
     await signOut();
+    toast.info(t.toasts.signedOutTitle, t.toasts.signedOutMsg);
     navigate('/');
   };
 

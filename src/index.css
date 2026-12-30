@@ -745,3 +745,61 @@ html.dark .bc-field-input:is(:user-invalid, .user-invalid-fallback) {
 .bc-field-input:is(:user-invalid, .user-invalid-fallback) + .bc-field-error {
   display: flex;
 }
+
+/* ============================================================
+   Toast Pop-up Notification Cards
+   ============================================================ */
+
+@keyframes bc-toast-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes bc-toast-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(16px, 0, 0) scale(0.97);
+  }
+}
+
+@keyframes bc-toast-shrink {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.bc-toast-enter {
+  animation: bc-toast-in 210ms var(--ease-ui) both;
+}
+
+.bc-toast-exit {
+  animation: bc-toast-out 160ms var(--ease-ui) forwards;
+}
+
+.bc-toast-progress {
+  transform-origin: left center;
+  animation-name: bc-toast-shrink;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bc-toast-enter,
+  .bc-toast-exit,
+  .bc-toast-progress {
+    animation: none !important;
+  }
+}
