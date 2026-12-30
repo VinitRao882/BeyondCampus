@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     )
 
     app_env: str = "development"
+    brand_name: str = "BeyondCampus"
+    proof_issuer: str = "skillproof.beyondcampus.local"
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     supabase_url: str = ""
     supabase_anon_key: str = ""

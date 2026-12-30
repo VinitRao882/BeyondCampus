@@ -92,8 +92,29 @@ export default function RevealGate() {
                     <span className="text-[13px] text-[#464646] dark:text-[#a7a7a7]">{showIdentity ? l(identity.realName) : rc.identityLockedBracket}</span>
                   </div>
                   <p className="mt-1 text-xs text-[#575757] dark:text-[#7a7a7a]">
-                    {showIdentity ? `${l(identity.college)} · ${l(identity.collegeTier)} · ${rc.cgpaLabel} ${identity.cgpa}` : rc.collegeSealed}
+                    {showIdentity
+                      ? `${l(identity.college)} · ${l(identity.collegeTier)}${identity.graduationYear ? ` (${identity.graduationYear})` : ''} · ${rc.cgpaLabel} ${identity.cgpa}${identity.city ? ` · ${identity.city}` : ''}`
+                      : rc.collegeSealed}
                   </p>
+                  {showIdentity && Array.isArray(identity.skills) && identity.skills.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      {identity.skills.slice(0, 6).map((sk) => (
+                        <span key={sk} className="lg-well rounded-full px-2 py-0.5 text-[10px] font-medium text-[#403d39] dark:text-[#ccc5b9]">
+                          {sk}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {showIdentity && typeof identity.portfolioUrl === 'string' && /^https?:\/\//i.test(identity.portfolioUrl) && (
+                    <a
+                      href={identity.portfolioUrl}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                      className="mt-1 inline-block text-[11px] font-medium text-[#eb5e28] hover:underline dark:text-[#ef7f53]"
+                    >
+                      {identity.portfolioUrl}
+                    </a>
+                  )}
                 </div>
                 <div className="flex items-center gap-3">
                   <EvidenceBadge status={c.evidenceStatus} />

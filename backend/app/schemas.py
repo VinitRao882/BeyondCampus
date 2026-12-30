@@ -122,6 +122,17 @@ class UserRoleUpdateRequest(BaseModel):
     role: Literal["candidate", "reviewer", "recruiter"]
 
 
+class CandidateProfileRequest(BaseModel):
+    fullName: str = Field(default="", max_length=120)
+    college: str = Field(default="", max_length=160)
+    degree: str = Field(default="", max_length=120)
+    graduationYear: str = Field(default="", max_length=16)
+    cgpa: str = Field(default="", max_length=24)
+    city: str = Field(default="", max_length=80)
+    skills: list[str] = Field(default_factory=list, max_length=20)
+    portfolioUrl: str = Field(default="", max_length=300)
+
+
 class HealthOut(BaseModel):
     status: str
     store: Literal["supabase", "sqlite-local"]

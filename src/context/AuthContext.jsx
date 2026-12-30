@@ -244,18 +244,30 @@ export function AuthProvider({ children }) {
       }
       if (data?.session) {
         const hydrated = await hydrateSupabaseSession(data.session);
-        if (!hydrated || hydrated.role !== normalizeRole(role)) {
+        if (!hydrated) {
           await supabase.auth.signOut().catch(() => {});
           setSession(null);
           return {
             session: null,
             error: {
-              message: 'Could not verify this account for the selected role. Choose the registered role and try again.',
+              message: 'Could not verify account role from profiles. Contact an admin.',
             },
           };
         }
+        const requested = normalizeRole(role);
+        if (hydrated.role === 'candidate' && requested !== 'candidate') {
+          await supabase.auth.signOut().catch(() => {});
+          setSession(null);
+          return {
+            session: null,
+            error: {
+              message: 'This account is registered as Candidate and cannot access Recruiter or Admin.',
+            },
+          };
+        }
+        return { session: data.session, role: hydrated.role, error: null };
       }
-      return { session: data?.session || null, error: null };
+      return { session: data?.session || null, role: normalizeRole(role), error: null };
     },
     [useSupabase, signInDemo, hydrateSupabaseSession]
   );

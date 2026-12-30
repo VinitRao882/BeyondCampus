@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { useI18n } from '../hooks/useI18n';
+import { BRAND } from '../config/brand';
 
 /**
  * Monochrome binoculars BeyondCampus mark using only the supplied palette.
@@ -89,11 +90,23 @@ export default function BrandLogo({
   };
   const s = sizes[size] || sizes.md;
 
-  if (iconOnly) return <BrandMark className={`${s.mark} ${className}`} />;
+  if (iconOnly) {
+    return BRAND.logoUrl ? (
+      <img src={BRAND.logoUrl} alt={BRAND.name} className={`${s.mark} object-contain ${className}`} />
+    ) : (
+      <BrandMark className={`${s.mark} ${className}`} />
+    );
+  }
+
+  const displayTagline = BRAND.tagline || t.tagline;
 
   return (
     <span className={`inline-flex items-center ${s.gap} ${className}`}>
-      <BrandMark className={s.mark} />
+      {BRAND.logoUrl ? (
+        <img src={BRAND.logoUrl} alt={BRAND.name} className={`${s.mark} object-contain`} />
+      ) : (
+        <BrandMark className={s.mark} />
+      )}
       {showDivider && (
         <span
           aria-hidden="true"
@@ -102,12 +115,12 @@ export default function BrandLogo({
       )}
       <span className="flex flex-col leading-none">
         <span className={`${s.word} font-display font-bold tracking-[-0.03em] whitespace-nowrap`}>
-          <span className="text-[#000000] dark:text-[#e4e4e4]">Beyond</span>
-          <span className="text-[#575757] dark:text-[#8f8f8f]">Campus</span>
+          <span className="text-[#000000] dark:text-[#e4e4e4]">{BRAND.prefix}</span>
+          {BRAND.suffix && <span className="text-[#575757] dark:text-[#8f8f8f]">{BRAND.suffix}</span>}
         </span>
-        {showTagline && (
+        {showTagline && displayTagline && (
           <span className={`${s.tag} mt-1 font-medium text-[#464646] dark:text-[#7a7a7a]`}>
-            {t.tagline}.
+            {displayTagline}
           </span>
         )}
       </span>

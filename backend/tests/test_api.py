@@ -566,3 +566,62 @@ def test_judge0_http_transport_polls_and_disables_network(monkeypatch):
     cfg = Settings(_env_file=None, judge0_base_url="https://judge.invalid", judge0_auth_token="synthetic-token")
     assert remote_runner.execute_remote("print(int(input())*2)", "2", cfg) == (3, "4")
     assert len(requests) == 3
+
+
+def test_candidate_profile_stays_sealed_until_reveal_gate(tmp_path: Path):
+    from app import auth
+    from app.auth import AuthUser
+
+    cfg = Settings(
+        _env_file=None,
+        sqlite_path=str(tmp_path / "profile.db"),
+        auth_required=True,
+        allow_local_python_exec=True,
+        supabase_url="https://synthetic.invalid",
+        supabase_anon_key="synthetic",
+    )
+    app = create_app(cfg, LocalSqliteStore(cfg.sqlite_path))
+    orig = auth._verify_supabase_jwt
+    users = {
+        "cand": AuthUser("uid-cand-p1", "p1@example.test", "candidate"),
+        "rec": AuthUser("uid-rec-p1", "r1@example.test", "recruiter"),
+    }
+    try:
+        auth._verify_supabase_jwt = lambda tok, _cfg: users[tok]
+        client = TestClient(app)
+        hc = {"Authorization": "Bearer cand"}
+        hr = {"Authorization": "Bearer rec"}
+
+        saved = client.put(
+            "/api/v1/candidate/profile",
+            headers=hc,
+            json={
+                "fullName": "Priya Sharma",
+                "college": "MCOE Pune",
+                "degree": "B.E. Computer Engineering",
+                "graduationYear": "2027",
+                "cgpa": "9.1",
+                "city": "Pune",
+                "skills": ["Python", "FastAPI"],
+                "portfolioUrl": "https://github.com/priya-dev",
+            },
+        )
+        assert saved.status_code == 200
+        assert client.get("/api/v1/candidate/profile", headers=hc).json()["cgpa"] == "9.1"
+        assert client.get("/api/v1/candidate/profile", headers=hr).status_code == 403
+
+        sub = client.post("/api/v1/submissions/run", headers=hc, json={"code": FIXED_CODE}).json()
+        viva = client.post("/api/v1/viva/submit", headers=hc, json={"submissionId": sub["submissionId"], "answers": {"vq-1": "KeyError 404"}}).json()
+        pub = client.post("/api/v1/candidates/publish-live", headers=hc, json={"submissionId": sub["submissionId"]})
+        assert pub.status_code == 200 and pub.json()["identity"] is None
+
+        assert client.post("/api/v1/recruiter/lock-scores", headers=hr).status_code == 200
+        rev = client.post("/api/v1/recruiter/reveal", headers=hr, json={"reason": "Panel"}).json()
+        cand_row = next(c for c in rev["candidates"] if c["id"] == viva["claims"]["sub"])
+        assert cand_row["identity"]["realName"] == "Priya Sharma"
+        assert cand_row["identity"]["college"] == "MCOE Pune"
+        assert cand_row["identity"]["cgpa"] == "9.1"
+        assert cand_row["identity"]["skills"] == ["Python", "FastAPI"]
+    finally:
+        auth._verify_supabase_jwt = orig
+

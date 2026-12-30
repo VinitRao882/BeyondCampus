@@ -112,6 +112,11 @@ class LocalSqliteStore:
                     action text not null,
                     timestamp text not null
                 );
+                create table if not exists candidate_profiles (
+                    user_id text primary key,
+                    payload text not null,
+                    updated_at text not null
+                );
                 """
             )
 
@@ -378,6 +383,25 @@ class LocalSqliteStore:
             conn.execute("update reveal_state set identities_revealed = 0, revealed_at = null where id = 1")
             self._append_audit(conn, "Identities re-locked; scores remain locked", now)
         return self.get_reveal_state()
+
+    def get_candidate_profile(self, user_id: str) -> dict[str, Any]:
+        with self._connect() as conn:
+            row = conn.execute(
+                "select payload from candidate_profiles where user_id = ?",
+                (user_id,),
+            ).fetchone()
+        return json.loads(row["payload"]) if row else {}
+
+    def upsert_candidate_profile(self, user_id: str, profile: dict[str, Any]) -> dict[str, Any]:
+        now = _utc_now()
+        clean = deepcopy(profile)
+        clean["updatedAt"] = now
+        with self._connect() as conn:
+            conn.execute(
+                "insert or replace into candidate_profiles (user_id, payload, updated_at) values (?, ?, ?)",
+                (user_id, json.dumps(clean), now),
+            )
+        return clean
 
     def reset_demo(self) -> None:
         with self._connect() as conn:
@@ -793,6 +817,34 @@ class SupabaseStore:
             {"id": f"aud-{uuid4().hex[:8]}", "action": f"Admin set user {user_id[:8]} role -> {role}"}
         ).execute()
         return res.data[0]
+
+    def get_candidate_profile(self, user_id: str) -> dict[str, Any]:
+        res = (
+            self.client.table("profiles")
+            .select("profile_details")
+            .eq("id", user_id)
+            .maybe_single()
+            .execute()
+        )
+        data = res.data if res else None
+        details = (data or {}).get("profile_details")
+        return details if isinstance(details, dict) else {}
+
+    def upsert_candidate_profile(self, user_id: str, profile: dict[str, Any]) -> dict[str, Any]:
+        clean = deepcopy(profile)
+        clean["updatedAt"] = _utc_now()
+        res = (
+            self.client.table("profiles")
+            .update({"profile_details": clean, "updated_at": clean["updatedAt"]})
+            .eq("id", user_id)
+            .execute()
+        )
+        if not res.data:
+            self.client.table("profiles").upsert(
+                {"id": user_id, "role": "candidate", "profile_details": clean},
+                on_conflict="id",
+            ).execute()
+        return clean
 
     def reset_demo(self) -> None:
         self.client.table("audit_log").delete().neq("id", "").execute()

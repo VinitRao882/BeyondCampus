@@ -698,3 +698,31 @@ export async function updateUserRoleApi(userId, role) {
   if (USE_MOCK_API) throw new Error('Role provisioning requires the live backend.');
   return requestJson('/admin/users/role', { method: 'POST', body: JSON.stringify({ userId, role }) });
 }
+
+const MOCK_PROFILE_PREFIX = 'bc_candidate_profile_v1:';
+
+export async function fetchCandidateProfileApi(profileKey = 'local') {
+  if (USE_MOCK_API) {
+    try {
+      const raw = localStorage.getItem(MOCK_PROFILE_PREFIX + profileKey);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  }
+  return requestJson('/candidate/profile');
+}
+
+export async function saveCandidateProfileApi(profile, profileKey = 'local') {
+  if (USE_MOCK_API) {
+    const next = { ...profile, updatedAt: new Date().toISOString() };
+    try {
+      localStorage.setItem(MOCK_PROFILE_PREFIX + profileKey, JSON.stringify(next));
+    } catch {}
+    return next;
+  }
+  return requestJson('/candidate/profile', {
+    method: 'PUT',
+    body: JSON.stringify(profile),
+  });
+}

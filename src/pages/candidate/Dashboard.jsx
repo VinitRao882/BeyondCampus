@@ -1,0 +1,277 @@
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  EyeOff,
+  FileCode2,
+  FlaskConical,
+  Layers,
+  ShieldCheck,
+  UserCheck,
+  UserPlus,
+} from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
+import { useI18n } from '../../hooks/useI18n';
+import { fetchCandidateProfileApi, listTasks } from '../../services/api';
+
+const pickText = (field, lang) => (typeof field === 'string' ? field : field?.[lang] || field?.en || '');
+
+export default function CandidateDashboard() {
+  const { session } = useAuth();
+  const { lang } = useI18n();
+  const navigate = useNavigate();
+  const { liveSession, selectTask } = useBeyondCampus();
+  const tr = (en, hi) => (lang === 'hi' ? hi : en);
+
+  const [tasks, setTasks] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [profile, setProfile] = useState(null);
+
+  const profileKey = session?.userId || session?.email || session?.id || 'local';
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError('');
+    listTasks()
+      .then((list) => {
+        if (active && Array.isArray(list)) setTasks(list);
+      })
+      .catch((err) => {
+        if (active) setError(err.message || tr('Could not load assigned tasks.', 'असाइन किए गए टास्क लोड नहीं हो सके।'));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    fetchCandidateProfileApi(profileKey)
+      .then((data) => {
+        if (active) setProfile(data || {});
+      })
+      .catch(() => {
+        if (active) setProfile({});
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [profileKey, lang]);
+
+  const activeTaskId = liveSession.taskId || liveSession.testReport?.taskId || 'task-fastapi-001';
+  const profileComplete = Boolean(profile?.fullName?.trim() && profile?.college?.trim());
+
+  const getTaskStatus = (id) => {
+    if (liveSession.publishedToReview && liveSession.proofClaims?.taskId === id) {
+      return {
+        label: tr('Submitted to Review', 'समीक्षा के लिए सबमिट'),
+        tone: 'border-[#f39f7e] bg-[#fbdfd4] text-[#97350e] dark:border-[#97350e] dark:bg-[#321205] dark:text-[#f7bfa9]',
+        cta: tr('View Proof Card', 'प्रूफ़ कार्ड देखें'),
+        target: '/candidate/proof-card',
+      };
+    }
+    if (liveSession.proofToken && liveSession.proofClaims?.taskId === id) {
+      return {
+        label: tr('Credential Issued', 'प्रमाणपत्र जारी'),
+        tone: 'border-[#f39f7e] bg-[#fbdfd4] text-[#97350e] dark:border-[#97350e] dark:bg-[#321205] dark:text-[#f7bfa9]',
+        cta: tr('Open Proof Card', 'प्रूफ़ कार्ड खोलें'),
+        target: '/candidate/proof-card',
+      };
+    }
+    if (liveSession.testReport?.taskId === id) {
+      return {
+        label: tr(
+          `Tests ${liveSession.testReport.passedCount}/${liveSession.testReport.totalCount} · Viva Pending`,
+          `टेस्ट ${liveSession.testReport.passedCount}/${liveSession.testReport.totalCount} · वाइवा शेष`
+        ),
+        tone: 'border-[#ccc5b9] bg-[#eae8e3] text-[#403d39] dark:border-[#5c5852] dark:bg-[#272523] dark:text-[#dbd9d6]',
+        cta: tr('Continue Viva', 'वाइवा जारी रखें'),
+        target: '/candidate/viva',
+      };
+    }
+    return {
+      label: tr('Assigned · Ready', 'असाइन किया गया · तैयार'),
+      tone: 'border-[#e0dcd4] bg-[#f5f3f1] text-[#403d39] dark:border-[#34312e] dark:bg-[#161615] dark:text-[#ccc5b9]',
+      cta: tr('Start Assessment', 'असेसमेंट शुरू करें'),
+      target: '/candidate/task',
+    };
+  };
+
+  const handleOpenTask = (taskItem, targetRoute) => {
+    if (
+      taskItem.id !== activeTaskId &&
+      liveSession.testReport &&
+      liveSession.testReport.taskId !== taskItem.id &&
+      !window.confirm(
+        tr(
+          'Switching to another assessment starts a fresh workspace draft. Continue?',
+          'दूसरा असेसमेंट चुनने से नया वर्कस्पेस शुरू होगा। जारी रखें?'
+        )
+      )
+    ) {
+      return;
+    }
+    if (taskItem.id !== activeTaskId) {
+      selectTask(taskItem.id);
+    }
+    navigate(targetRoute);
+  };
+
+  return (
+    <div className="mx-auto max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#e4e4e4]">
+            {tr('Candidate Dashboard', 'उम्मीदवार डैशबोर्ड')}
+          </h1>
+          <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">
+            {tr(
+              'View assigned practical tasks, track your evaluation progress, and manage your sealed profile.',
+              'असाइन किए गए व्यावहारिक टास्क देखें, अपनी प्रगति ट्रैक करें और गोपनीय प्रोफ़ाइल प्रबंधित करें।'
+            )}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="lg-well font-mono-tabular inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[#252422] dark:text-[#fffcf2]">
+            <EyeOff className="h-3.5 w-3.5 text-[#eb5e28]" aria-hidden="true" />
+            <span>{session?.id || 'BC-104'}</span>
+          </span>
+          <Link to="/candidate/profile" className="lg-pill inline-flex h-8 items-center gap-1.5 px-3.5 text-xs font-medium">
+            {profileComplete ? <UserCheck className="h-3.5 w-3.5 text-[#eb5e28]" aria-hidden="true" /> : <UserPlus className="h-3.5 w-3.5 text-[#eb5e28]" aria-hidden="true" />}
+            <span>{profileComplete ? tr('My Profile', 'मेरी प्रोफ़ाइल') : tr('Complete Profile', 'प्रोफ़ाइल भरें')}</span>
+          </Link>
+        </div>
+      </div>
+
+      <section className="bc-enter mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="bc-dash-card rounded-xl p-5">
+          <p className="text-xs font-medium text-[#575757] dark:text-[#7a7a7a]">{tr('Assigned Assessments', 'असाइन किए गए टास्क')}</p>
+          <p className="font-display tabular-nums mt-2 text-[30px] font-semibold leading-none text-[#000000] dark:text-[#e4e4e4]">
+            {String(tasks.length).padStart(2, '0')}
+          </p>
+          <p className="mt-2 text-[11px] text-[#575757] dark:text-[#8f8f8f]">{tr('Available in your active cohort', 'आपके सक्रिय समूह में उपलब्ध')}</p>
+        </div>
+
+        <div className="bc-dash-card rounded-xl p-5">
+          <p className="text-xs font-medium text-[#575757] dark:text-[#7a7a7a]">{tr('Identity Vault', 'पहचान वॉल्ट')}</p>
+          <p className="font-display mt-2 text-[22px] font-semibold leading-tight text-[#000000] dark:text-[#e4e4e4]">
+            {profileComplete ? tr('Ready & Sealed', 'तैयार और गोपनीय') : tr('Action Needed', 'विवरण बाकी')}
+          </p>
+          <p className="mt-2 text-[11px] text-[#575757] dark:text-[#8f8f8f]">
+            {profileComplete
+              ? `${profile.fullName} · ${profile.college}`
+              : tr('Fill name, college, CGPA & skills', 'नाम, कॉलेज, CGPA व कौशल भरें')}
+          </p>
+        </div>
+
+        <div className="bc-dash-card rounded-xl p-5">
+          <p className="text-xs font-medium text-[#575757] dark:text-[#7a7a7a]">{tr('Credential Status', 'प्रमाणपत्र स्थिति')}</p>
+          <p className="font-display mt-2 text-[22px] font-semibold leading-tight text-[#000000] dark:text-[#e4e4e4]">
+            {liveSession.proofToken ? tr('Signed & Ready', 'जारी किया गया') : liveSession.testReport ? tr('Viva Pending', 'वाइवा लंबित') : tr('Not Started', 'शुरू नहीं हुआ')}
+          </p>
+          <p className="mt-2 text-[11px] text-[#575757] dark:text-[#8f8f8f]">
+            {liveSession.proofClaims ? `${tr('Rubric score', 'रुब्रिक स्कोर')}: ${liveSession.proofClaims.rubricScore}/100` : tr('70% code tests · 30% live defense', '70% कोड टेस्ट · 30% लाइव डिफ़ेंस')}
+          </p>
+        </div>
+      </section>
+
+      {!profileComplete && (
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#f39f7e] bg-[#fbdfd4]/45 px-4 py-3.5 text-xs dark:border-[#97350e] dark:bg-[#321205]/45">
+          <div className="flex items-center gap-2.5 text-[#652309] dark:text-[#f7bfa9]">
+            <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="font-medium">
+              {tr(
+                'Complete your Candidate Profile first so your education & portfolio are attached cleanly after the Reveal Gate unlocks.',
+                'पहले अपनी उम्मीदवार प्रोफ़ाइल भरें ताकि रिवील गेट खुलने पर आपकी शिक्षा और पोर्टफ़ोलियो सही दिखें।'
+              )}
+            </span>
+          </div>
+          <Link to="/candidate/profile" className="lg-pill-primary inline-flex h-8 shrink-0 items-center gap-1.5 px-3.5 text-xs font-semibold">
+            <span>{tr('Update Profile', 'प्रोफ़ाइल भरें')}</span>
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        </div>
+      )}
+
+      <section className="bc-enter bc-delay-1 mt-6">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="font-display text-base font-semibold text-[#000000] dark:text-[#e4e4e4]">
+            {tr('Your Assigned Assessments', 'आपके असाइन किए गए असेसमेंट')}
+          </h2>
+          <span className="font-mono-tabular text-xs text-[#575757] dark:text-[#7a7a7a]">
+            {loading ? tr('Loading…', 'लोड हो रहा है…') : `${tasks.length} ${tr('tasks', 'टास्क')}`}
+          </span>
+        </div>
+
+        {error && (
+          <p role="alert" className="mb-4 rounded-xl border border-dashed border-[#ca4713] bg-[#fbdfd4]/70 px-4 py-3 text-xs font-medium text-[#652309] dark:border-[#ef7f53] dark:bg-[#321205] dark:text-[#f7bfa9]">
+            {error}
+          </p>
+        )}
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {tasks.map((item) => {
+            const st = getTaskStatus(item.id);
+            const isCurrent = item.id === activeTaskId;
+            return (
+              <article
+                key={item.id}
+                className={`lg-card flex flex-col justify-between rounded-2xl p-5 transition-colors ${
+                  isCurrent ? 'border-[#eb5e28] dark:border-[#ef7f53]' : ''
+                }`}
+              >
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${st.tone}`}>
+                      <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                      <span>{st.label}</span>
+                    </span>
+                    <span className="font-mono-tabular text-[11px] text-[#575757] dark:text-[#7a7a7a]">{item.id}</span>
+                  </div>
+
+                  <h3 className="font-display mt-3.5 text-lg font-semibold leading-snug text-[#000000] dark:text-[#e4e4e4]">
+                    {pickText(item.title, lang)}
+                  </h3>
+                  <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[#464646] dark:text-[#a7a7a7]">
+                    {pickText(item.summary, lang)}
+                  </p>
+
+                  <div className="mt-4 space-y-2 border-t border-[#e0dcd4] pt-3 text-xs dark:border-[#34312e]">
+                    <div className="flex items-center gap-2 text-[#464646] dark:text-[#a7a7a7]">
+                      <Layers className="h-3.5 w-3.5 shrink-0 text-[#eb5e28]" aria-hidden="true" />
+                      <span className="truncate">{pickText(item.role, lang)}</span>
+                    </div>
+                    <div className="flex items-center gap-2 text-[#464646] dark:text-[#a7a7a7]">
+                      <Clock className="h-3.5 w-3.5 shrink-0 text-[#eb5e28]" aria-hidden="true" />
+                      <span>{item.durationMinutes} {tr('minutes', 'मिनट')}</span>
+                    </div>
+                    <div className="flex items-center gap-2 text-[#464646] dark:text-[#a7a7a7]">
+                      <FlaskConical className="h-3.5 w-3.5 shrink-0 text-[#eb5e28]" aria-hidden="true" />
+                      <span className="truncate">{(item.stack || []).join(' · ')}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-5 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleOpenTask(item, st.target)}
+                    className="lg-pill-primary inline-flex h-9 flex-1 items-center justify-center gap-1.5 px-4 text-xs font-semibold"
+                  >
+                    <FileCode2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{st.cta}</span>
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+    </div>
+  );
+}

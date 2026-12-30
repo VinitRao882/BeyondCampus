@@ -16,7 +16,7 @@ import { useI18n } from '../hooks/useI18n';
 import BrandLogo from '../components/BrandLogo';
 
 const ROLE_META = [
-  { id: 'candidate', Icon: Code2, redirect: '/candidate/task' },
+  { id: 'candidate', Icon: Code2, redirect: '/candidate/dashboard' },
   { id: 'reviewer', Icon: ClipboardCheck, redirect: '/reviewer/console', loginOnly: true },
   { id: 'recruiter', Icon: Users, redirect: '/recruiter/dashboard', loginOnly: true },
 ];
@@ -47,7 +47,7 @@ export default function Auth({ defaultMode = 'signup' }) {
     mode === 'signup' ? 'candidate' : ROLE_META.some((r) => r.id === initialRoleParam) ? initialRoleParam : inferredFromPath
   );
 
-  // Keep mode in sync if route (/login vs /signup) or ?mode= query param changes
+  // Keep mode & URL ?role= param in sync if route (/login vs /signup) or query changes
   useEffect(() => {
     const next =
       initialModeParam === 'signin' || initialModeParam === 'signup'
@@ -57,9 +57,11 @@ export default function Auth({ defaultMode = 'signup' }) {
     setError('');
     setInfo('');
     if (next === 'signup') {
-      setRole((prev) => (prev !== 'candidate' ? 'candidate' : prev));
+      setRole('candidate');
+    } else if (ROLE_META.some((r) => r.id === initialRoleParam)) {
+      setRole(initialRoleParam);
     }
-  }, [defaultMode, initialModeParam]);
+  }, [defaultMode, initialModeParam, initialRoleParam]);
 
   const switchMode = (nextMode) => {
     if (nextMode === mode) return;
@@ -97,15 +99,12 @@ export default function Auth({ defaultMode = 'signup' }) {
   const previewBlindId = useMemo(() => generateBlindId(email || fullName || 'beyondcampus'), [email, fullName]);
 
   const resolveDestination = (targetRole) => {
-    const fallback = ROLE_META.find((r) => r.id === targetRole)?.redirect || '/';
+    const normalized = targetRole === 'admin' ? 'reviewer' : targetRole;
+    const fallback = ROLE_META.find((r) => r.id === normalized)?.redirect || '/';
     if (!fromPath) return fallback;
-    const isCandidatePath = fromPath.startsWith('/candidate');
-    const isEvalPath =
-      fromPath.startsWith('/reviewer') ||
-      fromPath.startsWith('/admin') ||
-      fromPath.startsWith('/recruiter');
-    if (targetRole === 'candidate' && isCandidatePath) return fromPath;
-    if ((targetRole === 'reviewer' || targetRole === 'admin' || targetRole === 'recruiter') && isEvalPath) {
+    if (normalized === 'candidate' && fromPath.startsWith('/candidate')) return fromPath;
+    if (normalized === 'recruiter' && fromPath.startsWith('/recruiter')) return fromPath;
+    if (normalized === 'reviewer' && (fromPath.startsWith('/reviewer') || fromPath.startsWith('/admin'))) {
       return fromPath;
     }
     return fallback;
@@ -123,6 +122,7 @@ export default function Auth({ defaultMode = 'signup' }) {
 
     setSubmitting(true);
     try {
+      let targetRole = role;
       if (mode === 'signup') {
         const res = await signUp({ role, email: email.trim(), password, fullName: fullName.trim(), college: college.trim(), organization: organization.trim(), specialty });
         if (res?.error) { setError(res.error.message); return; }
@@ -133,8 +133,9 @@ export default function Auth({ defaultMode = 'signup' }) {
       } else {
         const res = await signIn({ role, email: email.trim(), password });
         if (res?.error) { setError(res.error.message); return; }
+        if (res?.role) targetRole = res.role;
       }
-      navigate(resolveDestination(role), { replace: true });
+      navigate(resolveDestination(targetRole), { replace: true });
     } finally {
       setSubmitting(false);
     }

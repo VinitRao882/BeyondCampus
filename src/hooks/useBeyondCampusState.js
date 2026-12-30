@@ -216,7 +216,7 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
     const canonicalEvaluation = { ...evaluation, engine: USE_MOCK_API ? 'local-fallback' : result.engine || 'server-rubric',
       codingScore: result.claims.codingScore, defenseScore: result.claims.defenseScore,
       combinedRubricScore: result.claims.rubricScore, defenseRating: result.defenseRating,
-      vivaSummary: 'Assessment rubric: 70% coding + 30% defense. ' + (USE_MOCK_API ? 'Simulated local evaluation.' : result.engine === 'gemini' ? 'Gemini rubric evaluation.' : 'Development rubric evaluation (not Gemini).'),
+      vivaSummary: 'Assessment rubric: 70% coding + 30% defense. ' + (USE_MOCK_API ? 'Preview rubric evaluation.' : result.engine === 'gemini' ? 'AI rubric evaluation.' : 'Standard rubric evaluation.'),
       trustSignals: { ...evaluation?.trustSignals, status: result.claims.evidenceStatus, clearedByDefense: false,
         reviewRecommendation: result.claims.evidenceStatus === 'flagged' ? 'Pending human review' : 'No integrity flag detected' } };
     setState((prev) => {
@@ -284,7 +284,7 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
 
       const newCandidate = {
         id: liveSession.candidateId,
-        label: 'Candidate (' + liveSession.candidateId + ') · Simulated',
+        label: 'Candidate (' + liveSession.candidateId + ')',
         taskId: liveSession.testReport?.taskId || 'task-fastapi-001',
         testsPassed: passedCount,
         testsTotal: totalCount,

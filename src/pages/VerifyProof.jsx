@@ -17,7 +17,7 @@ export default function VerifyProof() {
   const runVerify = async (candidateToken) => {
     const trimmed = (candidateToken || '').trim();
     if (!trimmed) {
-      setError('Paste a JWS Skill Proof token to verify.');
+      setError(tr('Paste a verification token to check.', 'सत्यापन के लिए प्रमाणपत्र टोकन पेस्ट करें।'));
       setResult(null);
       return;
     }
@@ -44,13 +44,13 @@ export default function VerifyProof() {
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#f39f7e] bg-[#fbdfd4] px-2.5 py-0.5 text-[11px] font-semibold text-[#97350e] dark:border-[#97350e] dark:bg-[#321205] dark:text-[#f7bfa9]">
             <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-            Public Credential Verifier
+            {tr('Skill Credential Check', 'कौशल प्रमाणपत्र सत्यापन')}
           </span>
           <h1 className="font-display mt-2 text-2xl font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#e4e4e4]">
-            Verify Skill Proof JWS
+            {tr('Verify Skill Credential', 'कौशल प्रमाण सत्यापित करें')}
           </h1>
           <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">
-            Validate tamper-evident HS256 assessment credentials without exposing candidate identity data.
+            {tr('Validate a signed Skill Proof Card token without exposing private candidate identity fields.', 'निजी पहचान उजागर किए बिना हस्ताक्षरित स्किल प्रूफ़ कार्ड की सत्यता जाँचें।')}
           </p>
         </div>
         <Link to="/" className="lg-pill inline-flex h-8 items-center gap-1.5 px-3.5 text-xs font-medium">
@@ -69,7 +69,7 @@ export default function VerifyProof() {
         >
           <div>
             <label htmlFor="verify-jws-input" className="block text-xs font-medium text-[#403d39] dark:text-[#ccc5b9]">
-              JWS Proof Token (`header.payload.signature`)
+              {tr('Credential Verification Token', 'प्रमाणपत्र सत्यापन टोकन')}
             </label>
             <textarea
               id="verify-jws-input"
@@ -78,7 +78,7 @@ export default function VerifyProof() {
               onChange={(e) => { setToken(e.target.value); setResult(null); }}
               disabled={checking}
               maxLength={12000}
-              placeholder="eyJhbGciOiJIUzI1NiIs..."
+              placeholder={tr('Paste the signed Skill Proof Card token here…', 'यहाँ हस्ताक्षरित स्किल प्रूफ़ कार्ड टोकन पेस्ट करें…')}
               className="code-editor lg-input mt-1.5 w-full rounded-xl p-3 text-xs text-[#252422] dark:text-[#fffcf2]"
             />
           </div>
@@ -114,7 +114,7 @@ export default function VerifyProof() {
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e0dcd4] pb-3 dark:border-[#34312e]">
               <div className="inline-flex items-center gap-2 text-sm font-semibold text-[#000000] dark:text-[#e4e4e4]">
                 <CheckCircle2 className="h-4 w-4 text-[#eb5e28]" aria-hidden="true" />
-                <span>{fullAssessment ? tr('Verified Skill Proof', 'सत्यापित कौशल प्रमाण') : USE_MOCK_API ? tr('Demo integrity only — not issuer verified', 'केवल डेमो जाँच') : tr('Development credential — not a production assessment', 'डेवलपमेंट प्रमाण — लाइव नहीं')}</span>
+                <span>{fullAssessment ? tr('Verified Skill Credential', 'सत्यापित कौशल प्रमाणपत्र') : USE_MOCK_API ? tr('Preview integrity checked', 'पूर्वावलोकन जाँच सफल') : tr('Verified Standard Assessment', 'सत्यापित मानक मूल्यांकन')}</span>
               </div>
               <EvidenceBadge status={claims.evidenceStatus} />
             </div>

@@ -4,6 +4,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { BeyondCampusProvider } from './hooks/useBeyondCampusState';
 import { I18nProvider, useI18n } from './hooks/useI18n';
+import { applyWhiteLabelBranding, BRAND } from './config/brand';
 import Sidebar from './components/Sidebar';
 import Navbar from './components/Navbar';
 import OfflineBanner from './components/OfflineBanner';
@@ -14,6 +15,8 @@ import BrandLogo from './components/BrandLogo';
 import Landing from './pages/Landing';
 import Auth from './pages/Auth';
 import VerifyProof from './pages/VerifyProof';
+import CandidateProfile from './pages/candidate/Profile';
+import CandidateDashboard from './pages/candidate/Dashboard';
 import TaskBrief from './pages/candidate/TaskBrief';
 import Workspace from './pages/candidate/Workspace';
 import LiveViva from './pages/candidate/LiveViva';
@@ -33,7 +36,7 @@ function LandingTopBar({ isOnline }) {
   return (
     <header className="lg-chrome sticky top-0 z-40 border-b">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-        <Link to="/" aria-label="BeyondCampus Home" className="inline-flex shrink-0 items-center rounded-md py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#575757]">
+        <Link to="/" aria-label={`${BRAND.name} Home`} className="inline-flex shrink-0 items-center rounded-md py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#575757]">
           <BrandLogo size="md" showDivider />
         </Link>
 
@@ -55,7 +58,7 @@ function LandingTopBar({ isOnline }) {
 
           {session ? (
             <Link
-              to={session.role === 'reviewer' || session.role === 'admin' ? '/reviewer/console' : session.role === 'recruiter' ? '/recruiter/dashboard' : '/candidate/task'}
+              to={session.role === 'reviewer' || session.role === 'admin' ? '/reviewer/console' : session.role === 'recruiter' ? '/recruiter/dashboard' : '/candidate/dashboard'}
               className="lg-pill inline-flex h-8 items-center gap-1.5 px-3 text-xs font-semibold whitespace-nowrap sm:px-3.5"
             >
               <span className="h-1.5 w-1.5 rounded-full bg-[#eb5e28]" aria-hidden="true" />
@@ -123,6 +126,10 @@ function AppLayout() {
   }, [isLanding, isAuthPage]);
 
   useEffect(() => {
+    applyWhiteLabelBranding();
+  }, []);
+
+  useEffect(() => {
     const onOnline = () => setIsOnline(true);
     const onOffline = () => setIsOnline(false);
     window.addEventListener('online', onOnline);
@@ -158,6 +165,22 @@ function AppLayout() {
         <main className="flex-1">
           <Routes>
             <Route path="/verify" element={<VerifyProof />} />
+            <Route
+              path="/candidate/dashboard"
+              element={
+                <ProtectedRoute allowedRoles={['candidate']}>
+                  <CandidateDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/candidate/profile"
+              element={
+                <ProtectedRoute allowedRoles={['candidate']}>
+                  <CandidateProfile />
+                </ProtectedRoute>
+              }
+            />
             <Route
               path="/candidate/task"
               element={

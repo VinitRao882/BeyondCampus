@@ -1,20 +1,32 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Clock, CheckCircle2, Database, Layers, FlaskConical } from 'lucide-react';
+import { ArrowRight, Clock, CheckCircle2, Database, Layers, FlaskConical, UserPlus } from 'lucide-react';
 import { set } from 'idb-keyval';
 import { useI18n } from '../../hooks/useI18n';
+import { useAuth } from '../../context/AuthContext';
 import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
-import { listTasks, fetchTaskBrief } from '../../services/api';
+import { listTasks, fetchTaskBrief, fetchCandidateProfileApi } from '../../services/api';
 import StepRail from '../../components/StepRail';
 
 export default function TaskBrief() {
   const { lang, t } = useI18n();
+  const { session } = useAuth();
   const { liveSession, selectTask } = useBeyondCampus();
   const taskId = liveSession.taskId || liveSession.testReport?.taskId || "task-fastapi-001";
   const [catalog, setCatalog] = useState([]);
   const [error, setError] = useState("");
   const [task, setTask] = useState(null);
   const [cached, setCached] = useState(false);
+  const [profileMissing, setProfileMissing] = useState(false);
+
+  useEffect(() => {
+    const key = session?.userId || session?.email || session?.id || 'local';
+    fetchCandidateProfileApi(key)
+      .then((prof) => {
+        setProfileMissing(!prof?.fullName?.trim() || !prof?.college?.trim());
+      })
+      .catch(() => {});
+  }, [session?.userId, session?.email, session?.id]);
 
   useEffect(() => {
     let active = true;
@@ -41,11 +53,42 @@ export default function TaskBrief() {
   return (
     <div className="mx-auto max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8">
       <StepRail current="task" />
-      {catalog.length > 1 && <label className="mb-4 block text-sm">Available tasks
-        <select className="lg-input ml-2 max-w-full rounded-lg p-2" value={taskId} onChange={e => {
-          if (!liveSession.testReport || window.confirm('Switching task starts a new assessment. Continue?')) selectTask(e.target.value);
-        }}>{catalog.map(item => <option key={item.id} value={item.id}>{item.title[lang] || item.title.en}</option>)}</select>
-      </label>}
+      {profileMissing && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#f39f7e] bg-[#fbdfd4]/45 px-4 py-3 text-xs dark:border-[#97350e] dark:bg-[#321205]/45">
+          <span className="font-medium text-[#652309] dark:text-[#f7bfa9]">
+            {lang === 'hi'
+              ? 'अपनी गोपनीय उम्मीदवार प्रोफ़ाइल (नाम, कॉलेज, CGPA, कौशल) अभी भरें ताकि रिवील गेट के बाद रिक्रूटर को पूरा विवरण दिखे।'
+              : 'Complete your Candidate Profile (name, college, CGPA, skills) — it stays sealed until Reveal Gate unlock.'}
+          </span>
+          <Link to="/candidate/profile" className="lg-pill-primary inline-flex h-8 shrink-0 items-center gap-1.5 px-3.5 text-xs font-semibold">
+            <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{lang === 'hi' ? 'प्रोफ़ाइल भरें' : 'Complete Profile'}</span>
+          </Link>
+        </div>
+      )}
+      {catalog.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <Link to="/candidate/dashboard" className="lg-pill inline-flex h-8 items-center gap-1.5 px-3.5 text-xs font-medium">
+            <span>{lang === 'hi' ? '← सभी असाइन किए गए टास्क' : '← All Assigned Assessments'}</span>
+          </Link>
+          {catalog.length > 1 && (
+            <label className="flex items-center gap-2 text-xs font-medium text-[#575757] dark:text-[#8f8f8f]">
+              <span>{lang === 'hi' ? 'टास्क बदलें:' : 'Switch task:'}</span>
+              <select
+                className="lg-input h-8 rounded-full px-3 text-xs font-medium text-[#252422] dark:text-[#fffcf2]"
+                value={taskId}
+                onChange={(e) => {
+                  if (!liveSession.testReport || window.confirm('Switching task starts a new assessment. Continue?')) selectTask(e.target.value);
+                }}
+              >
+                {catalog.map((item) => (
+                  <option key={item.id} value={item.id}>{item.title[lang] || item.title.en}</option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+      )}
       <section className="bc-enter lg-card rounded-xl p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">

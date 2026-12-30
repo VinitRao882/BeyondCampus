@@ -15,6 +15,7 @@ import {
   Fingerprint,
 } from 'lucide-react';
 import { useI18n } from '../hooks/useI18n';
+import { useAuth } from '../context/AuthContext';
 import DeckCard from '../components/DeckCard';
 import InteractiveGridBg from '../components/InteractiveGridBg';
 import Footer from '../components/Footer';
@@ -57,8 +58,13 @@ const PREVIEW_DOT_STYLES = {
 };
 
 export default function Landing() {
-  const { t } = useI18n();
-  const { left, center, right } = t.landing.deck;
+  const { t, lang } = useI18n();
+  const { session } = useAuth();
+  const isCandidate = session?.role === 'candidate';
+  const isRecruiter = session?.role === 'recruiter';
+  const isReviewer = session?.role === 'reviewer' || session?.role === 'admin';
+  const activeDeck = isCandidate ? t.landing.candidateDeck : t.landing.deck;
+  const { left, center, right } = activeDeck;
   const { chips, howItWorks, demoPreview, constraints } = t.landing;
   const heroRef = useRef(null);
   const [hoveredCard, setHoveredCard] = useState(null);
@@ -134,30 +140,78 @@ export default function Landing() {
             {t.landing.subhead}
           </p>
           <div className="bc-enter bc-delay-2 mt-8 flex flex-col items-center justify-center gap-3.5 sm:flex-row">
-            <Link to="/candidate/task" className="lg-pill-primary inline-flex h-11 items-center justify-center gap-2 px-7 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#575757]">
-              <span>{t.landing.ctaStart}</span>
-              <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            </Link>
-            <Link to="/recruiter/comparison" className="lg-pill group inline-flex h-11 items-center gap-1.5 px-6 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#575757]">
-              <span>{t.landing.ctaCompare}</span>
-              <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" strokeWidth={1.6} aria-hidden="true" />
-            </Link>
+            {isRecruiter ? (
+              <>
+                <Link to="/recruiter/dashboard" className="lg-pill-primary inline-flex h-11 items-center justify-center gap-2 px-7 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#575757]">
+                  <span>{t.shell.navItems.dashboard}</span>
+                  <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                </Link>
+                <Link to="/recruiter/comparison" className="lg-pill group inline-flex h-11 items-center gap-1.5 px-6 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#575757]">
+                  <span>{t.landing.ctaCompare}</span>
+                  <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" strokeWidth={1.6} aria-hidden="true" />
+                </Link>
+              </>
+            ) : isReviewer ? (
+              <>
+                <Link to="/reviewer/console" className="lg-pill-primary inline-flex h-11 items-center justify-center gap-2 px-7 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#575757]">
+                  <span>{t.shell.navItems.reviewer}</span>
+                  <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                </Link>
+                <Link to="/verify" className="lg-pill group inline-flex h-11 items-center gap-1.5 px-6 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#575757]">
+                  <span>{t.shell.navItems.verify}</span>
+                  <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" strokeWidth={1.6} aria-hidden="true" />
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link to={isCandidate ? '/candidate/dashboard' : '/candidate/task'} className="lg-pill-primary inline-flex h-11 items-center justify-center gap-2 px-7 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#575757]">
+                  <span>{isCandidate ? t.shell.navItems.candidateDashboard : t.landing.ctaStart}</span>
+                  <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                </Link>
+                <Link to={isCandidate ? '/candidate/profile' : '/verify'} className="lg-pill group inline-flex h-11 items-center gap-1.5 px-6 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#575757]">
+                  <span>{isCandidate ? t.shell.navItems.profile : t.shell.navItems.verify}</span>
+                  <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" strokeWidth={1.6} aria-hidden="true" />
+                </Link>
+              </>
+            )}
           </div>
         </section>
 
         <section aria-label="Platform highlights" className="relative z-10 mx-auto w-full max-w-6xl px-4 pb-20 pt-6 sm:px-6 sm:pb-24" onMouseLeave={() => setHoveredCard(null)}>
           <div className="flex flex-col items-stretch gap-5 md:flex-row md:items-stretch md:justify-center md:gap-0">
             <div className="bc-deck-slot order-2 md:relative md:order-1 md:w-[32%] md:-mr-4" style={getSlotStyle('left')} onMouseEnter={() => setHoveredCard('left')} onFocus={() => setHoveredCard('left')} onBlur={() => setHoveredCard(null)}>
-              <DeckCard to="/reviewer/console" Icon={ClipboardCheck} moduleLabel={left.moduleLabel} badgeText={left.tag} accent="sky" title={left.title} subtitle={left.subtitle} pills={left.pills} action={left.action}>
+              <DeckCard
+                to={isCandidate ? '/candidate/profile' : isRecruiter ? '/verify' : '/reviewer/console'}
+                Icon={ClipboardCheck}
+                moduleLabel={left.moduleLabel}
+                badgeText={left.tag}
+                accent="sky"
+                title={left.title}
+                subtitle={left.subtitle}
+                pills={left.pills}
+                action={isCandidate ? left.action : isRecruiter ? t.shell.navItems.verify : left.action}
+              >
                 <ComparisonSlot fromLabel={left.fromLabel} fromValue={left.fromValue} toLabel={left.toLabel} toValue={left.toValue} />
               </DeckCard>
             </div>
 
             <div className="bc-deck-slot order-1 md:relative md:order-2 md:w-[38%]" style={getSlotStyle('center')} onMouseEnter={() => setHoveredCard('center')} onFocus={() => setHoveredCard('center')} onBlur={() => setHoveredCard(null)}>
-              <DeckCard to="/candidate/task" Icon={ShieldCheck} moduleLabel={center.moduleLabel} badgeText={center.tag} accent="emerald" title={center.title} note={center.collegeNote} subtitle={center.subtitle} pills={center.pills} action={center.action} featured>
+              <DeckCard
+                to={isRecruiter ? '/recruiter/dashboard' : isReviewer ? '/reviewer/console' : '/candidate/task'}
+                Icon={ShieldCheck}
+                moduleLabel={center.moduleLabel}
+                badgeText={center.tag}
+                accent="emerald"
+                title={center.title}
+                note={center.collegeNote}
+                subtitle={center.subtitle}
+                pills={center.pills}
+                action={isRecruiter ? t.shell.navItems.dashboard : isReviewer ? t.shell.navItems.reviewer : center.action}
+                featured
+              >
                 <div className="lg-well rounded-lg p-3">
                   <div className="flex items-center justify-between gap-2 text-xs">
-                    <div className="flex items-center gap-1" aria-label="5 of 5 tests passed">
+                    <div className="flex items-center gap-1" aria-label={lang === 'hi' ? '5 में से 5 स्वचालित जांच' : '5 automated unit checks'}>
                       {[0, 1, 2, 3, 4].map((n) => (
                         <span key={n} className="inline-flex h-4 w-4 items-center justify-center rounded-[4px] bg-[#eb5e28] text-[#fffcf2]">
                           <Check className="h-2.5 w-2.5" strokeWidth={2.5} aria-hidden="true" />
@@ -167,8 +221,8 @@ export default function Landing() {
                     <span className="font-mono-tabular font-semibold text-[#252422] dark:text-[#fffcf2]">{center.metaValue}</span>
                   </div>
                   <div className="relative mt-2.5 h-1.5 w-full overflow-visible rounded-full bg-[#e0dcd4] dark:bg-[#34312e]">
-                    <div className="h-full rounded-full bg-[#eb5e28]" style={{ width: '92%' }} />
-                    <span aria-hidden="true" className="absolute -top-0.5 left-3/4 h-2.5 w-px bg-[#6a655e] dark:bg-[#928c84]" />
+                    <div className="h-full rounded-full bg-[#eb5e28]" style={{ width: '70%' }} />
+                    <span aria-hidden="true" className="absolute -top-0.5 left-[70%] h-2.5 w-px bg-[#6a655e] dark:bg-[#928c84]" />
                   </div>
                   <div className="mt-1.5 flex items-center justify-between text-[11px] text-[#575757] dark:text-[#7a7a7a]">
                     <span>{center.metaLabel}</span>
@@ -179,7 +233,17 @@ export default function Landing() {
             </div>
 
             <div className="bc-deck-slot order-3 md:relative md:order-3 md:w-[32%] md:-ml-4" style={getSlotStyle('right')} onMouseEnter={() => setHoveredCard('right')} onFocus={() => setHoveredCard('right')} onBlur={() => setHoveredCard(null)}>
-              <DeckCard to="/recruiter/comparison" Icon={Lock} moduleLabel={right.moduleLabel} badgeText={right.tag} accent="amber" title={right.title} subtitle={right.subtitle} pills={right.pills} action={right.action}>
+              <DeckCard
+                to={isCandidate ? '/candidate/proof-card' : isReviewer ? '/reviewer/console' : '/recruiter/dashboard'}
+                Icon={Lock}
+                moduleLabel={right.moduleLabel}
+                badgeText={right.tag}
+                accent="amber"
+                title={right.title}
+                subtitle={right.subtitle}
+                pills={right.pills}
+                action={isReviewer ? t.shell.navItems.reviewer : right.action}
+              >
                 <ComparisonSlot fromLabel={right.fromLabel} fromValue={right.fromValue} toLabel={right.toLabel} toValue={right.toValue} />
               </DeckCard>
             </div>
@@ -209,40 +273,44 @@ export default function Landing() {
         </div>
       </section>
 
-      <section className="border-t border-[#e0dcd4] py-16 sm:py-20 dark:border-[#272523]">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="lg-card overflow-hidden rounded-2xl">
-            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#e0dcd4] bg-[#f5f3f1] px-6 py-5 dark:border-[#34312e] dark:bg-[#161615]">
-              <div>
-                <p className="font-mono-tabular text-xs font-semibold text-[#575757] dark:text-[#8f8f8f]">{demoPreview.eyebrow}</p>
-                <h2 className="font-display mt-1.5 text-xl font-semibold tracking-[-0.02em] text-[#000000] sm:text-2xl dark:text-[#e4e4e4]">{demoPreview.title}</h2>
-                <p className="mt-1 text-xs text-[#575757] dark:text-[#7a7a7a]">{demoPreview.role}</p>
-              </div>
-              <Link to="/recruiter/comparison" className="lg-pill-dark group inline-flex h-9 shrink-0 items-center gap-1.5 px-5 text-xs font-semibold">
-                <span>{demoPreview.cta}</span>
-                <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5" strokeWidth={1.75} aria-hidden="true" />
-              </Link>
-            </div>
-            <div className="divide-y divide-[#e0dcd4] dark:divide-[#34312e]">
-              {demoPreview.rows.map((row) => (
-                <div key={row.id} className="flex flex-col justify-between gap-3 px-6 py-4 transition-colors hover:bg-[#f5f3f1]/80 sm:flex-row sm:items-center dark:hover:bg-[#252422]">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <span className="lg-well font-mono-tabular inline-flex h-7 items-center rounded-full px-3 text-xs font-semibold text-[#000000] dark:text-[#e4e4e4]">{row.id}</span>
-                    <span className="text-[13px] text-[#343434] dark:text-[#a7a7a7]">{row.college}</span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-3 sm:gap-4">
-                    <span className="font-mono-tabular text-xs font-medium text-[#000000] dark:text-[#e4e4e4]">{row.meta}</span>
-                    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap ${PREVIEW_BADGE_STYLES[row.tone]}`}>
-                      <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${PREVIEW_DOT_STYLES[row.tone]}`} aria-hidden="true" />
-                      <span>{row.badge}</span>
-                    </span>
-                  </div>
+      {!isCandidate && (
+        <section className="border-t border-[#e0dcd4] py-16 sm:py-20 dark:border-[#272523]">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <div className="lg-card overflow-hidden rounded-2xl">
+              <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#e0dcd4] bg-[#f5f3f1] px-6 py-5 dark:border-[#34312e] dark:bg-[#161615]">
+                <div>
+                  <p className="font-mono-tabular text-xs font-semibold text-[#575757] dark:text-[#8f8f8f]">{demoPreview.eyebrow}</p>
+                  <h2 className="font-display mt-1.5 text-xl font-semibold tracking-[-0.02em] text-[#000000] sm:text-2xl dark:text-[#e4e4e4]">{demoPreview.title}</h2>
+                  <p className="mt-1 text-xs text-[#575757] dark:text-[#7a7a7a]">{demoPreview.role}</p>
                 </div>
-              ))}
+                {!isReviewer && (
+                  <Link to={isRecruiter ? '/recruiter/comparison' : '/login?role=recruiter'} className="lg-pill-dark group inline-flex h-9 shrink-0 items-center gap-1.5 px-5 text-xs font-semibold">
+                    <span>{demoPreview.cta}</span>
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5" strokeWidth={1.75} aria-hidden="true" />
+                  </Link>
+                )}
+              </div>
+              <div className="divide-y divide-[#e0dcd4] dark:divide-[#34312e]">
+                {demoPreview.rows.map((row) => (
+                  <div key={row.id} className="flex flex-col justify-between gap-3 px-6 py-4 transition-colors hover:bg-[#f5f3f1]/80 sm:flex-row sm:items-center dark:hover:bg-[#252422]">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <span className="lg-well font-mono-tabular inline-flex h-7 items-center rounded-full px-3 text-xs font-semibold text-[#000000] dark:text-[#e4e4e4]">{row.id}</span>
+                      <span className="text-[13px] text-[#343434] dark:text-[#a7a7a7]">{row.college}</span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+                      <span className="font-mono-tabular text-xs font-medium text-[#000000] dark:text-[#e4e4e4]">{row.meta}</span>
+                      <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap ${PREVIEW_BADGE_STYLES[row.tone]}`}>
+                        <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${PREVIEW_DOT_STYLES[row.tone]}`} aria-hidden="true" />
+                        <span>{row.badge}</span>
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       <section className="border-t border-[#e0dcd4] py-16 sm:py-20 dark:border-[#272523]">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">

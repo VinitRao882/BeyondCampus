@@ -13,6 +13,7 @@ from .auth import AuthUser, require_roles
 from .config import Settings, get_settings
 from .evaluator import compute_rubric_score, evaluate_submission, evaluate_viva_answers
 from .schemas import (
+    CandidateProfileRequest,
     CutoffUpdateRequest,
     HealthOut,
     ProofVerifyOut,
@@ -64,9 +65,9 @@ def create_app(
         return report
 
     app = FastAPI(
-        title="BeyondCampus API",
+        title=f"{cfg.brand_name} API",
         version="0.1.0",
-        description="FastAPI + Supabase backend for blind, skill-first evaluation (Team Cryptora).",
+        description=f"FastAPI + Supabase backend for {cfg.brand_name} blind skill evaluation.",
     )
     if settings is not None:
         app.dependency_overrides[get_settings] = lambda: cfg
@@ -108,6 +109,53 @@ def create_app(
         user: AuthUser = Depends(require_roles("candidate", "reviewer", "recruiter")),
     ):
         return {"id": user.id, "email": user.email, "role": user.role, "candidateId": candidate_id(user) if user.role == "candidate" else None}
+
+    @app.get("/api/v1/candidate/profile")
+    def get_candidate_profile(
+        user: AuthUser = Depends(require_roles("candidate")),
+    ):
+        saved = active_store.get_candidate_profile(user.id)
+        return {
+            "candidateId": candidate_id(user),
+            "email": user.email or "",
+            "fullName": saved.get("fullName") or user.full_name or "",
+            "college": saved.get("college") or user.college or "",
+            "degree": saved.get("degree") or "",
+            "graduationYear": saved.get("graduationYear") or "",
+            "cgpa": saved.get("cgpa") or "",
+            "city": saved.get("city") or "",
+            "skills": saved.get("skills") or [],
+            "portfolioUrl": saved.get("portfolioUrl") or "",
+            "updatedAt": saved.get("updatedAt") or None,
+        }
+
+    @app.put("/api/v1/candidate/profile")
+    def update_candidate_profile(
+        payload: CandidateProfileRequest,
+        user: AuthUser = Depends(require_roles("candidate")),
+    ):
+        clean_skills = [s.strip()[:40] for s in payload.skills if s.strip()][:20]
+        clean_url = payload.portfolioUrl.strip()
+        if clean_url and not (clean_url.startswith("https://") or clean_url.startswith("http://")):
+            raise HTTPException(status_code=422, detail="Portfolio URL must start with https:// or http://")
+        saved = active_store.upsert_candidate_profile(
+            user.id,
+            {
+                "fullName": payload.fullName.strip(),
+                "college": payload.college.strip(),
+                "degree": payload.degree.strip(),
+                "graduationYear": payload.graduationYear.strip(),
+                "cgpa": payload.cgpa.strip(),
+                "city": payload.city.strip(),
+                "skills": clean_skills,
+                "portfolioUrl": clean_url,
+            },
+        )
+        return {
+            "candidateId": candidate_id(user),
+            "email": user.email or "",
+            **saved,
+        }
 
     def public_task(task):
         return {k: v for k, v in task.items() if k != "hiddenCases"}
@@ -288,7 +336,7 @@ def create_app(
             "defenseRating": defense_rating,
             "evidenceStatus": report["trustSignal"],
             "issuedAt": _utc_now(),
-            "issuer": "beyondcampus.cryptora.dev",
+            "issuer": cfg.proof_issuer,
             "codingEngine": report.get("engine") or "unknown",
             "vivaEngine": engine,
             "environment": cfg.app_env,
@@ -346,9 +394,13 @@ def create_app(
             return max(0, int(value)) if isinstance(value,(int,float)) and value == value and abs(value) < 1e9 else 0
         max_paste = max((count(e.get("chars")) for e in paste_events), default=0)
 
+        saved_profile = active_store.get_candidate_profile(user.id)
+        profile_name = saved_profile.get("fullName") or user.full_name or "Verified Candidate"
+        profile_college = saved_profile.get("college") or user.college or "Independent / Undisclosed"
+
         candidate = {
             "id": report["candidateId"],
-            "label": ("Candidate D" if report["candidateId"] == "BC-104" else f"Candidate {report['candidateId'][3:7]}") + (" · Dev evaluation" if claims.get("codingEngine") != "judge0" or claims.get("vivaEngine") != "gemini" else " · Judge0 + Gemini"),
+            "label": f"Candidate {report['candidateId'][3:7]}" + (" · Dev evaluation" if claims.get("codingEngine") != "judge0" or claims.get("vivaEngine") != "gemini" else " · Judge0 + Gemini"),
             "taskId": report["taskId"],
             "testsPassed": report["passedCount"],
             "testsTotal": report["totalCount"],
@@ -392,10 +444,14 @@ def create_app(
             "blindRank": 4,
             "shortlisted": False,
             "identity": {
-                "realName": user.full_name or "Verified Candidate",
-                "college": user.college or "Independent / Undisclosed",
-                "collegeTier": "Unranked" if not user.college else "Verified Signup",
-                "cgpa": "N/A",
+                "realName": profile_name,
+                "college": profile_college,
+                "collegeTier": saved_profile.get("degree") or ("Unranked" if not (saved_profile.get("college") or user.college) else "Verified Profile"),
+                "cgpa": saved_profile.get("cgpa") or "Not provided",
+                "graduationYear": saved_profile.get("graduationYear") or "",
+                "city": saved_profile.get("city") or "",
+                "skills": saved_profile.get("skills") or [],
+                "portfolioUrl": saved_profile.get("portfolioUrl") or "",
             },
         }
         try:
