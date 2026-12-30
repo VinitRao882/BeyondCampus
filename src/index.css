@@ -682,3 +682,66 @@ html.dark .bc-bg-grid-active {
     transform: none !important;
   }
 }
+
+/* ============================================================
+   Profile Popover Menu (Native Popover + CSS Anchor Positioning)
+   ============================================================ */
+
+@supports (position-area: block-end) {
+  .bc-profile-popover[popover] {
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    inset: auto;
+    margin: 8px 0 0 0;
+  }
+}
+
+@supports not selector(:popover-open) {
+  .bc-profile-popover[popover]:not(.\:popover-open) {
+    display: none;
+  }
+}
+
+.bc-profile-popover[popover]:is(:popover-open, .\:popover-open) {
+  display: block;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports selector(:popover-open) {
+    .bc-profile-popover[popover] {
+      opacity: 0;
+      translate: 0 -4px;
+      transition: opacity, translate, display, overlay;
+      transition-duration: 140ms;
+      transition-timing-function: var(--ease-ui);
+      transition-behavior: allow-discrete;
+    }
+
+    .bc-profile-popover[popover]:popover-open {
+      opacity: 1;
+      translate: 0 0;
+      transition-duration: 110ms;
+      @starting-style {
+        opacity: 0;
+        translate: 0 -4px;
+      }
+    }
+  }
+}
+
+/* Profile form validation — only after interaction */
+.bc-field-input:is(:user-invalid, .user-invalid-fallback) {
+  border-color: #ca4713;
+}
+
+html.dark .bc-field-input:is(:user-invalid, .user-invalid-fallback) {
+  border-color: #ef7f53;
+}
+
+.bc-field-error {
+  display: none;
+}
+
+.bc-field-input:is(:user-invalid, .user-invalid-fallback) + .bc-field-error {
+  display: flex;
+}

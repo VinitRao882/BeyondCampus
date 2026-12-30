@@ -13,7 +13,9 @@ import ThemeToggle from './components/ThemeToggle';
 import BrandLogo from './components/BrandLogo';
 import Landing from './pages/Landing';
 import Auth from './pages/Auth';
+import Profile from './pages/Profile';
 import VerifyProof from './pages/VerifyProof';
+import ProfileMenu from './components/ProfileMenu';
 import TaskBrief from './pages/candidate/TaskBrief';
 import Workspace from './pages/candidate/Workspace';
 import LiveViva from './pages/candidate/LiveViva';
@@ -45,13 +47,7 @@ function LandingTopBar() {
           <ThemeToggle />
 
           {session ? (
-            <Link
-              to={session.role === 'reviewer' || session.role === 'admin' ? '/reviewer/console' : session.role === 'recruiter' ? '/recruiter/dashboard' : '/candidate/task'}
-              className="lg-pill inline-flex h-8 items-center gap-1.5 px-3 text-xs font-semibold whitespace-nowrap sm:px-3.5"
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-[#eb5e28]" aria-hidden="true" />
-              <span className="font-mono-tabular">{session.id}</span>
-            </Link>
+            <ProfileMenu />
           ) : isLoginRoute ? (
             <Link to="/signup" className="lg-pill inline-flex h-8 items-center px-3.5 text-xs font-medium whitespace-nowrap sm:px-4">
               {t.shell.signUp}
@@ -149,6 +145,14 @@ function AppLayout() {
         <main className="flex-1">
           <Routes>
             <Route path="/verify" element={<VerifyProof />} />
+            <Route
+              path="/profile"
+              element={
+                <ProtectedRoute allowedRoles={['candidate', 'reviewer', 'admin', 'recruiter']}>
+                  <Profile />
+                </ProtectedRoute>
+              }
+            />
             <Route
               path="/candidate/task"
               element={

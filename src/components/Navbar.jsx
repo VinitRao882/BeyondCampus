@@ -4,6 +4,7 @@ import { useI18n } from '../hooks/useI18n';
 import { useAuth } from '../context/AuthContext';
 import LangToggle from './LangToggle';
 import ThemeToggle from './ThemeToggle';
+import ProfileMenu from './ProfileMenu';
 import { BrandMark } from './BrandLogo';
 import { ROUTE_TITLES } from './Sidebar';
 
@@ -51,7 +52,9 @@ export default function Navbar({ sidebarOpen, sidebarCollapsed, onToggleSidebar 
 
         <ThemeToggle />
 
-        {!session && (
+        {session ? (
+          <ProfileMenu />
+        ) : (
           <Link to="/signup" className="lg-pill-primary hidden h-8 items-center px-3.5 text-xs font-semibold whitespace-nowrap sm:inline-flex">
             {t.shell.signUp}
           </Link>

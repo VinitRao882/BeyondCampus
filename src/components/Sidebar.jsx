@@ -18,6 +18,7 @@ import {
 import { useI18n } from '../hooks/useI18n';
 import { useAuth } from '../context/AuthContext';
 import BrandLogo from './BrandLogo';
+import ProfileAvatar from './ProfileAvatar';
 
 const NAV_GROUPS = [
   {
@@ -49,6 +50,7 @@ const NAV_GROUPS = [
 export const ROUTE_TITLES = {
   '/': 'Overview',
   '/verify': 'Verify Skill Proof',
+  '/profile': 'My Profile',
   '/candidate/task': 'Task Brief',
   '/candidate/workspace': 'Task Workspace',
   '/candidate/viva': 'Live Viva',
@@ -62,7 +64,7 @@ export const ROUTE_TITLES = {
 
 export default function Sidebar({ open, collapsed = false, onClose, isOnline }) {
   const { t } = useI18n();
-  const { session, signOut } = useAuth();
+  const { session, profile, signOut } = useAuth();
   const { pathname } = useLocation();
   const [query, setQuery] = useState('');
   const searchRef = useRef(null);
@@ -169,14 +171,27 @@ export default function Sidebar({ open, collapsed = false, onClose, isOnline }) 
 
       <div className="shrink-0 space-y-2 border-t border-[#e0dcd4] p-3 dark:border-[#34312e]">
         {session ? (
-          <div className="lg-card flex items-center justify-between gap-2 rounded-xl px-3 py-2">
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#eb5e28]" aria-hidden="true" />
-                <span className="truncate text-xs font-medium text-[#252422] dark:text-[#fffcf2]">{t.authPage.roles[session.role]?.label || session.role}</span>
+          <div className="lg-card flex items-center justify-between gap-2 rounded-xl p-2">
+            <Link
+              to="/profile"
+              className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-1 transition-colors hover:bg-[#eae8e3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#eb5e28] dark:hover:bg-[#2a2825]"
+            >
+              <ProfileAvatar
+                src={profile?.avatarDataUrl}
+                preset={profile?.avatarPreset}
+                name={profile?.fullName || session.fullName || session.id}
+                fallback={session.id}
+                size="sm"
+              />
+              <div className="min-w-0">
+                <p className="truncate text-xs font-semibold text-[#252422] dark:text-[#fffcf2]">
+                  {profile?.fullName || session.fullName || t.authPage.roles[session.role]?.label || session.role}
+                </p>
+                <p className="truncate text-[11px] text-[#6a655e] dark:text-[#928c84]">
+                  {t.authPage.roles[session.role]?.label || session.role} · <span className="font-mono-tabular">{session.id}</span>
+                </p>
               </div>
-              <p className="font-mono-tabular mt-0.5 truncate text-[11px] text-[#6a655e] dark:text-[#928c84]">{session.id}</p>
-            </div>
+            </Link>
             <button type="button" onClick={signOut} title={t.shell.signOut} aria-label={t.shell.signOut} className="lg-pill inline-flex h-7 w-7 shrink-0 items-center justify-center">
               <LogOut className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
             </button>
