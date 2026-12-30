@@ -60,7 +60,7 @@ export default function TaskBrief() {
               ? 'अपनी गोपनीय उम्मीदवार प्रोफ़ाइल (नाम, कॉलेज, CGPA, कौशल) अभी भरें ताकि रिवील गेट के बाद रिक्रूटर को पूरा विवरण दिखे।'
               : 'Complete your Candidate Profile (name, college, CGPA, skills) — it stays sealed until Reveal Gate unlock.'}
           </span>
-          <Link to="/candidate/profile" className="lg-pill-primary inline-flex h-8 shrink-0 items-center gap-1.5 px-3.5 text-xs font-semibold">
+          <Link to="/profile" className="lg-pill-primary inline-flex h-8 shrink-0 items-center gap-1.5 px-3.5 text-xs font-semibold">
             <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{lang === 'hi' ? 'प्रोफ़ाइल भरें' : 'Complete Profile'}</span>
           </Link>

@@ -58,6 +58,7 @@ export function buildDefaultProfile(session) {
     college: session.college || '',
     degree: '',
     graduationYear: '',
+    cgpa: '',
     organization: session.organization || '',
     title: '',
     specialty: session.specialty || (role === 'reviewer' ? 'Backend & APIs' : ''),

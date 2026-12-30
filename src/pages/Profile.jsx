@@ -27,6 +27,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { useI18n } from '../hooks/useI18n';
 import { useBeyondCampus } from '../hooks/useBeyondCampusState';
+import { fetchCandidateProfileApi, saveCandidateProfileApi } from '../services/api';
 import ProfileAvatar, {
   PROFILE_AVATAR_PRESETS,
   PROFILE_BANNERS,
@@ -104,6 +105,42 @@ export default function Profile() {
       setDraft(profile);
     }
   }, [session?.id, session?.email, session?.role]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (session?.role !== 'candidate') return undefined;
+    let active = true;
+    const key = session?.userId || session?.email || session?.id || 'local';
+    fetchCandidateProfileApi(key)
+      .then((remote) => {
+        if (!active || !remote) return;
+        setDraft((prev) => {
+          if (!prev) return prev;
+          const next = {
+            ...prev,
+            fullName: remote.fullName || prev.fullName,
+            college: remote.college || prev.college,
+            degree: remote.degree || prev.degree,
+            graduationYear: remote.graduationYear || prev.graduationYear,
+            cgpa: remote.cgpa || prev.cgpa || '',
+            location: remote.city || prev.location,
+            skills: Array.isArray(remote.skills) && remote.skills.length > 0 ? remote.skills : prev.skills,
+            links: {
+              ...prev.links,
+              ...(remote.portfolioUrl && !prev.links?.github && !prev.links?.website
+                ? remote.portfolioUrl.includes('github.com')
+                  ? { github: remote.portfolioUrl }
+                  : { website: remote.portfolioUrl }
+                : {}),
+            },
+          };
+          return next;
+        });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [session?.role, session?.userId, session?.email, session?.id]);
 
   const role = session?.role || 'candidate';
   const isCandidate = role === 'candidate';
@@ -303,13 +340,39 @@ export default function Profile() {
     setSaving(true);
     setErrorMsg('');
     try {
-      await updateProfile({
+      const cleanedDraft = {
         ...draft,
         fullName: draft.fullName.trim(),
         handle: draft.handle.trim().toLowerCase(),
         bio: (draft.bio || '').trim(),
         location: (draft.location || '').trim(),
-      });
+        college: (draft.college || '').trim(),
+        degree: (draft.degree || '').trim(),
+        graduationYear: (draft.graduationYear || '').trim(),
+        cgpa: (draft.cgpa || '').trim(),
+      };
+      if (isCandidate) {
+        const key = session?.userId || session?.email || session?.id || 'local';
+        const portfolioUrl =
+          cleanedDraft.links?.github?.trim() ||
+          cleanedDraft.links?.linkedin?.trim() ||
+          cleanedDraft.links?.website?.trim() ||
+          '';
+        await saveCandidateProfileApi(
+          {
+            fullName: cleanedDraft.fullName,
+            college: cleanedDraft.college,
+            degree: cleanedDraft.degree,
+            graduationYear: cleanedDraft.graduationYear,
+            cgpa: cleanedDraft.cgpa,
+            city: cleanedDraft.location,
+            skills: cleanedDraft.skills || [],
+            portfolioUrl,
+          },
+          key
+        );
+      }
+      await updateProfile(cleanedDraft);
       setStatusMsg(t.profile.savedToast);
       toast.success(t.toasts.profileSavedTitle, t.toasts.profileSavedMsg);
     } catch (err) {
@@ -818,7 +881,7 @@ export default function Profile() {
               )}
             </div>
 
-            <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2">
+            <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-3">
               {isCandidate ? (
                 <>
                   <div>
@@ -848,6 +911,21 @@ export default function Profile() {
                       value={draft.graduationYear}
                       onChange={(e) => updateField('graduationYear', e.target.value.replace(/\D/g, ''))}
                       placeholder="2027"
+                      className="lg-input mt-1.5 h-11 w-full rounded-xl px-3.5 font-mono-tabular text-sm text-[#252422] placeholder:text-[#928c84] focus:outline-none focus:ring-2 focus:ring-[#eb5e28]/60 dark:text-[#fffcf2]"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="pf-cgpa" className="block text-xs font-medium text-[#403d39] dark:text-[#ccc5b9]">
+                      CGPA / %
+                    </label>
+                    <input
+                      id="pf-cgpa"
+                      name="cgpa"
+                      type="text"
+                      maxLength={16}
+                      value={draft.cgpa || ''}
+                      onChange={(e) => updateField('cgpa', e.target.value)}
+                      placeholder="8.6 / 10"
                       className="lg-input mt-1.5 h-11 w-full rounded-xl px-3.5 font-mono-tabular text-sm text-[#252422] placeholder:text-[#928c84] focus:outline-none focus:ring-2 focus:ring-[#eb5e28]/60 dark:text-[#fffcf2]"
                     />
                   </div>

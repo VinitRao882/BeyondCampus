@@ -22,7 +22,7 @@ export default function Footer() {
   const platformLinks = role === 'candidate'
     ? [
         { to: '/candidate/dashboard', label: t.shell.navItems.candidateDashboard },
-        { to: '/candidate/profile', label: t.shell.navItems.profile },
+        { to: '/profile', label: t.shell.navItems.profile },
         { to: '/candidate/task', label: f.links.task },
         { to: '/candidate/proof-card', label: f.links.proofCard },
       ]

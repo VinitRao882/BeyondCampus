@@ -140,7 +140,7 @@ export default function CandidateDashboard() {
             <EyeOff className="h-3.5 w-3.5 text-[#eb5e28]" aria-hidden="true" />
             <span>{session?.id || 'BC-104'}</span>
           </span>
-          <Link to="/candidate/profile" className="lg-pill inline-flex h-8 items-center gap-1.5 px-3.5 text-xs font-medium">
+          <Link to="/profile" className="lg-pill inline-flex h-8 items-center gap-1.5 px-3.5 text-xs font-medium">
             {profileComplete ? <UserCheck className="h-3.5 w-3.5 text-[#eb5e28]" aria-hidden="true" /> : <UserPlus className="h-3.5 w-3.5 text-[#eb5e28]" aria-hidden="true" />}
             <span>{profileComplete ? tr('My Profile', 'मेरी प्रोफ़ाइल') : tr('Complete Profile', 'प्रोफ़ाइल भरें')}</span>
           </Link>
@@ -190,7 +190,7 @@ export default function CandidateDashboard() {
               )}
             </span>
           </div>
-          <Link to="/candidate/profile" className="lg-pill-primary inline-flex h-8 shrink-0 items-center gap-1.5 px-3.5 text-xs font-semibold">
+          <Link to="/profile" className="lg-pill-primary inline-flex h-8 shrink-0 items-center gap-1.5 px-3.5 text-xs font-semibold">
             <span>{tr('Update Profile', 'प्रोफ़ाइल भरें')}</span>
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>

@@ -30,7 +30,6 @@ const NAV_GROUPS = [
       { to: '/', labelKey: 'home', Icon: Home, end: true },
       { to: '/verify', labelKey: 'verify', Icon: ShieldCheck },
       { to: '/candidate/dashboard', labelKey: 'candidateDashboard', roles: ['candidate'], Icon: Users },
-      { to: '/candidate/profile', labelKey: 'profile', roles: ['candidate'], Icon: UserPlus },
       { to: '/candidate/task', labelKey: 'task', Icon: FileCode2 },
       { to: '/candidate/workspace', labelKey: 'workspace', Icon: Terminal },
       { to: '/candidate/viva', labelKey: 'viva', Icon: Mic },
@@ -53,9 +52,8 @@ const NAV_GROUPS = [
 export const ROUTE_TITLES = {
   '/': 'Overview',
   '/verify': 'Verify Skill Credential',
-  '/profile': 'Account Profile',
+  '/profile': 'My Profile',
   '/candidate/dashboard': 'Candidate Dashboard',
-  '/candidate/profile': 'Identity Vault Profile',
   '/candidate/task': 'Task Brief',
   '/candidate/workspace': 'Task Workspace',
   '/candidate/viva': 'Live Viva',

@@ -17,7 +17,6 @@ import Landing from './pages/Landing';
 import Auth from './pages/Auth';
 import Profile from './pages/Profile';
 import VerifyProof from './pages/VerifyProof';
-import CandidateProfile from './pages/candidate/Profile';
 import CandidateDashboard from './pages/candidate/Dashboard';
 import ProfileMenu from './components/ProfileMenu';
 import TaskBrief from './pages/candidate/TaskBrief';
@@ -171,11 +170,7 @@ function AppLayout() {
             />
             <Route
               path="/candidate/profile"
-              element={
-                <ProtectedRoute allowedRoles={['candidate']}>
-                  <CandidateProfile />
-                </ProtectedRoute>
-              }
+              element={<Navigate to="/profile" replace />}
             />
             <Route
               path="/candidate/task"

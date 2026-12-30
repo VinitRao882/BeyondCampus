@@ -167,7 +167,7 @@ export default function Landing() {
                   <span>{isCandidate ? t.shell.navItems.candidateDashboard : t.landing.ctaStart}</span>
                   <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                 </Link>
-                <Link to={isCandidate ? '/candidate/profile' : '/verify'} className="lg-pill group inline-flex h-11 items-center gap-1.5 px-6 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#575757]">
+                <Link to={isCandidate ? '/profile' : '/verify'} className="lg-pill group inline-flex h-11 items-center gap-1.5 px-6 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#575757]">
                   <span>{isCandidate ? t.shell.navItems.profile : t.shell.navItems.verify}</span>
                   <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" strokeWidth={1.6} aria-hidden="true" />
                 </Link>
@@ -180,7 +180,7 @@ export default function Landing() {
           <div className="flex flex-col items-stretch gap-5 md:flex-row md:items-stretch md:justify-center md:gap-0">
             <div className="bc-deck-slot order-2 md:relative md:order-1 md:w-[32%] md:-mr-4" style={getSlotStyle('left')} onMouseEnter={() => setHoveredCard('left')} onFocus={() => setHoveredCard('left')} onBlur={() => setHoveredCard(null)}>
               <DeckCard
-                to={isCandidate ? '/candidate/profile' : isRecruiter ? '/verify' : isReviewer ? '/reviewer/console' : '/candidate/workspace'}
+                to={isCandidate ? '/profile' : isRecruiter ? '/verify' : isReviewer ? '/reviewer/console' : '/candidate/workspace'}
                 Icon={Code2}
                 moduleLabel={left.moduleLabel}
                 badgeText={left.tag}
