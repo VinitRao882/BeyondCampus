@@ -258,11 +258,11 @@ export default function App() {
       <AuthProvider>
         <I18nProvider>
           <ToastProvider>
-            <BeyondCampusProvider>
-              <BrowserRouter>
+            <BrowserRouter>
+              <BeyondCampusProvider>
                 <AppLayout />
-              </BrowserRouter>
-            </BeyondCampusProvider>
+              </BeyondCampusProvider>
+            </BrowserRouter>
           </ToastProvider>
         </I18nProvider>
       </AuthProvider>

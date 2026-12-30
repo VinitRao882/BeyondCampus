@@ -372,7 +372,8 @@ export default function Profile() {
           key
         );
       }
-      await updateProfile(cleanedDraft);
+      const res = await updateProfile(cleanedDraft);
+      if (res?.profile) setDraft(res.profile);
       setStatusMsg(t.profile.savedToast);
       toast.success(t.toasts.profileSavedTitle, t.toasts.profileSavedMsg);
     } catch (err) {

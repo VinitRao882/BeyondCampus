@@ -446,7 +446,7 @@ def evaluate_submission(code: str, task_id: str = "task-fastapi-001", settings: 
                 [sys.executable, str(harness_file), str(candidate_file)],
                 capture_output=True,
                 text=True,
-                timeout=4,
+                timeout=12,
                 check=False,
             )
             if proc.returncode == 0 and proc.stdout.strip():
@@ -456,7 +456,7 @@ def evaluate_submission(code: str, task_id: str = "task-fastapi-001", settings: 
                     return _failed_suite("Invalid execution output", task_id)
             err = (proc.stderr or proc.stdout or "Execution failed").strip()
         except subprocess.TimeoutExpired:
-            err = "Execution timed out after 4 seconds"
+            err = "Execution timed out after 12 seconds"
 
     return _failed_suite(err, task_id)
 

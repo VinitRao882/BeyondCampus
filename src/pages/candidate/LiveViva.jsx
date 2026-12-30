@@ -437,13 +437,28 @@ export default function LiveViva() {
               </div>
             )}
           </div>
-          <div className="lg-well mt-3 rounded-lg p-3.5 text-[11px] leading-relaxed text-[#343434] dark:text-[#a7a7a7]">
-            {t.viva.sampleQuote1Pre}{' '}
-            <span className="font-mono-tabular rounded border border-[#9a9a9a] bg-[#ffffff] px-1.5 py-0.5 text-[10px] font-semibold text-[#000000] dark:border-[#464646] dark:bg-[#1d1d1d] dark:text-[#e4e4e4]">
-              {t.viva.sampleRedactedTag}
-            </span>
-            {t.viva.sampleQuote1Post}
-          </div>
+          {evaluation && Object.keys(answers || {}).length > 0 ? (
+            <div className="lg-well mt-3 space-y-2.5 rounded-lg p-3.5 text-[11px] leading-relaxed text-[#343434] dark:text-[#a7a7a7]">
+              {questions.map((q, idx) => (
+                <div key={q.id} className={idx > 0 ? 'border-t border-[#e0dcd4] pt-2.5 dark:border-[#34312e]' : ''}>
+                  <p className="font-semibold text-[#252422] dark:text-[#fffcf2]">
+                    {t.viva.questionLabel} {idx + 1}
+                  </p>
+                  <p className="mt-1 whitespace-pre-wrap break-words">
+                    {redactPII(answers[q.id] || '—')}
+                  </p>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="lg-well mt-3 rounded-lg p-3.5 text-[11px] leading-relaxed text-[#343434] dark:text-[#a7a7a7]">
+              {t.viva.sampleQuote1Pre}{' '}
+              <span className="font-mono-tabular rounded border border-[#9a9a9a] bg-[#ffffff] px-1.5 py-0.5 text-[10px] font-semibold text-[#000000] dark:border-[#464646] dark:bg-[#1d1d1d] dark:text-[#e4e4e4]">
+                {t.viva.sampleRedactedTag}
+              </span>
+              {t.viva.sampleQuote1Post}
+            </div>
+          )}
         </aside>
       </div>
     </div>

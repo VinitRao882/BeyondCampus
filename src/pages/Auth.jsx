@@ -14,6 +14,7 @@ import {
 import { generateBlindId, useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useI18n } from '../hooks/useI18n';
+import { ENV } from '../services/env';
 import BrandLogo from '../components/BrandLogo';
 
 const ROLE_META = [
@@ -100,7 +101,10 @@ export default function Auth({ defaultMode = 'signup' }) {
   const isStaffRedirect = mode === 'signin' && (initialRoleParam === 'recruiter' || initialRoleParam === 'reviewer');
   const activeRole = useMemo(() => roles.find((r) => r.id === role) || roles[0], [roles, role]);
   const previewRole = useMemo(() => roles.find((r) => r.id === 'candidate') || roles[0], [roles]);
-  const previewBlindId = useMemo(() => generateBlindId(email || fullName || 'beyondcampus'), [email, fullName]);
+  const previewBlindId = useMemo(
+    () => (!ENV.useMockApi && !isSupabaseAuth ? 'BC-104' : generateBlindId(email || fullName || 'beyondcampus')),
+    [email, fullName, isSupabaseAuth]
+  );
 
   const resolveDestination = (targetRole) => {
     const normalized = targetRole === 'admin' ? 'reviewer' : targetRole;
@@ -271,11 +275,11 @@ export default function Auth({ defaultMode = 'signup' }) {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor="auth-email" className="block text-xs font-medium text-[#403d39] dark:text-[#ccc5b9]">{a.emailLabel}</label>
-                <input id="auth-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@domain.com" className={inputClass} />
+                <input id="auth-email" name="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@domain.com" className={inputClass} />
               </div>
               <div>
                 <label htmlFor="auth-password" className="block text-xs font-medium text-[#403d39] dark:text-[#ccc5b9]">{a.passwordLabel}</label>
-                <input id="auth-password" type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} placeholder={a.passwordPlaceholder} className={inputClass} />
+                <input id="auth-password" name="password" type="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} placeholder={a.passwordPlaceholder} className={inputClass} />
               </div>
             </div>
 
