@@ -22,17 +22,18 @@ import {
 } from '../../services/api';
 import { redactPII } from '../../services/proof';
 import StepRail from '../../components/StepRail';
+import { speechRecognitionConstructor, createVivaVoice } from '../../services/vivaVoice';
 
 const WAVE_BARS = [0.38, 0.72, 0.52, 0.88, 0.62, 0.84, 0.44, 0.94, 0.58, 0.76, 0.42, 0.8, 0.56, 0.68, 0.36, 0.86, 0.5, 0.74, 0.44, 0.64, 0.34, 0.58, 0.38, 0.48];
 
-const SpeechRecognitionAPI =
-  typeof window !== 'undefined'
-    ? window.SpeechRecognition || window.webkitSpeechRecognition
-    : null;
-
 export default function LiveViva() {
-  const { lang, t, l } = useI18n();
   const { liveSession, submitVivaDefense } = useBeyondCampus();
+  // Never retain questions/answers from a different assessment.
+  return <VivaSession key={liveSession.testReport?.submissionId || 'no-assessment'} liveSession={liveSession} submitVivaDefense={submitVivaDefense} />;
+}
+
+function VivaSession({ liveSession, submitVivaDefense }) {
+  const { lang, t, l } = useI18n();
   const session = liveSession;
   const [questions, setQuestions] = useState([]);
   const [activeQuestionIdx, setActiveQuestionIdx] = useState(0);
@@ -43,99 +44,86 @@ export default function LiveViva() {
   const [evaluation, setEvaluation] = useState(
     () => liveSession.vivaResult || null
   );
-  const [listeningId, setListeningId] = useState(null);
-  const recognitionRef = useRef(null);
-  const historyRef = useRef([]);
+  const [voiceState, setVoiceState] = useState({ id: null, phase: 'idle' });
+  const [voiceError, setVoiceError] = useState('');
+  const voiceRef = useRef(null);
+  const questionRequest = useRef(null);
   const [submitError, setSubmitError] = useState('');
+  const SpeechRecognitionAPI = speechRecognitionConstructor();
 
-  const loadQuestions = useCallback(async ({ isRegenerate = false } = {}) => {
+  useEffect(() => {
+    const controller = createVivaVoice({
+      Recognition: speechRecognitionConstructor(),
+      onState: (id, phase) => setVoiceState({ id, phase }),
+      onError: setVoiceError,
+      onTranscript: (questionId, transcript) => setAnswers(prev => ({
+        ...prev,
+        [questionId]: [prev[questionId], transcript].filter(Boolean).join(' '),
+      })),
+    });
+    voiceRef.current = controller;
+    return () => {
+      controller.dispose();
+      voiceRef.current = null;
+    };
+  }, []);
+
+  const loadQuestions = useCallback(async () => {
+    questionRequest.current?.abort();
+    const request = new AbortController();
+    questionRequest.current = request;
     setLoadingQuestions(true);
     setSubmitError('');
+    voiceRef.current?.dispose();
+    setVoiceState({ id: null, phase: 'idle' });
+    setVoiceError('');
     try {
-      const previousQuestions = isRegenerate ? historyRef.current : [];
+      if (!session.testReport?.submissionId) throw new Error('Run and submit a coding assessment first, then return to Live Viva.');
       const data = await generateVivaQuestions({
-        taskId: session.testReport?.taskId || 'task-fastapi-001',
+        taskId: session.testReport.taskId,
         code: session.code,
         testReport: session.testReport,
         telemetryLogs: session.telemetryLogs,
-        previousQuestions,
         lang,
+        signal: request.signal,
       });
-      const nextQuestions = data.questions || [];
-      setQuestions(nextQuestions);
-      setActiveQuestionIdx(0);
-      if (isRegenerate) {
-        setAnswers({});
-        setEvaluation(null);
-      }
-      historyRef.current = [
-        ...historyRef.current,
-        ...nextQuestions.map((q) => q.prompt),
-      ].slice(-9);
-      setQuestionMeta({
-        engine: data.engine,
-        model: data.model,
-        note: data.note,
-      });
+      if (request.signal.aborted) return;
+      setQuestions(data.questions);
+      setActiveQuestionIdx(idx => Math.min(idx, data.questions.length - 1));
+      // The backend returns the same stored questions, so a retry must not
+      // erase already typed or dictated answers.
+      setQuestionMeta({ engine: data.engine, model: data.model, note: data.note });
     } catch (error) {
+      if (request.signal.aborted) return;
       setQuestions([]);
-      setSubmitError(error.message || "Questions unavailable. Retry.");
+      setSubmitError(error.message || 'Questions unavailable. Reload questions to retry.');
     } finally {
-      setLoadingQuestions(false);
+      if (!request.signal.aborted) setLoadingQuestions(false);
     }
   }, [lang, session.code, session.telemetryLogs, session.testReport]);
 
   useEffect(() => {
     loadQuestions();
     return () => {
-      recognitionRef.current?.stop();
+      questionRequest.current?.abort();
+      voiceRef.current?.dispose();
     };
   }, [loadQuestions]);
 
   const toggleMic = (questionId) => {
-    if (!SpeechRecognitionAPI) return;
-
-    if (listeningId === questionId) {
-      recognitionRef.current?.stop();
-      setListeningId(null);
+    if (voiceState.id === questionId) {
+      voiceRef.current?.stop();
       return;
     }
-
-    recognitionRef.current?.stop();
-    const recognition = new SpeechRecognitionAPI();
-    recognition.lang = lang === 'hi' ? 'hi-IN' : 'en-IN';
-    recognition.interimResults = false;
-    recognition.continuous = true;
-
-    recognition.onresult = (event) => {
-      let transcript = '';
-      for (let i = event.resultIndex; i < event.results.length; i += 1) {
-        if (event.results[i].isFinal) {
-          transcript += `${event.results[i][0].transcript} `;
-        }
-      }
-      if (transcript.trim()) {
-        setAnswers((prev) => ({
-          ...prev,
-          [questionId]: `${prev[questionId] || ''}${prev[questionId] ? ' ' : ''}${transcript.trim()}`,
-        }));
-      }
-    };
-
-    recognition.onerror = () => setListeningId(null);
-    recognition.onend = () => setListeningId(null);
-
-    recognitionRef.current = recognition;
-    setListeningId(questionId);
-    recognition.start();
+    if (voiceState.id || submitting) return;
+    setVoiceError('');
+    voiceRef.current?.start(questionId, lang);
   };
 
   const handleSubmitDefense = async () => {
-    if (submitting || questions.length === 0) return;
+    if (submitting || loadingQuestions || voiceState.id || questions.length === 0) return;
     if (questions.some(q => !(answers[q.id] || '').trim())) { setSubmitError('Answer both questions before submitting.'); return; }
     if (!liveSession.testReport?.submissionId) { setSubmitError('Run the coding assessment before submitting your viva.'); return; }
-    recognitionRef.current?.stop();
-    setListeningId(null);
     setSubmitting(true);
     setSubmitError('');
     try {
@@ -166,7 +154,9 @@ export default function LiveViva() {
   );
   const currentQuestion = questions[activeQuestionIdx] || questions[0] || null;
   const currentFeedback = currentQuestion ? feedbackById[currentQuestion.id] : null;
-  const isListeningCurrent = currentQuestion && listeningId === currentQuestion.id;
+  const isListeningCurrent = currentQuestion && voiceState.id === currentQuestion.id;
+  const voiceBusy = Boolean(voiceState.id);
+  const voiceStatus = voiceState.phase === 'starting' ? t.viva.voiceStarting : voiceState.phase === 'stopping' ? t.viva.voiceStopping : t.viva.statusRecording;
 
   return (
     <div className="mx-auto max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8">
@@ -194,8 +184,8 @@ export default function LiveViva() {
           </span>
           <button
             type="button"
-            onClick={() => loadQuestions({ isRegenerate: true })}
-            disabled={loadingQuestions}
+            onClick={() => loadQuestions()}
+            disabled={loadingQuestions || voiceBusy || submitting}
             className="lg-pill inline-flex h-7 items-center gap-1.5 px-3 text-[11px] font-medium disabled:opacity-60"
           >
             <RefreshCw className={`h-3 w-3 ${loadingQuestions ? 'animate-spin' : ''}`} strokeWidth={1.6} aria-hidden="true" />
@@ -208,7 +198,7 @@ export default function LiveViva() {
 
       {questionMeta?.note && (
         <p className="mb-4 rounded-xl border border-dashed border-[#ca4713] bg-[#fbdfd4]/45 px-4 py-2.5 text-xs text-[#652309] dark:border-[#ef7f53] dark:bg-[#321205]/45 dark:text-[#f7bfa9]">
-          {questionMeta.note}
+          {l(questionMeta.note)}
         </p>
       )}
 
@@ -224,6 +214,7 @@ export default function LiveViva() {
                     key={q.id}
                     type="button"
                     onClick={() => setActiveQuestionIdx(idx)}
+                    disabled={voiceBusy || submitting}
                     className={`inline-flex h-8 items-center gap-1.5 px-3 text-xs font-semibold ${isSelected ? 'lg-pill-dark' : 'lg-pill'}`}
                   >
                     {answered && <CheckCircle2 className="h-3 w-3" strokeWidth={2} aria-hidden="true" />}
@@ -247,16 +238,16 @@ export default function LiveViva() {
               <div>
                 {currentQuestion.focus && (
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-[#eb5e28]">
-                    {currentQuestion.focus}
+                    {l(currentQuestion.focus)}
                   </p>
                 )}
                 <p className="mt-1 text-[15px] font-medium leading-relaxed text-[#000000] dark:text-[#e4e4e4]">
-                  {currentQuestion.prompt}
+                  {l(currentQuestion.prompt)}
                 </p>
               </div>
 
               <div className="lg-well flex flex-col gap-4 rounded-lg p-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex h-10 flex-1 items-center gap-1" aria-label={isListeningCurrent ? t.viva.statusRecording : t.viva.statusStandby}>
+                <div className="flex h-10 flex-1 items-center gap-1" aria-label={isListeningCurrent ? voiceStatus : t.viva.statusStandby}>
                   {WAVE_BARS.map((height, idx) => (
                     <span
                       key={idx}
@@ -269,12 +260,13 @@ export default function LiveViva() {
                   <button
                     type="button"
                     onClick={() => toggleMic(currentQuestion.id)}
+                    disabled={submitting || voiceState.phase === 'stopping' || (voiceBusy && !isListeningCurrent)}
                     className={`${isListeningCurrent ? 'lg-pill-amber' : 'lg-pill-primary'} inline-flex h-8 shrink-0 items-center gap-1.5 px-3.5 text-xs font-semibold`}
                   >
                     {isListeningCurrent ? (
                       <>
                         <MicOff className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
-                        <span>{t.viva.stopRec}</span>
+                        <span>{voiceState.phase === 'stopping' ? t.viva.voiceStopping : t.viva.stopRec}</span>
                       </>
                     ) : (
                       <>
@@ -285,6 +277,12 @@ export default function LiveViva() {
                   </button>
                 )}
               </div>
+
+              <p role={voiceError ? 'alert' : 'status'} className="text-xs text-[#575757] dark:text-[#a7a7a7]">
+                {!SpeechRecognitionAPI ? t.viva.voiceErrors.unsupported : voiceError
+                  ? (t.viva.voiceErrors[voiceError] || t.viva.voiceErrors.unknown)
+                  : isListeningCurrent ? voiceStatus : t.viva.voiceHelp}
+              </p>
 
               <div>
                 <label htmlFor="viva-response-input" className="text-xs font-medium text-[#575757] dark:text-[#7a7a7a]">
@@ -314,15 +312,15 @@ export default function LiveViva() {
                   </div>
                   <p className="mt-2 flex items-start gap-1.5 text-[#15803d] dark:text-[#86efac]">
                     <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>{currentFeedback.strengths}</span>
+                    <span>{l(currentFeedback.strengths)}</span>
                   </p>
                   <p className="mt-1 flex items-start gap-1.5 text-[#652309] dark:text-[#f7bfa9]">
                     <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>{currentFeedback.gaps}</span>
+                    <span>{l(currentFeedback.gaps)}</span>
                   </p>
                   {currentFeedback.followUp && (
                     <p className="mt-1.5 text-[#575757] dark:text-[#8f8f8f]">
-                      {lang === 'hi' ? 'अगला प्रश्न:' : 'Follow-up:'} {currentFeedback.followUp}
+                      {lang === 'hi' ? 'अगला प्रश्न:' : 'Follow-up:'} {l(currentFeedback.followUp)}
                     </p>
                   )}
                 </div>
@@ -340,7 +338,7 @@ export default function LiveViva() {
               <button
                 type="button"
                 onClick={handleSubmitDefense}
-                disabled={submitting || loadingQuestions || questions.length === 0}
+                disabled={submitting || loadingQuestions || voiceBusy || questions.length === 0}
                 className="lg-pill-primary inline-flex h-8 items-center gap-1.5 px-4 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {submitting ? (
@@ -420,7 +418,7 @@ export default function LiveViva() {
               <span className="text-[#575757] dark:text-[#7a7a7a]">{t.viva.statusLabel}</span>
               <span className="font-medium text-[#000000] dark:text-[#e4e4e4]">
                 {isListeningCurrent
-                  ? t.viva.statusRecording
+                  ? voiceStatus
                   : submitting
                   ? t.viva.submitting
                   : evaluation
