@@ -1,4 +1,4 @@
-"""Judge0 transport. The API process never executes candidate Python."""
+"""Isolated execution transports. The API process never executes candidate Python."""
 import base64
 import time
 import httpx
@@ -13,7 +13,28 @@ def _encode(value):
 def _decode(value):
     return base64.b64decode(value or "").decode("utf-8", errors="replace")
 
+def _execute_sandbox(code: str, stdin: str, cfg: Settings) -> tuple[int, str]:
+    if not cfg.remote_configured:
+        raise EvaluatorUnavailable("Isolated sandbox is not configured")
+    try:
+        with httpx.Client(timeout=cfg.sandbox_runner_timeout_seconds, follow_redirects=False) as client:
+            response = client.post(cfg.sandbox_runner_url, headers={"X-Runner-Token": cfg.sandbox_runner_token},
+                                   json={"code": code, "stdin": stdin})
+            response.raise_for_status()
+            data = response.json()
+            status, stdout = data["status"], data["stdout"]
+            if type(status) is not int or status not in {3, 5, 11} or not isinstance(stdout, str) or len(stdout.encode()) > 65536:
+                raise ValueError("Invalid sandbox response")
+            return status, stdout
+    except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise EvaluatorUnavailable("Isolated sandbox unavailable; retry later") from exc
+
+
 def execute_remote(code: str, stdin: str, cfg: Settings) -> tuple[int, str]:
+    if cfg.remote_engine == "vercel-sandbox":
+        return _execute_sandbox(code, stdin, cfg)
+    if cfg.remote_engine != "judge0":
+        raise EvaluatorUnavailable("Unsupported execution provider")
     if not cfg.judge0_base_url.strip():
         raise EvaluatorUnavailable("Judge0 is not configured")
     headers = {}

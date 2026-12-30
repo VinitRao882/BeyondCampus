@@ -60,8 +60,8 @@ def create_app(
     ):
         raise RuntimeError("Production requires AUTH_REQUIRED=true and a unique 32+ character proof signing secret")
 
-    if cfg.production and (not cfg.supabase_enabled or not cfg.judge0_base_url.strip() or not cfg.gemini_api_key.strip() or cfg.allow_local_python_exec):
-        raise RuntimeError("Production requires Supabase, Judge0 and Gemini; local code execution must be disabled")
+    if cfg.production and (not cfg.supabase_enabled or not cfg.remote_configured or not cfg.gemini_api_key.strip() or cfg.allow_local_python_exec):
+        raise RuntimeError("Production requires Supabase, an isolated execution provider and Gemini; local code execution must be disabled")
     active_store = store or create_store(cfg)
 
     def candidate_id(user: AuthUser) -> str:
@@ -112,7 +112,7 @@ def create_app(
             status="ok",
             store=active_store.backend_name,
             environment=cfg.app_env,
-            judge0={"configured": bool(cfg.judge0_base_url), "mode": "remote" if cfg.judge0_base_url else "local-dev" if cfg.allow_local_python_exec else "disabled"},
+            judge0={"configured": cfg.remote_configured, "provider": cfg.remote_engine, "mode": "remote" if cfg.remote_configured else "local-dev" if cfg.allow_local_python_exec else "disabled"},
             ai={"configured": bool(cfg.gemini_api_key), "provider":"gemini"},
         )
 
@@ -248,7 +248,7 @@ def create_app(
                 settings=cfg,
                 hidden_cases=task.get("hiddenCases"),
             )
-            engine = "judge0" if (task.get("hiddenCases") and cfg.judge0_base_url) else "local-twist"
+            engine = cfg.remote_engine if (task.get("hiddenCases") and cfg.remote_configured) else "local-twist"
         except EvaluatorUnavailable as exc:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
         except ValueError as exc:
@@ -333,10 +333,10 @@ def create_app(
                 if len(payload.code) > 16000:
                     raise ValueError("Submission too long")
                 results = grade_stdout(payload.code, task["hiddenCases"], cfg)
-                engine = "judge0"
+                engine = cfg.remote_engine
             else:
                 results = evaluate_submission(payload.code, payload.taskId, settings=cfg)
-                engine = "judge0" if cfg.judge0_base_url else "local-python"
+                engine = cfg.remote_engine if cfg.remote_configured else "local-python"
         except EvaluatorUnavailable as exc:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
         except ValueError as exc:
@@ -389,8 +389,8 @@ def create_app(
         else:
             viva_score, defense_rating = evaluate_viva_answers(redacted) if report["taskId"] == "task-fastapi-001" else (0, "Needs clarification")
             engine = "server-rubric"
-        if cfg.production and report.get("engine") != "judge0":
-            raise HTTPException(status_code=409, detail="Run a new Judge0 assessment before obtaining a live credential")
+        if cfg.production and report.get("engine") not in {"judge0", "vercel-sandbox"}:
+            raise HTTPException(status_code=409, detail="Run a new isolated assessment before obtaining a live credential")
         rubric_score = compute_rubric_score(report["passedCount"], report["totalCount"], viva_score)
         claims = {
             "sub": report["candidateId"],
@@ -433,7 +433,7 @@ def create_app(
             report = active_store.get_submission(submission_id) if submission_id else None
             if not report or report.get("proofToken") != payload.token.strip():
                 return ProofVerifyOut(valid=False, reason="Credential was not issued for a current stored assessment")
-        if result.get("valid") and cfg.production and (result["claims"].get("codingEngine") != "judge0" or result["claims"].get("vivaEngine") != "gemini" or result["claims"].get("environment") not in {"production","prod"}):
+        if result.get("valid") and cfg.production and (result["claims"].get("codingEngine") not in {"judge0", "vercel-sandbox"} or result["claims"].get("vivaEngine") != "gemini" or result["claims"].get("environment") not in {"production","prod"}):
             return ProofVerifyOut(valid=False, reason="Development credential is not valid in production")
         return ProofVerifyOut(**result)
 
@@ -451,7 +451,7 @@ def create_app(
         if not proof.get("valid") or proof["claims"].get("submissionId") != report["submissionId"]:
             raise HTTPException(status_code=409, detail="Invalid assessment proof")
         claims = proof["claims"]
-        if cfg.production and (claims.get("codingEngine") != "judge0" or claims.get("vivaEngine") != "gemini" or claims.get("environment") not in {"production","prod"}):
+        if cfg.production and (claims.get("codingEngine") not in {"judge0", "vercel-sandbox"} or claims.get("vivaEngine") != "gemini" or claims.get("environment") not in {"production","prod"}):
             raise HTTPException(status_code=409, detail="A production assessment is required")
         redacted = viva["redactedAnswers"]
         rubric_score = claims["rubricScore"]
@@ -468,7 +468,7 @@ def create_app(
 
         candidate = {
             "id": report["candidateId"],
-            "label": f"Candidate {report['candidateId'][3:7]}" + (" · Dev evaluation" if claims.get("codingEngine") != "judge0" or claims.get("vivaEngine") != "gemini" else " · Judge0 + Gemini"),
+            "label": f"Candidate {report['candidateId'][3:7]}" + (" · Dev evaluation" if claims.get("codingEngine") not in {"judge0", "vercel-sandbox"} or claims.get("vivaEngine") != "gemini" else (" · Vercel Sandbox + Gemini" if claims.get("codingEngine") == "vercel-sandbox" else " · Judge0 + Gemini")),
             "taskId": report["taskId"],
             "testsPassed": report["passedCount"],
             "testsTotal": report["totalCount"],

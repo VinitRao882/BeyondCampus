@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     rate_limit_per_minute: int = 30
     sqlite_path: str = str(BACKEND_DIR / "data" / "beyondcampus.db")
 
+    code_execution_provider: str = "judge0"
+    sandbox_runner_url: str = ""
+    sandbox_runner_token: str = ""
+    sandbox_runner_timeout_seconds: float = 45.0
     judge0_base_url: str = ""
     judge0_api_key: str = ""
     judge0_api_host: str = ""
@@ -37,6 +41,16 @@ class Settings(BaseSettings):
     allow_local_python_exec: bool = False
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.5-flash"
+
+    @property
+    def remote_engine(self) -> str:
+        return self.code_execution_provider.strip().lower()
+
+    @property
+    def remote_configured(self) -> bool:
+        if self.remote_engine == "vercel-sandbox":
+            return bool(self.sandbox_runner_url.startswith("https://") and len(self.sandbox_runner_token) >= 32)
+        return self.remote_engine == "judge0" and bool(self.judge0_base_url.strip())
 
     @property
     def production(self) -> bool:
