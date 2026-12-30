@@ -1553,7 +1553,12 @@ const HI_DATA_MAP = {
 };
 
 export function localizeData(text, lang) {
-  if (!text || lang !== 'hi') return text;
+  // API records such as Live Twist carry { en, hi } rather than plain text.
+  // React cannot render an object as a child; select a string before translating.
+  if (text && typeof text === 'object') {
+    return [text[lang], text.en, text.hi].find((value) => typeof value === 'string') ?? '';
+  }
+  if (typeof text !== 'string' || lang !== 'hi') return text;
   if (HI_DATA_MAP[text]) return HI_DATA_MAP[text];
   if (text.startsWith('Reviewer set ')) {
     return text.replace('Reviewer set ', 'समीक्षक ने सेट किया: ').replace(' -> ', ' → ');

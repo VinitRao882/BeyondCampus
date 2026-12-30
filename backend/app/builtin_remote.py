@@ -5,7 +5,7 @@ import json
 from secrets import randbelow, token_hex
 from .remote_runner import execute_remote
 
-ADAPTER = """
+BOOTSTRAP = """
 import json, sys, types
 try:
     from fastapi import FastAPI, HTTPException
@@ -20,6 +20,9 @@ except ImportError:
             return lambda fn: fn
     mod.FastAPI, mod.HTTPException = FastAPI, HTTPException
     sys.modules["fastapi"] = mod
+"""
+
+ADAPTER = BOOTSTRAP + """
 data = json.loads(sys.stdin.read())
 ns = {}
 exec(compile(CANDIDATE, "solution.py", "exec"), ns)

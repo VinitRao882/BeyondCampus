@@ -3,6 +3,8 @@ from datetime import datetime, timezone
 import json
 from pathlib import Path
 import sqlite3
+import time
+import httpx
 from typing import Any
 from uuid import uuid4
 
@@ -591,20 +593,29 @@ class SupabaseStore:
         return [self._to_candidate_dict(r, identities.get(r["id"]) if can_reveal else None) for r in rows]
 
     def save_submission(self, submission: dict[str, Any]) -> None:
-        self.client.table("submissions").upsert(
-            {
-                "id": submission["submissionId"],
-                "candidate_id": submission.get("candidateId", "BC-104"),
-                "task_id": submission["taskId"],
-                "code": submission.get("code", ""),
-                "passed_count": submission["passedCount"],
-                "total_count": submission["totalCount"],
-                "test_results": submission["results"],
-                "telemetry_logs": submission.get("telemetryLogs", {}),
-                "trust_signal": submission["trustSignal"],
-                "engine": submission.get("engine"),
-            }
-        ).execute()
+        row = {
+            "id": submission["submissionId"],
+            "candidate_id": submission.get("candidateId", "BC-104"),
+            "task_id": submission["taskId"],
+            "code": submission.get("code", ""),
+            "passed_count": submission["passedCount"],
+            "total_count": submission["totalCount"],
+            "test_results": submission["results"],
+            "telemetry_logs": submission.get("telemetryLogs", {}),
+            "trust_signal": submission["trustSignal"],
+            "engine": submission.get("engine"),
+        }
+        # The server-generated submission ID is stable across attempts. A read
+        # failure can occur after Postgres committed the write; upsert avoids
+        # creating duplicate submissions if we retry the same row.
+        for attempt in range(3):
+            try:
+                self.client.table("submissions").upsert(row).execute()
+                return
+            except (httpx.NetworkError, httpx.TimeoutException, httpx.RemoteProtocolError):
+                if attempt == 2:
+                    raise
+                time.sleep(0.2 * (2 ** attempt))
 
     def attach_proof_token(self, submission_id: str, token: str, viva_result: dict[str, Any]) -> bool:
         res = (
