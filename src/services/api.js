@@ -7,6 +7,7 @@ import { CANDIDATES, SHORTLIST_CUTOFF, TASK_BRIEF, VIVA_QUESTIONS } from './mock
 import { percent } from './workflowRules.js';
 import { ENV } from './env.js';
 import { supabase } from './supabaseClient.js';
+import { withRequestDeadline, withVivaDeadline, normalizeVivaQuestions } from './vivaRequests.js';
 
 export const API_BASE_URL = ENV.apiBaseUrl.replace(/\/+$/, '');
 export const USE_MOCK_API = ENV.useMockApi;
@@ -251,11 +252,11 @@ export async function fetchBackendHealth() {
     };
   }
   try {
-    const res = await fetch(`${API_BASE_URL}/health`, {
-      signal: AbortSignal.timeout(2500),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
+    return await withRequestDeadline(async signal => {
+      const res = await fetch(`${API_BASE_URL}/health`, { signal });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    }, 2500);
   } catch {
     return {
       ok: false,
@@ -449,11 +450,11 @@ export async function runHiddenTests({ taskId, code, telemetryLogs, candidateId 
   }
 
   try {
-    const report = await requestJson('/submissions/run', {
+    const report = await withRequestDeadline(signal => requestJson('/submissions/run', {
       method: 'POST',
       body: JSON.stringify({ taskId, candidateId, code, telemetryLogs }),
-      signal: AbortSignal.timeout(100000),
-    });
+      signal,
+    }), 100000);
     return report;
   } catch (err) {
     const message = err?.name === 'TimeoutError'
@@ -476,6 +477,7 @@ export async function generateVivaQuestions({
   telemetryLogs,
   previousQuestions = [],
   lang = 'en',
+  signal,
 }) {
   const buildFallback = (note) => ({
     engine: 'local-fallback',
@@ -501,10 +503,11 @@ export async function generateVivaQuestions({
   }
 
   if (!testReport?.submissionId) throw new Error('Run the coding assessment first.');
-  const data = await requestJson('/viva/questions?submissionId=' + encodeURIComponent(testReport.submissionId), {
-    signal: AbortSignal.timeout(60000),
-  });
-  return { ...data, questions: data.questions.map((q) => ({...q, prompt: q.prompt[lang] || q.prompt.en})) };
+  const data = await withVivaDeadline(
+    (requestSignal) => requestJson('/viva/questions?submissionId=' + encodeURIComponent(testReport.submissionId), { signal: requestSignal }),
+    60000, signal
+  );
+  return normalizeVivaQuestions(data);
 
 }
 
@@ -625,11 +628,11 @@ export async function evaluateVivaAnswers({
 
 export async function submitVivaApi(payload) {
   if (USE_MOCK_API) return null;
-  return requestJson('/viva/submit', {
+  return withVivaDeadline((signal) => requestJson('/viva/submit', {
     method: 'POST',
     body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(90000),
-  });
+    signal,
+  }), 90000);
 }
 
 export async function publishLiveCandidateApi(payload) {
