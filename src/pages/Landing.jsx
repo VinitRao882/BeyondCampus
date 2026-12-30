@@ -4,8 +4,7 @@ import {
   ArrowRight,
   Check,
   ShieldCheck,
-  ClipboardCheck,
-  Lock,
+  Code2,
   Database,
   KeyRound,
   Mic,
@@ -181,15 +180,15 @@ export default function Landing() {
           <div className="flex flex-col items-stretch gap-5 md:flex-row md:items-stretch md:justify-center md:gap-0">
             <div className="bc-deck-slot order-2 md:relative md:order-1 md:w-[32%] md:-mr-4" style={getSlotStyle('left')} onMouseEnter={() => setHoveredCard('left')} onFocus={() => setHoveredCard('left')} onBlur={() => setHoveredCard(null)}>
               <DeckCard
-                to={isCandidate ? '/candidate/profile' : isRecruiter ? '/verify' : '/reviewer/console'}
-                Icon={ClipboardCheck}
+                to={isCandidate ? '/candidate/profile' : isRecruiter ? '/verify' : isReviewer ? '/reviewer/console' : '/candidate/workspace'}
+                Icon={Code2}
                 moduleLabel={left.moduleLabel}
                 badgeText={left.tag}
                 accent="sky"
                 title={left.title}
                 subtitle={left.subtitle}
                 pills={left.pills}
-                action={isCandidate ? left.action : isRecruiter ? t.shell.navItems.verify : left.action}
+                action={isRecruiter ? t.shell.navItems.verify : isReviewer ? t.shell.navItems.reviewer : left.action}
               >
                 <ComparisonSlot fromLabel={left.fromLabel} fromValue={left.fromValue} toLabel={left.toLabel} toValue={left.toValue} />
               </DeckCard>
@@ -234,15 +233,15 @@ export default function Landing() {
 
             <div className="bc-deck-slot order-3 md:relative md:order-3 md:w-[32%] md:-ml-4" style={getSlotStyle('right')} onMouseEnter={() => setHoveredCard('right')} onFocus={() => setHoveredCard('right')} onBlur={() => setHoveredCard(null)}>
               <DeckCard
-                to={isCandidate ? '/candidate/proof-card' : isReviewer ? '/reviewer/console' : '/recruiter/dashboard'}
-                Icon={Lock}
+                to={isCandidate ? '/candidate/proof-card' : isReviewer ? '/reviewer/console' : isRecruiter ? '/recruiter/reveal' : '/candidate/proof-card'}
+                Icon={KeyRound}
                 moduleLabel={right.moduleLabel}
                 badgeText={right.tag}
                 accent="amber"
                 title={right.title}
                 subtitle={right.subtitle}
                 pills={right.pills}
-                action={isReviewer ? t.shell.navItems.reviewer : right.action}
+                action={isReviewer ? t.shell.navItems.reviewer : isRecruiter ? t.shell.navItems.reveal : right.action}
               >
                 <ComparisonSlot fromLabel={right.fromLabel} fromValue={right.fromValue} toLabel={right.toLabel} toValue={right.toValue} />
               </DeckCard>
@@ -273,7 +272,7 @@ export default function Landing() {
         </div>
       </section>
 
-      {!isCandidate && (
+      {!isReviewer && (
         <section className="border-t border-[#e0dcd4] py-16 sm:py-20 dark:border-[#272523]">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <div className="lg-card overflow-hidden rounded-2xl">
@@ -283,12 +282,10 @@ export default function Landing() {
                   <h2 className="font-display mt-1.5 text-xl font-semibold tracking-[-0.02em] text-[#000000] sm:text-2xl dark:text-[#e4e4e4]">{demoPreview.title}</h2>
                   <p className="mt-1 text-xs text-[#575757] dark:text-[#7a7a7a]">{demoPreview.role}</p>
                 </div>
-                {!isReviewer && (
-                  <Link to={isRecruiter ? '/recruiter/comparison' : '/login?role=recruiter'} className="lg-pill-dark group inline-flex h-9 shrink-0 items-center gap-1.5 px-5 text-xs font-semibold">
-                    <span>{demoPreview.cta}</span>
-                    <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5" strokeWidth={1.75} aria-hidden="true" />
-                  </Link>
-                )}
+                <Link to={isRecruiter ? '/recruiter/dashboard' : isCandidate ? '/candidate/dashboard' : '/candidate/task'} className="lg-pill-dark group inline-flex h-9 shrink-0 items-center gap-1.5 px-5 text-xs font-semibold">
+                  <span>{isRecruiter ? t.shell.navItems.dashboard : demoPreview.cta}</span>
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5" strokeWidth={1.75} aria-hidden="true" />
+                </Link>
               </div>
               <div className="divide-y divide-[#e0dcd4] dark:divide-[#34312e]">
                 {demoPreview.rows.map((row) => (

@@ -8,6 +8,12 @@ import {
 } from 'react';
 import { supabase } from '../services/supabaseClient';
 import { ENV, isSupabaseConfigured } from '../services/env';
+import {
+  clearStoredProfile,
+  computeProfileCompletion,
+  readStoredProfile,
+  writeStoredProfile,
+} from '../services/profileStorage';
 
 const AuthContext = createContext(null);
 const SESSION_KEY = 'bc_demo_session';
@@ -52,6 +58,83 @@ export function AuthProvider({ children }) {
   const requiresSupabase = ENV.authMode === 'supabase';
   const [session, setSession] = useState(() => useSupabase ? offlineCandidate() : requiresSupabase ? null : readStoredSession());
   const [loading, setLoading] = useState(useSupabase);
+  const [profile, setProfile] = useState(() =>
+    readStoredProfile(useSupabase ? offlineCandidate() : requiresSupabase ? null : readStoredSession())
+  );
+
+  useEffect(() => {
+    setProfile(readStoredProfile(session));
+  }, [session?.userId, session?.email, session?.id, session?.role]);
+
+  const updateProfile = useCallback(
+    async (patch) => {
+      if (!session) return { profile: null, error: new Error('Sign in required.') };
+      const current = readStoredProfile(session);
+      const next = writeStoredProfile(session, {
+        ...current,
+        ...patch,
+        links: {
+          ...current.links,
+          ...(patch.links || {}),
+        },
+        notifications: {
+          ...current.notifications,
+          ...(patch.notifications || {}),
+        },
+      });
+      setProfile(next);
+      setSession((prev) => {
+        if (!prev) return prev;
+        const updatedSession = {
+          ...prev,
+          fullName: next.fullName || prev.fullName,
+          college: next.college !== undefined ? next.college : prev.college,
+          organization: next.organization !== undefined ? next.organization : prev.organization,
+          specialty: next.specialty !== undefined ? next.specialty : prev.specialty,
+        };
+        if (updatedSession.isDemo) {
+          try {
+            window.localStorage.setItem(SESSION_KEY, JSON.stringify(updatedSession));
+            if (updatedSession.role === 'candidate' && updatedSession.email) {
+              const demoProfileKey = 'bc_demo_profile_v2:' + updatedSession.email.trim().toLowerCase();
+              window.localStorage.setItem(
+                demoProfileKey,
+                JSON.stringify({ fullName: updatedSession.fullName, college: updatedSession.college })
+              );
+            }
+          } catch {
+            // Ignore storage restrictions
+          }
+        }
+        return updatedSession;
+      });
+      if (useSupabase && supabase && session.userId && patch.fullName) {
+        await supabase.auth
+          .updateUser({
+            data: {
+              full_name: next.fullName,
+              college: next.college || '',
+            },
+          })
+          .catch(() => {});
+      }
+      return { profile: next, error: null };
+    },
+    [session, useSupabase]
+  );
+
+  const resetProfile = useCallback(() => {
+    if (!session) return null;
+    clearStoredProfile(session);
+    const fresh = readStoredProfile(session);
+    setProfile(fresh);
+    return fresh;
+  }, [session]);
+
+  const profileCompletion = useMemo(
+    () => computeProfileCompletion(profile, session?.role || 'candidate'),
+    [profile, session?.role]
+  );
 
   const hydrateSupabaseSession = useCallback(async (sbSession) => {
     if (!supabase || !sbSession?.user) {
@@ -288,6 +371,8 @@ export function AuthProvider({ children }) {
   const value = useMemo(
     () => ({
       session,
+      profile,
+      profileCompletion,
       role: session?.role || 'candidate',
       loading,
       isAuthenticated: Boolean(session),
@@ -296,8 +381,10 @@ export function AuthProvider({ children }) {
       signIn,
       signInDemo,
       signOut,
+      updateProfile,
+      resetProfile,
     }),
-    [session, loading, useSupabase, requiresSupabase, signUp, signIn, signInDemo, signOut]
+    [session, profile, profileCompletion, loading, useSupabase, requiresSupabase, signUp, signIn, signInDemo, signOut, updateProfile, resetProfile]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

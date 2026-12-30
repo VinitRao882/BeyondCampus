@@ -12,6 +12,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { generateBlindId, useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { useI18n } from '../hooks/useI18n';
 import BrandLogo from '../components/BrandLogo';
 
@@ -28,6 +29,7 @@ export default function Auth({ defaultMode = 'signup' }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { signUp, signIn, signInDemo, isSupabaseAuth, session } = useAuth();
+  const toast = useToast();
   const { lang, setLang, t } = useI18n();
   const a = t.authPage;
 
@@ -115,25 +117,64 @@ export default function Auth({ defaultMode = 'signup' }) {
     if (submitting) return;
     setError('');
     setInfo('');
-    if (!email.trim() || !email.includes('@')) { setError(a.errInvalidEmail); return; }
-    if (password.length < 6) { setError(a.errShortPassword); return; }
-    if (mode === 'signup' && role !== 'candidate') { setError('Candidate signup only.'); return; }
-    if (mode === 'signup' && !agreed) { setError(a.errAgreePledge); return; }
+    if (!email.trim() || !email.includes('@')) {
+      setError(a.errInvalidEmail);
+      toast.error(t.toasts.checkFieldsTitle, a.errInvalidEmail);
+      return;
+    }
+    if (password.length < 6) {
+      setError(a.errShortPassword);
+      toast.error(t.toasts.checkFieldsTitle, a.errShortPassword);
+      return;
+    }
+    if (mode === 'signup' && role !== 'candidate') {
+      const msg = 'Candidate signup only.';
+      setError(msg);
+      toast.error(t.toasts.signUpFailedTitle, msg);
+      return;
+    }
+    if (mode === 'signup' && !agreed) {
+      setError(a.errAgreePledge);
+      toast.error(t.toasts.checkFieldsTitle, a.errAgreePledge);
+      return;
+    }
 
     setSubmitting(true);
     try {
       let targetRole = role;
       if (mode === 'signup') {
         const res = await signUp({ role, email: email.trim(), password, fullName: fullName.trim(), college: college.trim(), organization: organization.trim(), specialty });
-        if (res?.error) { setError(res.error.message); return; }
-        if (res?.requiresConfirmation) {
-          setInfo(a.infoVerifyInbox);
+        if (res?.error) {
+          setError(res.error.message);
+          toast.error(t.toasts.signUpFailedTitle, res.error.message);
           return;
         }
+        if (res?.requiresConfirmation) {
+          setInfo(a.infoVerifyInbox);
+          toast.info(t.toasts.verifyEmailTitle, a.infoVerifyInbox, { duration: 7000 });
+          return;
+        }
+        toast.success(
+          t.toasts.signedUpTitle,
+          t.toasts.signedUpMsgTpl.replace('{id}', res?.session?.id || previewBlindId)
+        );
       } else {
         const res = await signIn({ role, email: email.trim(), password });
-        if (res?.error) { setError(res.error.message); return; }
+        if (res?.error) {
+          setError(res.error.message);
+          toast.error(t.toasts.signInFailedTitle, res.error.message);
+          return;
+        }
         if (res?.role) targetRole = res.role;
+        const activeName = res?.session?.fullName || res?.session?.user?.email || email.trim();
+        const activeId = res?.session?.id || (targetRole === 'candidate' ? previewBlindId : targetRole === 'reviewer' ? 'REV-07' : 'REC-01');
+        toast.success(
+          t.toasts.signedInTitle,
+          t.toasts.signedInMsgTpl
+            .replace('{name}', activeName)
+            .replace('{role}', activeRole.label)
+            .replace('{id}', activeId)
+        );
       }
       navigate(resolveDestination(targetRole), { replace: true });
     } finally {
@@ -142,7 +183,14 @@ export default function Auth({ defaultMode = 'signup' }) {
   };
 
   const handleDemoQuick = (demoRole) => {
-    signInDemo({ role: demoRole });
+    const res = signInDemo({ role: demoRole });
+    const roleLabel = a.roles[demoRole]?.label || demoRole;
+    toast.success(
+      t.toasts.demoSignedInTitle,
+      t.toasts.demoSignedInMsgTpl
+        .replace('{role}', roleLabel)
+        .replace('{id}', res?.session?.id || '')
+    );
     navigate(resolveDestination(demoRole), { replace: true });
   };
 
