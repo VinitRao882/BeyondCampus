@@ -456,7 +456,12 @@ export async function runHiddenTests({ taskId, code, telemetryLogs, candidateId 
     });
     return report;
   } catch (err) {
-    throw new Error('Assessment service unavailable: ' + (err?.message || 'Please retry'));
+    const message = err?.name === 'TimeoutError'
+      ? 'Assessment timed out. Wait a moment and retry.'
+      : err instanceof TypeError
+      ? 'Could not connect to the assessment backend. Check your connection and retry.'
+      : (err?.message || 'Please retry');
+    throw new Error('Assessment service unavailable: ' + message);
   }
 }
 

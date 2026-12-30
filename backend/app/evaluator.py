@@ -9,6 +9,7 @@ from typing import Any
 
 from .remote_runner import EvaluatorUnavailable, grade_stdout
 from .builtin_remote import grade_builtin
+from .twist_remote import grade_twist
 from .config import Settings
 
 MAX_CODE_CHARS = 16_000
@@ -645,16 +646,24 @@ def get_twist_spec(task_id: str) -> dict[str, Any]:
 
 def evaluate_twist(code: str, task_id: str, settings: Settings | None = None, hidden_cases: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     """Run live adaptation twist verification after AST safety validation."""
-    violation = validate_safe_python(code)
     spec = _TWIST_SPECS.get(task_id)
+    # Custom tasks use stdin and stdout; input() is valid inside the isolated runner.
+    if not spec:
+        if hidden_cases and settings and settings.remote_configured:
+            if len(code) > MAX_CODE_CHARS:
+                raise ValueError("Submission too long")
+            return grade_stdout(code, hidden_cases, settings)
+        if hidden_cases:
+            raise EvaluatorUnavailable("An isolated execution provider is required for custom tasks")
+        raise ValueError(f"Live twist not configured for task '{task_id}'")
+
+    violation = validate_safe_python(code)
     if violation:
         labels = spec["labels"] if spec else ["Live adaptation check"]
         return [{"id": f"tw{i}", "name": lbl, "passed": False, "detail": violation} for i, lbl in enumerate(labels, 1)]
 
-    if not spec:
-        if hidden_cases and settings:
-            return grade_stdout(code, hidden_cases, settings)
-        raise ValueError(f"Live twist not configured for task '{task_id}'")
+    if settings and settings.remote_configured:
+        return grade_twist(code, task_id, spec["labels"], settings)
 
     if settings and (settings.production or not settings.allow_local_python_exec):
         raise EvaluatorUnavailable("Local twist execution is disabled in this environment")

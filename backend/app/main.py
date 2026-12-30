@@ -2,10 +2,12 @@ from collections import defaultdict, deque
 from datetime import datetime, timezone
 from hashlib import sha256
 import time
+import httpx
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from .ai_viva import (
     evaluate_viva_with_gemini,
@@ -91,6 +93,16 @@ def create_app(
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    @app.exception_handler(httpx.TransportError)
+    async def handle_transport_error(_request: Request, _exc: httpx.TransportError):
+        # Handled inside CORS middleware so the browser receives a usable response.
+        # Do not expose upstream URLs, API keys, or connection details.
+        return JSONResponse(
+            status_code=503,
+            content={"detail": "The backend could not complete the request. Please retry in a moment."},
+            headers={"Retry-After": "2"},
+        )
 
     submission_windows: dict[str, deque[float]] = defaultdict(deque)
 
@@ -248,7 +260,7 @@ def create_app(
                 settings=cfg,
                 hidden_cases=task.get("hiddenCases"),
             )
-            engine = cfg.remote_engine if (task.get("hiddenCases") and cfg.remote_configured) else "local-twist"
+            engine = cfg.remote_engine if cfg.remote_configured else "local-twist"
         except EvaluatorUnavailable as exc:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
         except ValueError as exc:
