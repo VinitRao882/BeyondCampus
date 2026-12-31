@@ -8,7 +8,7 @@ import BrandLogo from '../../components/BrandLogo';
 import { useI18n } from '../../hooks/useI18n';
 import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
 import { verifySkillProofToken } from '../../services/proof';
-import { USE_MOCK_API, verifyProofApi } from '../../services/api';
+import { USE_MOCK_API, TEACHBACK_ENABLED, verifyProofApi } from '../../services/api';
 
 export default function ProofCard() {
   const { lang, t } = useI18n();
@@ -81,6 +81,10 @@ export default function ProofCard() {
       </div>
 
       <StepRail current="proof" />
+      {TEACHBACK_ENABLED && <div className="lg-card my-4 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div><strong>TeachBack AI</strong><p className="text-xs mt-1">{lang === 'hi' ? 'वैकल्पिक पूरक साक्ष्य: सिखाएँ, सुधारें, लागू करें। प्रकाशित करने से पहले पूरा करें।' : 'Optional additional evidence: Teach, Correct, Apply. Complete before publishing to blind review.'}</p></div>
+        <Link to="/candidate/teachback" className="lg-pill-primary px-4 py-2 text-xs">{lang === 'hi' ? 'TeachBack खोलें' : 'Open TeachBack'}</Link>
+      </div>}
 
       <article className="bc-enter lg-card overflow-hidden rounded-2xl">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e0dcd4] bg-[#f5f3f1] px-6 py-3.5 dark:border-[#34312e] dark:bg-[#161615]">

@@ -23,6 +23,7 @@ import TaskBrief from './pages/candidate/TaskBrief';
 import Workspace from './pages/candidate/Workspace';
 import LiveViva from './pages/candidate/LiveViva';
 import ProofCard from './pages/candidate/ProofCard';
+import TeachBack from './pages/candidate/TeachBack';
 import Console from './pages/reviewer/Console';
 import Dashboard from './pages/recruiter/Dashboard';
 import Comparison from './pages/recruiter/Comparison';
@@ -204,6 +205,7 @@ function AppLayout() {
                 </ProtectedRoute>
               }
             />
+            <Route path="/candidate/teachback" element={<ProtectedRoute allowedRoles={['candidate']}><TeachBack /></ProtectedRoute>} />
             <Route
               path="/reviewer/console"
               element={

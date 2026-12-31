@@ -44,6 +44,7 @@ from .schemas import (
 )
 from .security import create_proof_token, redact_pii, verify_proof_token
 from .seed import VIVA_QUESTIONS
+from .teachback import register_teachback, digest
 from .store import LocalSqliteStore, SupabaseStore, create_store
 
 
@@ -117,6 +118,8 @@ def create_app(
                 detail="Rate limit exceeded — wait a minute before running tests again.",
             )
         bucket.append(now)
+
+    register_teachback(app, cfg, active_store, owned_submission, _enforce_rate_limit)
 
     @app.get("/api/v1/health", response_model=HealthOut)
     def health() -> HealthOut:
@@ -534,6 +537,10 @@ def create_app(
                 "portfolioUrl": saved_profile.get("portfolioUrl") or "",
             },
         }
+        if cfg.teachback_enabled:
+            teachback = active_store.get_teachback(report["submissionId"])
+            if teachback and teachback["complete"] and teachback["baseDigest"] == digest(proof_token):
+                candidate["reviewerDecision"]["teachbackSubmissionId"] = report["submissionId"]
         try:
             return {**active_store.upsert_live_candidate(candidate), "identity": None}
         except ValueError as exc:

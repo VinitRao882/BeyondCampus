@@ -101,6 +101,11 @@ class LocalSqliteStore:
                     payload text not null,
                     created_at text not null
                 );
+                create table if not exists teachback_sessions (
+                    submission_id text primary key,
+                    version integer not null,
+                    payload text not null
+                );
                 create table if not exists reveal_state (
                     id integer primary key check (id = 1),
                     shortlist_cutoff integer not null,
@@ -249,6 +254,21 @@ class LocalSqliteStore:
             conn.execute("update submissions set payload = ? where id = ?", (json.dumps(payload), submission_id))
             return questions
 
+    def get_teachback(self, submission_id):
+        with self._connect() as conn:
+            row = conn.execute("select payload from teachback_sessions where submission_id = ?", (submission_id,)).fetchone()
+            return json.loads(row["payload"]) if row else None
+
+    def save_teachback(self, submission_id, expected_version, state):
+        with self._connect() as conn:
+            if expected_version == -1:
+                result = conn.execute("insert or ignore into teachback_sessions values (?, ?, ?)",
+                                      (submission_id, state["version"], json.dumps(state)))
+            else:
+                result = conn.execute("update teachback_sessions set version = ?, payload = ? where submission_id = ? and version = ?",
+                                      (state["version"], json.dumps(state), submission_id, expected_version))
+            return result.rowcount == 1
+
     def get_submission(self, submission_id: str) -> dict[str, Any] | None:
         with self._connect() as conn:
             row = conn.execute(
@@ -307,6 +327,7 @@ class LocalSqliteStore:
             cand = json.loads(row["payload"])
             cand["evidenceStatus"] = status
             cand["reviewerDecision"] = {
+                **{k: v for k, v in cand.get("reviewerDecision", {}).items() if k == "teachbackSubmissionId"},
                 "status": status,
                 "note": note.strip() or f"Reviewer decision: {status}",
                 "humanReviewed": True,
@@ -409,6 +430,7 @@ class LocalSqliteStore:
         with self._connect() as conn:
             conn.execute("delete from candidates_blind")
             conn.execute("delete from candidate_identities")
+            conn.execute("delete from teachback_sessions")
             conn.execute("delete from submissions")
             conn.execute("delete from audit_log")
             conn.execute(
@@ -634,6 +656,17 @@ class SupabaseStore:
         existing = self.get_submission(submission_id)
         return existing.get("questions") if existing else None
 
+    def get_teachback(self, submission_id):
+        result = self.client.table("teachback_sessions").select("payload").eq("submission_id", submission_id).maybe_single().execute()
+        return result.data["payload"] if result and result.data else None
+
+    def save_teachback(self, submission_id, expected_version, state):
+        table = self.client.table("teachback_sessions")
+        row = {"submission_id": submission_id, "version": state["version"], "payload": state}
+        if expected_version == -1:
+            return bool(table.upsert(row, on_conflict="submission_id", ignore_duplicates=True).execute().data)
+        return bool(table.update(row).eq("submission_id", submission_id).eq("version", expected_version).execute().data)
+
     def get_submission(self, submission_id: str) -> dict[str, Any] | None:
         res = (
             self.client.table("submissions")
@@ -701,6 +734,7 @@ class SupabaseStore:
         cand = self._to_candidate_dict(row, None)
         cand["evidenceStatus"] = status
         cand["reviewerDecision"] = {
+                **{k: v for k, v in cand.get("reviewerDecision", {}).items() if k == "teachbackSubmissionId"},
             "status": status,
             "note": note.strip() or f"Reviewer decision: {status}",
                 "humanReviewed": True,

@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, XCircle, ShieldCheck, Fingerprint, Loader2, ArrowLeft } from 'lucide-react';
 import EvidenceBadge from '../components/EvidenceBadge';
-import { USE_MOCK_API, verifyProofApi } from '../services/api';
+import { USE_MOCK_API, TEACHBACK_ENABLED, verifyProofApi, verifyTeachback } from '../services/api';
 import { verifySkillProofToken } from '../services/proof';
 import { useI18n } from '../hooks/useI18n';
 
 export default function VerifyProof() {
   const { lang } = useI18n();
   const tr = (en, hi) => lang === 'hi' ? hi : en;
+  const [teachback, setTeachback] = useState(false);
   const [token, setToken] = useState('');
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState(null);
@@ -25,7 +26,7 @@ export default function VerifyProof() {
     setResult(null);
     setError('');
     try {
-      const res = USE_MOCK_API ? await verifySkillProofToken(trimmed) : await verifyProofApi(trimmed);
+      const res = teachback ? await verifyTeachback(trimmed) : USE_MOCK_API ? await verifySkillProofToken(trimmed) : await verifyProofApi(trimmed);
       setResult(res);
     } catch (err) {
       setResult(null);
@@ -36,7 +37,7 @@ export default function VerifyProof() {
   };
 
   const claims = result?.valid ? result.claims : null;
-  const fullAssessment = !USE_MOCK_API && claims?.codingEngine === 'judge0' && claims?.vivaEngine === 'gemini' && ['production','prod'].includes(claims?.environment);
+  const fullAssessment = !USE_MOCK_API && ['judge0','vercel-sandbox'].includes(claims?.codingEngine) && claims?.vivaEngine === 'gemini' && ['production','prod'].includes(claims?.environment);
 
   return (
     <div className="mx-auto max-w-[920px] px-4 py-8 sm:px-6 lg:px-8">
@@ -68,6 +69,7 @@ export default function VerifyProof() {
           className="space-y-4"
         >
           <div>
+            {TEACHBACK_ENABLED && <label className="block mb-3 text-sm flex items-center gap-2"><input type="checkbox" checked={teachback} disabled={checking} onChange={e => { setTeachback(e.target.checked); setResult(null); setError(''); }} />{tr('Verify TeachBack supplementary credential','TeachBack पूरक प्रमाणपत्र सत्यापित करें')}</label>}
             <label htmlFor="verify-jws-input" className="block text-xs font-medium text-[#403d39] dark:text-[#ccc5b9]">
               {tr('Credential Verification Token', 'प्रमाणपत्र सत्यापन टोकन')}
             </label>
@@ -109,7 +111,13 @@ export default function VerifyProof() {
           </div>
         )}
 
-        {claims && (
+        {claims?.kind === 'teachback-v1' && <div className="lg-well rounded-xl mt-5 p-4 space-y-2 text-sm">
+          <strong>{tr('Server verified linked TeachBack credential','सर्वर ने TeachBack लिंक सत्यापित किया')}</strong>
+          <p>{tr('Anonymous ID','गुमनाम आईडी')}: {claims.sub} · {claims.teachbackScore}/100</p>
+          <p>{claims.environment} · Gemini · {tr('Supplementary only; original 70:30 score unchanged.','केवल पूरक; मूल 70:30 स्कोर नहीं बदलता।')}</p>
+          <p className="break-all text-xs">Skill Proof SHA-256: {claims.baseDigest}</p>
+        </div>}
+        {claims && claims.kind !== 'teachback-v1' && (
           <div className="mt-5 rounded-xl border border-[#e0dcd4] bg-[#f5f3f1] p-5 dark:border-[#34312e] dark:bg-[#161615]">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e0dcd4] pb-3 dark:border-[#34312e]">
               <div className="inline-flex items-center gap-2 text-sm font-semibold text-[#000000] dark:text-[#e4e4e4]">

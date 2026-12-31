@@ -804,3 +804,16 @@ export async function runLiveTwist({ taskId = 'task-fastapi-001', code, telemetr
     body: JSON.stringify({ taskId, code, telemetryLogs }),
   });
 }
+
+export const TEACHBACK_ENABLED = !USE_MOCK_API && ENV.teachbackEnabled;
+function teachbackRequest(path, body, signal) {
+  return withRequestDeadline(abortSignal => requestJson('/teachback' + path, {
+    ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
+    signal: abortSignal,
+  }), 110000, signal);
+}
+export const getTeachback = (id, signal) => teachbackRequest('/submissions/' + encodeURIComponent(id), undefined, signal);
+export const startTeachback = (id, signal) => teachbackRequest('/submissions/' + encodeURIComponent(id) + '/start', {}, signal);
+export const answerTeachback = (id, version, answer, signal) => teachbackRequest('/submissions/' + encodeURIComponent(id) + '/answer', { version, answer }, signal);
+export const getPublishedTeachback = (id, signal) => teachbackRequest('/published/' + encodeURIComponent(id), undefined, signal);
+export const verifyTeachback = (token, signal) => teachbackRequest('/verify', { token }, signal);

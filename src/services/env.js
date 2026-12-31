@@ -8,6 +8,7 @@ const metaEnv =
 export const ENV = {
   apiBaseUrl: metaEnv.VITE_API_URL || (metaEnv.PROD ? '/api/v1' : 'http://localhost:8000/api/v1'),
   useMockApi: metaEnv.VITE_USE_MOCK_API !== 'false',
+  teachbackEnabled: metaEnv.VITE_ENABLE_TEACHBACK === "true",
   appName: metaEnv.VITE_APP_NAME || 'BeyondCampus',
   brandTagline: (metaEnv.VITE_BRAND_TAGLINE || '').trim(),
   brandLogoUrl: (metaEnv.VITE_BRAND_LOGO_URL || '').trim(),
