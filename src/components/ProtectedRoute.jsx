@@ -5,7 +5,7 @@ import { useI18n } from '../hooks/useI18n';
 import MfaChallengePanel from './MfaChallengePanel';
 
 export default function ProtectedRoute({ allowedRoles, children }) {
-  const { isAuthenticated, role, loading, isSupabaseAuth, signInDemo, signOut, mfa, mfaChallengeRequired } = useAuth();
+  const { isAuthenticated, role, loading, isSupabaseAuth, signInDemo, signOut, mfa, mfaChallengeRequired, passwordRecovery } = useAuth();
   const { t } = useI18n();
   const location = useLocation();
 
@@ -18,6 +18,10 @@ export default function ProtectedRoute({ allowedRoles, children }) {
         </div>
       </div>
     );
+  }
+
+  if (passwordRecovery) {
+    return <Navigate to="/login?mode=recovery" replace />;
   }
 
   if (!isAuthenticated) {

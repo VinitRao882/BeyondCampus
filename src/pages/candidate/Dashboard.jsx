@@ -1,14 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
+  Building2,
   CheckCircle2,
   Clock,
   EyeOff,
   FileCode2,
   FlaskConical,
   Layers,
+  MapPin,
   ShieldCheck,
+  Sparkles,
   UserCheck,
   UserPlus,
 } from 'lucide-react';
@@ -16,6 +19,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
 import { useI18n } from '../../hooks/useI18n';
 import { fetchCandidateProfileApi, listTasks } from '../../services/api';
+import { computeSkillMatches } from '../../services/skillMatch';
 
 const pickText = (field, lang) => (typeof field === 'string' ? field : field?.[lang] || field?.en || '');
 
@@ -30,6 +34,7 @@ export default function CandidateDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [profile, setProfile] = useState(null);
+  const [skillFilter, setSkillFilter] = useState('recommended');
 
   const profileKey = session?.userId || session?.email || session?.id || 'local';
 
@@ -63,6 +68,31 @@ export default function CandidateDashboard() {
 
   const activeTaskId = liveSession.taskId || liveSession.testReport?.taskId || 'task-fastapi-001';
   const profileComplete = Boolean(profile?.fullName?.trim() && profile?.college?.trim());
+  const candidateSkills = useMemo(() => (Array.isArray(profile?.skills) ? profile.skills : []), [profile?.skills]);
+
+  const rankedTasks = useMemo(() => {
+    const withMatches = tasks.map((item) => ({
+      item,
+      match: computeSkillMatches(candidateSkills, item),
+    }));
+    withMatches.sort((a, b) => b.match.score - a.match.score);
+    return withMatches;
+  }, [tasks, candidateSkills]);
+
+  const matchedTaskCount = useMemo(
+    () => rankedTasks.filter((entry) => entry.match.score > 0).length,
+    [rankedTasks]
+  );
+
+  const visibleTasks = useMemo(() => {
+    if (skillFilter === 'all') return rankedTasks;
+    if (skillFilter === 'recommended') {
+      return matchedTaskCount > 0 ? rankedTasks.filter((e) => e.match.score > 0) : rankedTasks;
+    }
+    return rankedTasks.filter(({ item }) =>
+      computeSkillMatches([skillFilter], item).score > 0
+    );
+  }, [rankedTasks, skillFilter, matchedTaskCount]);
 
   const getTaskStatus = (id) => {
     if (liveSession.publishedToReview && liveSession.proofClaims?.taskId === id) {
@@ -198,13 +228,63 @@ export default function CandidateDashboard() {
       )}
 
       <section className="bc-enter bc-delay-1 mt-6">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="font-display text-base font-semibold text-[#000000] dark:text-[#e4e4e4]">
-            {tr('Your Assigned Assessments', 'आपके असाइन किए गए असेसमेंट')}
-          </h2>
-          <span className="font-mono-tabular text-xs text-[#575757] dark:text-[#7a7a7a]">
-            {loading ? tr('Loading…', 'लोड हो रहा है…') : `${tasks.length} ${tr('tasks', 'टास्क')}`}
-          </span>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-base font-semibold text-[#000000] dark:text-[#e4e4e4]">
+              {tr('Your Assigned Assessments', 'आपके असाइन किए गए असेसमेंट')}
+            </h2>
+            <p className="mt-0.5 text-xs text-[#575757] dark:text-[#8f8f8f]">
+              {candidateSkills.length > 0
+                ? tr(
+                    `Matched to your profile skills: ${candidateSkills.join(', ')}`,
+                    `आपकी प्रोफ़ाइल के कौशल से मिलान: ${candidateSkills.join(', ')}`
+                  )
+                : tr(
+                    'Add skills in your profile to highlight matching assessments.',
+                    'कौशल के अनुसार असेसमेंट देखने के लिए प्रोफ़ाइल में कौशल जोड़ें।'
+                  )}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {candidateSkills.length > 0 && matchedTaskCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setSkillFilter('recommended')}
+                className={`h-8 rounded-full px-3 text-xs font-medium transition-colors ${
+                  skillFilter === 'recommended'
+                    ? 'bg-[#eb5e28] text-[#fffcf2]'
+                    : 'lg-pill'
+                }`}
+              >
+                {tr(`Skill Matched (${matchedTaskCount})`, `कौशल मिलान (${matchedTaskCount})`)}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setSkillFilter('all')}
+              className={`h-8 rounded-full px-3 text-xs font-medium transition-colors ${
+                skillFilter === 'all' || (skillFilter === 'recommended' && matchedTaskCount === 0)
+                  ? 'bg-[#252422] text-[#fffcf2] dark:bg-[#fffcf2] dark:text-[#252422]'
+                  : 'lg-pill'
+              }`}
+            >
+              {tr(`All (${tasks.length})`, `सभी (${tasks.length})`)}
+            </button>
+            {candidateSkills.slice(0, 4).map((skill) => (
+              <button
+                key={skill}
+                type="button"
+                onClick={() => setSkillFilter(skillFilter === skill ? 'all' : skill)}
+                className={`h-8 rounded-full px-3 text-xs font-medium transition-colors ${
+                  skillFilter === skill
+                    ? 'bg-[#eb5e28] text-[#fffcf2]'
+                    : 'lg-pill'
+                }`}
+              >
+                {skill}
+              </button>
+            ))}
+          </div>
         </div>
 
         {error && (
@@ -214,9 +294,10 @@ export default function CandidateDashboard() {
         )}
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {tasks.map((item) => {
+          {visibleTasks.map(({ item, match }) => {
             const st = getTaskStatus(item.id);
             const isCurrent = item.id === activeTaskId;
+            const rec = item.recruiterInfo || {};
             return (
               <article
                 key={item.id}
@@ -230,7 +311,14 @@ export default function CandidateDashboard() {
                       <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                       <span>{st.label}</span>
                     </span>
-                    <span className="font-mono-tabular text-[11px] text-[#575757] dark:text-[#7a7a7a]">{item.id}</span>
+                    {match.score > 0 ? (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-[#16a34a]/40 bg-[#16a34a]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#15803d] dark:border-[#4ade80]/30 dark:text-[#86efac]">
+                        <Sparkles className="h-3 w-3" aria-hidden="true" />
+                        <span>{match.matchedSkills.slice(0, 2).join(' · ')}</span>
+                      </span>
+                    ) : (
+                      <span className="font-mono-tabular text-[11px] text-[#575757] dark:text-[#7a7a7a]">{item.id}</span>
+                    )}
                   </div>
 
                   <h3 className="font-display mt-3.5 text-lg font-semibold leading-snug text-[#000000] dark:text-[#e4e4e4]">
@@ -239,6 +327,24 @@ export default function CandidateDashboard() {
                   <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[#464646] dark:text-[#a7a7a7]">
                     {pickText(item.summary, lang)}
                   </p>
+
+                  {rec.companyName && (
+                    <div className="lg-well mt-3.5 rounded-xl p-3 text-xs">
+                      <div className="flex items-center gap-1.5 font-semibold text-[#252422] dark:text-[#fffcf2]">
+                        <Building2 className="h-3.5 w-3.5 shrink-0 text-[#eb5e28]" aria-hidden="true" />
+                        <span className="truncate">{rec.companyName}</span>
+                      </div>
+                      <p className="mt-1 truncate text-[11px] text-[#575757] dark:text-[#8f8f8f]">
+                        {[rec.industry, rec.city].filter(Boolean).join(' · ') || rec.recruiterTitle}
+                      </p>
+                      {rec.recruiterName && (
+                        <p className="mt-0.5 inline-flex items-center gap-1 truncate text-[11px] text-[#6a655e] dark:text-[#928c84]">
+                          <MapPin className="h-3 w-3 shrink-0 opacity-70" aria-hidden="true" />
+                          <span>{rec.recruiterName}{rec.recruiterTitle ? ` (${rec.recruiterTitle})` : ''}</span>
+                        </p>
+                      )}
+                    </div>
+                  )}
 
                   <div className="mt-4 space-y-2 border-t border-[#e0dcd4] pt-3 text-xs dark:border-[#34312e]">
                     <div className="flex items-center gap-2 text-[#464646] dark:text-[#a7a7a7]">
@@ -270,6 +376,11 @@ export default function CandidateDashboard() {
               </article>
             );
           })}
+          {!loading && visibleTasks.length === 0 && (
+            <div className="lg-card rounded-2xl p-6 text-center text-xs text-[#575757] md:col-span-3 dark:text-[#8f8f8f]">
+              {tr('No assessments match this skill filter yet.', 'इस कौशल फ़िल्टर से कोई असेसमेंट मेल नहीं खाता।')}
+            </div>
+          )}
         </div>
       </section>
     </div>

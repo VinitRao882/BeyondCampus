@@ -32,6 +32,7 @@ from .schemas import (
     ProofVerifyOut,
     ProofVerifyRequest,
     PublishLiveRequest,
+    RecruiterProfileRequest,
     RevealConfirmRequest,
     ReviewerDecisionRequest,
     SubmissionRunOut,
@@ -184,8 +185,76 @@ def create_app(
             **saved,
         }
 
+    def _recruiter_public_info(user: AuthUser, saved: dict) -> dict:
+        return {
+            "recruiterUserId": user.id,
+            "companyName": saved.get("organization") or "Verified Hiring Partner",
+            "recruiterName": saved.get("fullName") or user.full_name or "Hiring Lead",
+            "recruiterTitle": saved.get("title") or "Technical Recruiter",
+            "industry": saved.get("industry") or "Software Engineering",
+            "city": saved.get("city") or "",
+            "companySize": saved.get("companySize") or "",
+            "website": saved.get("website") or "",
+            "aboutCompany": saved.get("aboutCompany") or "",
+        }
+
+    @app.get("/api/v1/recruiter/profile")
+    def get_recruiter_profile(
+        user: AuthUser = Depends(require_roles("recruiter")),
+    ):
+        saved = active_store.get_candidate_profile(user.id)
+        return {
+            "recruiterId": f"REC-{user.id[:6].upper()}",
+            "email": user.email or "",
+            "fullName": saved.get("fullName") or user.full_name or "",
+            "title": saved.get("title") or "",
+            "organization": saved.get("organization") or "",
+            "industry": saved.get("industry") or "",
+            "city": saved.get("city") or "",
+            "companySize": saved.get("companySize") or "",
+            "website": saved.get("website") or "",
+            "aboutCompany": saved.get("aboutCompany") or "",
+            "focusSkills": saved.get("focusSkills") or [],
+            "updatedAt": saved.get("updatedAt") or None,
+        }
+
+    @app.put("/api/v1/recruiter/profile")
+    def update_recruiter_profile(
+        payload: RecruiterProfileRequest,
+        user: AuthUser = Depends(require_roles("recruiter")),
+    ):
+        clean_skills = [s.strip()[:40] for s in payload.focusSkills if s.strip()][:20]
+        clean_website = payload.website.strip()
+        if clean_website and not (clean_website.startswith("https://") or clean_website.startswith("http://")):
+            raise HTTPException(status_code=422, detail="Company website URL must start with https:// or http://")
+        saved = active_store.upsert_candidate_profile(
+            user.id,
+            {
+                "fullName": payload.fullName.strip(),
+                "title": payload.title.strip(),
+                "organization": payload.organization.strip(),
+                "industry": payload.industry.strip(),
+                "city": payload.city.strip(),
+                "companySize": payload.companySize.strip(),
+                "website": clean_website,
+                "aboutCompany": payload.aboutCompany.strip(),
+                "focusSkills": clean_skills,
+            },
+        )
+        if hasattr(active_store, "update_tasks_recruiter_info"):
+            active_store.update_tasks_recruiter_info(user.id, _recruiter_public_info(user, saved))
+        return {
+            "recruiterId": f"REC-{user.id[:6].upper()}",
+            "email": user.email or "",
+            **saved,
+        }
+
     def public_task(task):
-        return {k: v for k, v in task.items() if k != "hiddenCases"}
+        result = {k: v for k, v in task.items() if k != "hiddenCases"}
+        # Ownership metadata is internal; only company information is public.
+        if isinstance(result.get("recruiterInfo"), dict):
+            result["recruiterInfo"] = {k: v for k, v in result["recruiterInfo"].items() if k != "recruiterUserId"}
+        return result
 
     @app.get("/api/v1/tasks")
     def list_tasks():
@@ -196,19 +265,32 @@ def create_app(
         payload: TaskCreateRequest,
         _user: AuthUser = Depends(require_roles("recruiter", "reviewer")),
     ):
+        saved_rec = active_store.get_candidate_profile(_user.id) if _user.role == "recruiter" else {}
+        recruiter_info = _recruiter_public_info(_user, saved_rec) if _user.role == "recruiter" else {
+            "companyName": cfg.brand_name,
+            "recruiterName": _user.full_name or "Assessment Admin",
+            "recruiterTitle": "Platform Reviewer",
+            "industry": "Technical Assessment",
+            "city": "",
+            "companySize": "",
+            "website": "",
+            "aboutCompany": "",
+        }
+        clean_stack = [s.strip()[:40] for s in (payload.stack or ["Python 3.11"]) if s.strip()][:15]
         task = {
             "id": payload.id,
             "role": {"en": payload.role, "hi": payload.role},
             "title": {"en": payload.title, "hi": payload.title},
             "durationMinutes": payload.durationMinutes,
             "difficulty": {"en": payload.difficulty, "hi": payload.difficulty},
-            "stack": payload.stack,
+            "stack": clean_stack or ["Python 3.11"],
             "summary": {"en": payload.summary, "hi": payload.summary},
             "requirements": {"en": payload.requirements, "hi": payload.requirements},
             "hiddenTestsPreview": {"en": payload.hiddenTestsPreview, "hi": payload.hiddenTestsPreview},
             "starterCode": payload.starterCode,
             "solutionHint": {"en": payload.solutionHint, "hi": payload.solutionHint},
             "hiddenCases": [c.model_dump() for c in payload.hiddenCases],
+            "recruiterInfo": recruiter_info,
         }
         try:
             if not payload.hiddenCases:

@@ -71,3 +71,16 @@ test('shortlist change uses only the three synthetic demo profiles', async () =>
   ]);
   assert.deepEqual(result, {total:3,baseline:1,blind:1,added:['BC-101'],removed:['BC-102'],changed:2});
 });
+
+test('computeSkillMatches scores candidate skills against task stack and metadata', async () => {
+  const { computeSkillMatches } = await import('../src/services/skillMatch.js');
+  const task = {
+    role: { en: 'Python Backend Developer' },
+    title: { en: 'Debug FastAPI Invoice API' },
+    stack: ['Python 3.11', 'FastAPI', 'REST APIs'],
+    summary: { en: 'Fix HTTP 404 and invoice calculations.' },
+  };
+  const match = computeSkillMatches(['Python', 'FastAPI', 'React'], task);
+  assert.deepEqual(match.matchedSkills, ['Python', 'FastAPI']);
+  assert.equal(match.score, 2);
+});

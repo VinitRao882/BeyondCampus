@@ -735,6 +735,34 @@ export async function saveCandidateProfileApi(profile, profileKey = 'local') {
   });
 }
 
+const MOCK_RECRUITER_PREFIX = 'bc_recruiter_profile_v1:';
+
+export async function fetchRecruiterProfileApi(profileKey = 'local') {
+  if (USE_MOCK_API) {
+    try {
+      const raw = localStorage.getItem(MOCK_RECRUITER_PREFIX + profileKey);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  }
+  return requestJson('/recruiter/profile');
+}
+
+export async function saveRecruiterProfileApi(profile, profileKey = 'local') {
+  if (USE_MOCK_API) {
+    const next = { ...profile, updatedAt: new Date().toISOString() };
+    try {
+      localStorage.setItem(MOCK_RECRUITER_PREFIX + profileKey, JSON.stringify(next));
+    } catch {}
+    return next;
+  }
+  return requestJson('/recruiter/profile', {
+    method: 'PUT',
+    body: JSON.stringify(profile),
+  });
+}
+
 export async function generateProblemTwinApi({ rawProblem, companyTerms = [], targetRole = 'Backend Developer Intern', durationMinutes = 25 }) {
   if (USE_MOCK_API) {
     const terms = (companyTerms || []).map((t) => t.trim()).filter(Boolean);

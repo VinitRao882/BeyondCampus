@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Clock, CheckCircle2, Database, Layers, FlaskConical, UserPlus } from 'lucide-react';
+import { ArrowRight, Building2, Clock, CheckCircle2, Database, ExternalLink, Layers, FlaskConical, MapPin, Sparkles, UserPlus } from 'lucide-react';
 import { set } from 'idb-keyval';
 import { useI18n } from '../../hooks/useI18n';
 import { useAuth } from '../../context/AuthContext';
 import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
 import { listTasks, fetchTaskBrief, fetchCandidateProfileApi } from '../../services/api';
+import { computeSkillMatches } from '../../services/skillMatch';
 import StepRail from '../../components/StepRail';
 
 export default function TaskBrief() {
@@ -18,12 +19,14 @@ export default function TaskBrief() {
   const [task, setTask] = useState(null);
   const [cached, setCached] = useState(false);
   const [profileMissing, setProfileMissing] = useState(false);
+  const [candidateSkills, setCandidateSkills] = useState([]);
 
   useEffect(() => {
     const key = session?.userId || session?.email || session?.id || 'local';
     fetchCandidateProfileApi(key)
       .then((prof) => {
         setProfileMissing(!prof?.fullName?.trim() || !prof?.college?.trim());
+        setCandidateSkills(Array.isArray(prof?.skills) ? prof.skills : []);
       })
       .catch(() => {});
   }, [session?.userId, session?.email, session?.id]);
@@ -122,6 +125,68 @@ export default function TaskBrief() {
             <div><span className="block text-[11px] text-[#575757] dark:text-[#7a7a7a]">{t.task.stackLabel}</span><span className="font-medium text-[#000000] dark:text-[#e4e4e4]">{task.stack.join(' · ')}</span></div>
           </div>
         </div>
+
+        {(() => {
+          const rec = task.recruiterInfo || {};
+          const skillMatch = computeSkillMatches(candidateSkills, task);
+          if (!rec.companyName && skillMatch.score === 0) return null;
+          return (
+            <div className="lg-well mt-5 grid grid-cols-1 gap-4 rounded-xl p-4 sm:grid-cols-[1fr_auto] sm:items-center">
+              <div className="space-y-1 text-xs">
+                {rec.companyName && (
+                  <>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 font-display text-sm font-semibold text-[#000000] dark:text-[#e4e4e4]">
+                        <Building2 className="h-4 w-4 text-[#eb5e28]" aria-hidden="true" />
+                        <span>{rec.companyName}</span>
+                      </span>
+                      {rec.industry && (
+                        <span className="rounded-full border border-[#d6d0c6] bg-white/80 px-2.5 py-0.5 text-[11px] font-medium text-[#403d39] dark:border-[#34312e] dark:bg-[#1e1e1e] dark:text-[#ccc5b9]">
+                          {rec.industry}
+                        </span>
+                      )}
+                      {rec.companySize && (
+                        <span className="text-[11px] text-[#575757] dark:text-[#8f8f8f]">{rec.companySize}</span>
+                      )}
+                    </div>
+                    {rec.aboutCompany && (
+                      <p className="text-[#464646] dark:text-[#a7a7a7]">{rec.aboutCompany}</p>
+                    )}
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5 text-[11px] text-[#575757] dark:text-[#8f8f8f]">
+                      {rec.recruiterName && (
+                        <span>
+                          {lang === 'hi' ? 'रिक्रूटर:' : 'Hiring Contact:'}{' '}
+                          <strong className="font-medium text-[#252422] dark:text-[#fffcf2]">{rec.recruiterName}</strong>
+                          {rec.recruiterTitle ? ` · ${rec.recruiterTitle}` : ''}
+                        </span>
+                      )}
+                      {rec.city && (
+                        <span className="inline-flex items-center gap-1">
+                          <MapPin className="h-3 w-3" aria-hidden="true" />
+                          <span>{rec.city}</span>
+                        </span>
+                      )}
+                      {typeof rec.website === 'string' && /^https?:\/\//i.test(rec.website) && (
+                        <a href={rec.website} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 font-medium text-[#eb5e28] hover:underline dark:text-[#ef7f53]">
+                          <span>{rec.website.replace(/^https?:\/\//, '')}</span>
+                          <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                        </a>
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
+              {skillMatch.score > 0 && (
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-[#16a34a]/40 bg-[#16a34a]/10 px-3 py-1.5 text-xs font-semibold text-[#15803d] dark:border-[#4ade80]/30 dark:text-[#86efac]">
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>
+                    {lang === 'hi' ? 'कौशल मिलान:' : 'Skill Match:'} {skillMatch.matchedSkills.join(' · ')}
+                  </span>
+                </div>
+              )}
+            </div>
+          );
+        })()}
       </section>
 
       <div className="bc-enter bc-delay-1 mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">

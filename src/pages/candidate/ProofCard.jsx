@@ -85,9 +85,9 @@ export default function ProofCard() {
       <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#e4e4e4]">{t.proof.pageTitle}</h1>
-          <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">{USE_MOCK_API ? (lang === 'hi' ? 'सिम्युलेटेड डेमो प्रमाणपत्र' : 'Simulated demo credential — not server verified') : ['judge0','vercel-sandbox'].includes(claims.codingEngine) && claims.vivaEngine === 'gemini' && ['production','prod'].includes(claims.environment) ? 'Server-issued assessment credential' : 'Development credential — not a full live assessment'}</p>
+          <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">{USE_MOCK_API ? (lang === 'hi' ? 'सिम्युलेटेड पूर्वावलोकन — सर्वर सत्यापित नहीं' : 'Simulated preview credential — not server verified') : ['judge0','vercel-sandbox'].includes(claims.codingEngine) && claims.vivaEngine === 'gemini' && ['production','prod'].includes(claims.environment) ? 'Server-issued assessment credential' : 'Development credential — not a full live assessment'}</p>
         </div>
-        <span className="font-mono-tabular text-xs text-[#575757] dark:text-[#7a7a7a]">{USE_MOCK_API ? 'Demo only' : 'HS256 · JWS'}</span>
+        <span className="font-mono-tabular text-xs text-[#575757] dark:text-[#7a7a7a]">{USE_MOCK_API ? 'Preview' : 'HS256 · JWS'}</span>
       </div>
 
       <StepRail current="proof" />
@@ -200,7 +200,7 @@ export default function ProofCard() {
             <div className="mt-5 flex flex-wrap items-center gap-2">
               <button type="button" onClick={handleVerify} className="lg-pill-primary inline-flex h-9 items-center gap-1.5 px-4 text-xs font-semibold">
                 <Fingerprint className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
-                <span>{verifyState === 'verified' ? (USE_MOCK_API ? 'Demo integrity checked' : 'Seal verified') : verifyState === 'checking' ? 'Checking…' : 'Verify proof'}</span>
+                <span>{verifyState === 'verified' ? (USE_MOCK_API ? 'Integrity checked' : 'Seal verified') : verifyState === 'checking' ? 'Checking…' : 'Verify proof'}</span>
               </button>
               <button type="button" onClick={handleCopy} className="lg-pill inline-flex h-9 items-center gap-1.5 px-4 text-xs font-medium">
                 {copied ? <><Check className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" /><span>{t.proof.copied}</span></> : <><Copy className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" /><span>{t.proof.copyToken}</span></>}
@@ -222,27 +222,25 @@ export default function ProofCard() {
             {verifyState === 'verified' && (
               <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-[#000000] dark:text-[#e4e4e4]">
                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                <span>{USE_MOCK_API ? 'Demo integrity only — not issuer verification' : 'Server verified the stored assessment credential'} for {candidateId}</span>
+                <span>{USE_MOCK_API ? 'Preview integrity only — not issuer verified' : 'Verified stored assessment credential'} for {candidateId}</span>
               </p>
             )}
 
             <p className="mt-3 text-[11px] text-[#575757] dark:text-[#7a7a7a]">
               {isLiveSession
-                ? `Live session · Tests: ${
-                    report?.engine === 'judge0'
-                      ? 'Judge0'
-                      : report?.engine === 'local-python'
-                      ? 'Local Python'
-                      : (report?.engine || 'Unknown')
-                  } · Viva: ${viva?.engine === 'gemini' ? 'Gemini AI' : 'Server/local rubric'}`
+                ? `Issued Assessment · Coding: ${
+                    report?.engine === 'judge0' || report?.engine === 'vercel-sandbox'
+                      ? 'Isolated Sandbox'
+                      : report?.engine === 'local-python' ? 'Local development tests' : 'Simulated or unknown runner'
+                  } · Defense: ${viva?.engine === 'gemini' ? 'AI Rubric' : 'Structured rubric (not AI)'}`
                 : lang === 'hi'
                 ? 'पूर्वावलोकन डेटा दिख रहा है — अपना लाइव कार्ड बनाने के लिए वर्कस्पेस टेस्ट और लाइव वाइवा चलाएँ।'
-                : 'Simulated demo credential — not issuer verified.'}
+                : 'Simulated preview — not issuer verified.'}
             </p>
           </div>
 
           <div className="flex flex-row items-center gap-4 md:flex-col md:text-center">
-            <div className="max-w-[132px] text-xs">{USE_MOCK_API ? 'Demo integrity check only.' : 'Copy the token to verify it with the server.'}</div>
+            <div className="max-w-[132px] text-xs">{USE_MOCK_API ? 'Local integrity check only.' : 'Copy the token to verify it independently.'}</div>
             <div className="max-w-[132px]">
               <p className="inline-flex items-center gap-1 text-xs font-semibold text-[#000000] dark:text-[#e4e4e4]">
                 <QrCode className="h-3.5 w-3.5 text-[#575757] dark:text-[#7a7a7a]" strokeWidth={1.5} aria-hidden="true" />

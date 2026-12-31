@@ -53,7 +53,7 @@ export default function Console() {
           <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">{r.subtitle}</p>
         </div>
         <div className="flex items-center gap-2">
-          {isReviewer(role) && USE_MOCK_API && <button type="button" onClick={() => { if (window.confirm("Reset all demo candidates and submissions?")) resetDemoWorkflow().catch(err => setError(err.message)); }} className="lg-pill inline-flex h-8 items-center gap-1.5 px-3 text-[11px] font-medium">
+          {isReviewer(role) && USE_MOCK_API && <button type="button" onClick={() => { if (window.confirm("Reset cohort benchmark data and submissions?")) resetDemoWorkflow().catch(err => setError(err.message)); }} className="lg-pill inline-flex h-8 items-center gap-1.5 px-3 text-[11px] font-medium">
             <RotateCcw className="h-3 w-3" aria-hidden="true" />
             <span>{r.resetBtn}</span>
           </button>}

@@ -23,6 +23,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import BrandLogo from './BrandLogo';
 import ProfileAvatar from './ProfileAvatar';
+import { BRAND } from '../config/brand';
 
 const NAV_GROUPS = [
   {
@@ -120,7 +121,7 @@ export default function Sidebar({ open, collapsed = false, onClose, isOnline }) 
   const sidebarBody = (
     <div className="lg-chrome flex h-full flex-col border-r-0">
       <div className="flex h-14 shrink-0 items-center justify-between border-b border-[#e0dcd4] px-4 dark:border-[#34312e]">
-        <Link to="/" aria-label="BeyondCampus Home" className="inline-flex items-center rounded-md py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#eb5e28]">
+        <Link to="/" aria-label={`${BRAND.name} Home`} className="inline-flex items-center rounded-md py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#eb5e28]">
           <BrandLogo size="sm" showDivider />
         </Link>
         <button

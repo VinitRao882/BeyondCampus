@@ -21,7 +21,7 @@ export default function Comparison() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#e4e4e4]">{rc.comparisonTitle}</h1>
-          <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">{lang === 'hi' ? candidates.length + ' उम्मीदवारों की तुलना' : candidates.length + ' candidates compared · synthetic baseline and submitted assessments'}</p>
+          <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">{lang === 'hi' ? candidates.length + ' उम्मीदवारों की तुलना' : candidates.length + ' candidates compared · synthetic benchmark and submitted assessments'}</p>
         </div>
         <Link to="/recruiter/reveal" className="lg-pill-dark inline-flex h-9 items-center gap-1.5 px-4 text-xs font-semibold">
           <Lock className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
@@ -30,14 +30,14 @@ export default function Comparison() {
       </div>
 
       {change.total === 3 && <section className="lg-card mt-4 rounded-xl p-4">
-        <p className="text-xs font-semibold">{tr('Simulated shortlist — not an actual hiring decision', 'सिम्युलेटेड शॉर्टलिस्ट — वास्तविक भर्ती निर्णय नहीं')}</p>
+        <p className="text-xs font-semibold">{tr('Blind Shortlist Simulation — Advisory Comparison Only', 'ब्लाइंड शॉर्टलिस्ट सिमुलेशन — तुलनात्मक विश्लेषण')}</p>
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div><p className="text-xs">{tr('Résumé shortlist','रिज़्यूमे शॉर्टलिस्ट')}</p><p className="text-xl font-semibold">{change.baseline}/3</p></div>
           <div><p className="text-xs">{tr('Blind shortlist','ब्लाइंड शॉर्टलिस्ट')}</p><p className="text-xl font-semibold">{change.blind}/3</p></div>
           <div><p className="text-xs">{tr('Decisions changed','बदले निर्णय')}</p><p className="text-xl font-semibold">{change.changed}/3</p></div>
           <div><p className="text-xs">{tr('Change in selection','चयन में बदलाव')}</p><p className="text-xs mt-1">+ {change.added.join(', ') || '—'}<br/>− {change.removed.join(', ') || '—'}</p></div>
         </div>
-        <p className="mt-3 text-[11px]">{tr('Based only on the three synthetic candidates for the same role; not a population-level fairness measure.', 'समान भूमिका के तीन काल्पनिक उम्मीदवारों पर आधारित।')}</p>
+        <p className="mt-3 text-[11px]">{tr('Three fictional candidates for the same role; a simulated benchmark, not a population-level fairness measure.', 'समान भूमिका के तीन काल्पनिक उम्मीदवारों की तुलना; वास्तविक भर्ती निर्णय नहीं।')}</p>
       </section>}
       <section className="bc-enter mt-5 grid grid-cols-1 gap-4 md:grid-cols-3">
         {ordered.map((c) => {

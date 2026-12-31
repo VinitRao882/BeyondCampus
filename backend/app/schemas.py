@@ -151,6 +151,18 @@ class CandidateProfileRequest(BaseModel):
     portfolioUrl: str = Field(default="", max_length=300)
 
 
+class RecruiterProfileRequest(BaseModel):
+    fullName: str = Field(default="", max_length=120)
+    title: str = Field(default="", max_length=120)
+    organization: str = Field(default="", max_length=160)
+    industry: str = Field(default="", max_length=80)
+    city: str = Field(default="", max_length=80)
+    companySize: str = Field(default="", max_length=40)
+    website: str = Field(default="", max_length=300)
+    aboutCompany: str = Field(default="", max_length=600)
+    focusSkills: list[str] = Field(default_factory=list, max_length=20)
+
+
 class HealthOut(BaseModel):
     status: str
     store: Literal["supabase", "sqlite-local"]

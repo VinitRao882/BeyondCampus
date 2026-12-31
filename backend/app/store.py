@@ -45,20 +45,31 @@ def recompute_blind_ranks(candidates: list[dict[str, Any]]) -> list[dict[str, An
     return candidates
 
 
+_SEED_RECRUITER_BY_TASK = {
+    t["id"]: t.get("recruiterInfo", {}) for t in TASK_CATALOG
+}
+
+
 def _task_from_row(row: dict[str, Any]) -> dict[str, Any]:
+    seed_rec = _SEED_RECRUITER_BY_TASK.get(row["id"], {})
+    recruiter_info = row.get("recruiter_info") or row.get("recruiterInfo") or {}
+    if not isinstance(recruiter_info, dict) or not recruiter_info.get("companyName"):
+        recruiter_info = seed_rec
+    seed_stack = next((t.get("stack") for t in TASK_CATALOG if t["id"] == row["id"]), None)
     return {
         "id": row["id"],
         "role": row["role"],
         "title": row["title"],
         "durationMinutes": row["duration_minutes"],
         "difficulty": row["difficulty"],
-        "stack": row.get("stack") or [],
+        "stack": seed_stack or row.get("stack") or [],
         "summary": row["summary"],
         "requirements": row["requirements"],
         "hiddenTestsPreview": row["hidden_tests_preview"],
         "starterCode": row["starter_code"],
         "solutionHint": row["solution_hint"],
         "hiddenCases": row.get("hidden_cases") or [],
+        "recruiterInfo": recruiter_info,
     }
 
 
@@ -160,12 +171,23 @@ class LocalSqliteStore:
     def list_tasks(self) -> list[dict[str, Any]]:
         with self._connect() as conn:
             rows = conn.execute("select payload from tasks order by created_at asc, id asc").fetchall()
-        return [json.loads(r["payload"]) for r in rows]
+        out = []
+        for r in rows:
+            item = json.loads(r["payload"])
+            if not (isinstance(item.get("recruiterInfo"), dict) and item["recruiterInfo"].get("companyName")):
+                item["recruiterInfo"] = _SEED_RECRUITER_BY_TASK.get(item.get("id"), {})
+            out.append(item)
+        return out
 
     def get_task(self, task_id: str) -> dict[str, Any] | None:
         with self._connect() as conn:
             row = conn.execute("select payload from tasks where id = ?", (task_id,)).fetchone()
-        return json.loads(row["payload"]) if row else None
+        if not row:
+            return None
+        item = json.loads(row["payload"])
+        if not (isinstance(item.get("recruiterInfo"), dict) and item["recruiterInfo"].get("companyName")):
+            item["recruiterInfo"] = _SEED_RECRUITER_BY_TASK.get(item.get("id"), {})
+        return item
 
     def create_task(self, task: dict[str, Any]) -> dict[str, Any]:
         with self._connect() as conn:
@@ -176,6 +198,15 @@ class LocalSqliteStore:
                 (task["id"], json.dumps(task), _utc_now()),
             )
         return deepcopy(task)
+
+    def update_tasks_recruiter_info(self, user_id: str, recruiter_info: dict[str, Any]) -> None:
+        with self._connect() as conn:
+            rows = conn.execute("select id, payload from tasks").fetchall()
+            for r in rows:
+                item = json.loads(r["payload"])
+                if (item.get("recruiterInfo") or {}).get("recruiterUserId") == user_id:
+                    item["recruiterInfo"] = deepcopy(recruiter_info)
+                    conn.execute("update tasks set payload = ? where id = ?", (json.dumps(item), r["id"]))
 
     def get_reveal_state(self) -> dict[str, Any]:
         with self._connect() as conn:
@@ -579,9 +610,17 @@ class SupabaseStore:
                 "starter_code": task["starterCode"],
                 "solution_hint": task["solutionHint"],
                 "hidden_cases": task.get("hiddenCases", []),
+                "recruiter_info": task.get("recruiterInfo", {}),
             }
         ).execute()
         return _task_from_row(res.data[0]) if res.data else deepcopy(task)
+
+    def update_tasks_recruiter_info(self, user_id: str, recruiter_info: dict[str, Any]) -> None:
+        rows = self.client.table("tasks").select("id, recruiter_info").execute().data or []
+        for row in rows:
+            info = row.get("recruiter_info") or {}
+            if isinstance(info, dict) and info.get("recruiterUserId") == user_id:
+                self.client.table("tasks").update({"recruiter_info": recruiter_info}).eq("id", row["id"]).execute()
 
     def get_reveal_state(self) -> dict[str, Any]:
         row = self.client.table("reveal_state").select("*").eq("id", 1).single().execute().data

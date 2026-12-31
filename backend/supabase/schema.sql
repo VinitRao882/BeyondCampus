@@ -155,6 +155,7 @@ on conflict (id) do nothing;
 
 -- Final integration: private custom test cases + assessment provenance + sealed candidate profile details.
 alter table public.tasks add column if not exists hidden_cases jsonb not null default '[]'::jsonb;
+alter table public.tasks add column if not exists recruiter_info jsonb not null default '{}'::jsonb;
 alter table public.submissions add column if not exists engine text;
 alter table public.submissions add column if not exists questions jsonb;
 alter table public.profiles add column if not exists profile_details jsonb not null default '{}'::jsonb;

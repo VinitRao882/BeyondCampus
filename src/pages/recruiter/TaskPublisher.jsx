@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Clock, Layers, Plus, ShieldCheck, Sparkles, X } from 'lucide-react';
-import { createTaskApi, generateProblemTwinApi, listTasks, USE_MOCK_API } from '../../services/api';
+import { Link } from 'react-router-dom';
+import { Building2, Clock, Layers, Plus, ShieldCheck, Sparkles, X } from 'lucide-react';
+import { createTaskApi, fetchRecruiterProfileApi, generateProblemTwinApi, listTasks, USE_MOCK_API } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../hooks/useI18n';
 
 const SAMPLE_CASES = JSON.stringify(
@@ -16,14 +18,17 @@ const pickText = (field, lang) => (typeof field === 'string' ? field : field?.[l
 
 export default function TaskPublisher() {
   const { lang } = useI18n();
+  const { session } = useAuth();
   const tr = (en, hi) => (lang === 'hi' ? hi : en);
 
   const [tasks, setTasks] = useState([]);
+  const [recruiterProfile, setRecruiterProfile] = useState(null);
   const [openForm, setOpenForm] = useState(false);
   const [taskId, setTaskId] = useState('');
   const [duration, setDuration] = useState(25);
   const [title, setTitle] = useState('');
   const [targetRole, setTargetRole] = useState('');
+  const [stackInput, setStackInput] = useState('Python, FastAPI');
   const [summary, setSummary] = useState('');
   const [casesText, setCasesText] = useState(SAMPLE_CASES);
   const [starterText, setStarterText] = useState('n = int(input().strip())\nprint(n * 2)\n');
@@ -41,10 +46,16 @@ export default function TaskPublisher() {
         if (active && Array.isArray(list)) setTasks(list);
       })
       .catch(() => {});
+    const key = session?.userId || session?.email || session?.id || 'local';
+    fetchRecruiterProfileApi(key)
+      .then((prof) => {
+        if (active && prof) setRecruiterProfile(prof);
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };
-  }, []);
+  }, [session?.userId, session?.email, session?.id]);
 
   if (USE_MOCK_API) return null;
 
@@ -91,10 +102,15 @@ export default function TaskPublisher() {
       if (!Array.isArray(cases) || cases.length < 1 || cases.length > 5) {
         throw new Error(tr('Supply 1–5 JSON test cases.', '1–5 JSON टेस्ट केस दर्ज करें।'));
       }
+      const cleanStack = stackInput
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
       const created = await createTaskApi({
         id: taskId.trim(),
         title: title.trim(),
         role: targetRole.trim(),
+        stack: cleanStack.length > 0 ? cleanStack : ['Python 3.11'],
         summary: summary.trim(),
         starterCode: starterText,
         durationMinutes: Number(duration) || 25,
@@ -262,6 +278,31 @@ export default function TaskPublisher() {
               {tr('Target Role', 'लक्षित भूमिका')}
             </label>
             <input className={inputClass} name="role" required minLength={2} value={targetRole} onChange={(e) => setTargetRole(e.target.value)} placeholder="Backend Engineer Intern" />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="block font-medium text-[#403d39] dark:text-[#ccc5b9]">
+              {tr('Required Skills / Stack (comma separated)', 'आवश्यक कौशल / टेक स्टैक (कॉमा से अलग)')}
+            </label>
+            <input className={inputClass} value={stackInput} onChange={(e) => setStackInput(e.target.value)} placeholder="Python, FastAPI, SQL, Rate Limiting" />
+          </div>
+          <div className="lg-well flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 sm:col-span-2">
+            <div className="flex items-center gap-2 text-[11px] text-[#403d39] dark:text-[#ccc5b9]">
+              <Building2 className="h-3.5 w-3.5 text-[#eb5e28]" aria-hidden="true" />
+              <span>
+                {recruiterProfile?.organization
+                  ? tr(
+                      `Visible to candidates: ${recruiterProfile.organization}${recruiterProfile.city ? ` · ${recruiterProfile.city}` : ''}`,
+                      `उम्मीदवारों को दिखेगा: ${recruiterProfile.organization}${recruiterProfile.city ? ` · ${recruiterProfile.city}` : ''}`
+                    )
+                  : tr(
+                      'Add your Company Name & Hiring Profile in Profile Settings so candidates see company details.',
+                      'प्रोफ़ाइल सेटिंग्स में अपनी कंपनी का नाम जोड़ें ताकि उम्मीदवार विवरण देख सकें।'
+                    )}
+              </span>
+            </div>
+            <Link to="/profile" className="text-[11px] font-semibold text-[#eb5e28] hover:underline dark:text-[#ef7f53]">
+              {tr('Manage Company Profile →', 'कंपनी प्रोफ़ाइल बदलें →')}
+            </Link>
           </div>
           <div className="sm:col-span-2">
             <label className="block font-medium text-[#403d39] dark:text-[#ccc5b9]">
