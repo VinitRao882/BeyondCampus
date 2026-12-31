@@ -40,7 +40,7 @@ export default function TeachBackEvidence({ candidate, detailed = false }) {
 }
 function EvidenceLoader({ id, detailed, summary }) {
   const { lang } = useI18n();
-  const { scoresLocked } = useBeyondCampus();
+  const { scoresLocked, roundId } = useBeyondCampus();
   const [data, setData] = useState(null);
   const [reviewBusy, setReviewBusy] = useState(false);
   const [reviewError, setReviewError] = useState("");
@@ -50,14 +50,14 @@ function EvidenceLoader({ id, detailed, summary }) {
     if (!attempt) return;
     const controller = new AbortController();
     setStatus('loading');
-    getPublishedTeachback(id, controller.signal).then(res => {
+    getPublishedTeachback(id, controller.signal, roundId).then(res => {
       if (!controller.signal.aborted) { setData(res.evidence); setStatus('done'); }
     }).catch(() => { if (!controller.signal.aborted) setStatus('error'); });
     return () => controller.abort();
-  }, [attempt, id]);
+  }, [attempt, id, roundId]);
   async function review(roundIndex,criterionIndex,agree) {
     setReviewBusy(true); setReviewError('');
-    try { const result = await reviewTeachback(id,{version:data.version,roundIndex,criterionIndex,agree}); setData(d=>({...d,...result})); }
+    try { const result = await reviewTeachback(id,{version:data.version,roundIndex,criterionIndex,agree}, undefined, roundId); setData(d=>({...d,...result})); }
     catch { setReviewError(lang === 'hi' ? 'समीक्षा अपडेट नहीं हुई। फिर कोशिश करें।' : 'Review could not be saved. Reload evidence and retry.'); }
     finally { setReviewBusy(false); }
   }

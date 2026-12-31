@@ -36,7 +36,7 @@ export function comparisonStatus(candidate, cutoff) {
   return candidate.rubricScore < cutoff ? 'failed' : 'verified';
 }
 export function assessmentSource(candidate, mockMode) {
-  return mockMode || ['BC-101','BC-102','BC-103'].includes(candidate.id) ? 'Simulated assessment' : candidate.label?.includes('Dev evaluation') ? 'Development assessment' : candidate.label?.includes('Judge0 + Gemini') ? 'Judge0 + Gemini assessment' : 'Server assessment (source unconfirmed)';
+  return mockMode || ['BC-101','BC-102','BC-103'].includes(candidate.id) ? 'Simulated assessment' : candidate.label?.includes('Dev evaluation') ? 'Development assessment' : candidate.label?.includes('Vercel Sandbox + Gemini') ? 'Vercel Sandbox + Gemini assessment' : candidate.label?.includes('Judge0 + Gemini') ? 'Judge0 + Gemini assessment' : 'Server assessment (source unconfirmed)';
 }
 
 // Compare the same three fictional records only; submitted assessments have no measured résumé baseline.
@@ -66,7 +66,7 @@ export function publishReviewBlockReason({ scoresLocked = false, humanReviewed =
 export function publishReviewBlockMessage(reason, lang = 'en') {
   const messages = {
     'scores-locked': {
-      en: 'This shared recruitment round is closed. Your scorecard is still available. New review submissions are blocked while scores are locked.',
+      en: 'This recruitment round is closed for this assessment. Your scorecard is still available. New review submissions are blocked while scores are locked.',
       hi: 'यह भर्ती चरण बंद है। आपका स्कोरकार्ड उपलब्ध है, लेकिन स्कोर लॉक होने से नए समीक्षा सबमिशन बंद हैं।',
     },
     'human-reviewed': {

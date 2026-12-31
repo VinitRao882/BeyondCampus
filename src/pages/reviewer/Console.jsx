@@ -1,3 +1,4 @@
+import ReviewRoundPicker from '../../components/ReviewRoundPicker';
 import TeachBackEvidence from '../../components/TeachBackEvidence';
 import { useState } from 'react';
 import { ShieldCheck, AlertTriangle, CheckCircle2, Lock, RotateCcw } from 'lucide-react';
@@ -47,6 +48,7 @@ export default function Console() {
 
   return (
     <div className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6 lg:px-8">
+      <ReviewRoundPicker />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#e4e4e4]">{r.title}</h1>

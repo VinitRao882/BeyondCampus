@@ -1,3 +1,4 @@
+import ReviewRoundPicker from '../../components/ReviewRoundPicker';
 import TeachBackEvidence from '../../components/TeachBackEvidence';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -99,6 +100,7 @@ export default function Dashboard() {
 
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-6 sm:px-6 lg:px-8">
+      <ReviewRoundPicker />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#575757] dark:text-[#7a7a7a]" strokeWidth={1.6} aria-hidden="true" />

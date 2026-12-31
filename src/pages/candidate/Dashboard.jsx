@@ -98,10 +98,10 @@ export default function CandidateDashboard() {
 
   const getTaskStatus = (id) => {
     const liveSessionForTask = assessmentForTask({liveSession, taskSessions}, id) || {};
-    const own = candidates.find(c => c.id === liveSession.candidateId);
-    if (isPublishedAssessment(liveSessionForTask, own, USE_MOCK_API)) {
+    const own = candidates.find(c => c.id === liveSession.candidateId && c.taskId === id);
+    if (isPublishedAssessment(liveSessionForTask, own, USE_MOCK_API) || (!own && id !== liveSession.taskId && liveSessionForTask.publishedToReview)) {
       return {
-        label: tr('Submitted to Review', 'समीक्षा के लिए सबमिट'),
+        label: own || USE_MOCK_API ? tr('Submitted to Review', 'समीक्षा के लिए सबमिट') : tr('Previously submitted · open to check', 'पहले सबमिट किया · जाँचें'),
         tone: 'border-[#f39f7e] bg-[#fbdfd4] text-[#97350e] dark:border-[#97350e] dark:bg-[#321205] dark:text-[#f7bfa9]',
         cta: tr('View Scorecard', 'प्रूफ़ कार्ड देखें'),
         target: '/candidate/proof-card',

@@ -94,6 +94,7 @@ class LocalSqliteStore:
         with self._connect() as conn:
             conn.executescript(
                 """
+                create table if not exists recruitment_rounds (id text primary key, version integer not null, payload text not null);
                 create table if not exists tasks (
                     id text primary key,
                     payload text not null,

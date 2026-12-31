@@ -331,9 +331,12 @@ export async function fetchShortlistCutoff() {
   return SHORTLIST_CUTOFF;
 }
 
-export async function fetchWorkflowState() {
+const roundQuery = roundId => roundId ? "?roundId=" + encodeURIComponent(roundId) : "";
+export async function fetchReviewRounds() { return USE_MOCK_API ? [] : requestJson("/rounds"); }
+
+export async function fetchWorkflowState(roundId) {
   if (USE_MOCK_API) return null;
-  return requestJson('/state');
+  return requestJson('/state' + roundQuery(roundId));
 }
 
 function runLocalMockTests({ taskId, code, telemetryLogs, fallbackReason }) {
@@ -635,45 +638,45 @@ export async function submitVivaApi(payload) {
   }), 90000);
 }
 
-export async function publishLiveCandidateApi(payload) {
+export async function publishLiveCandidateApi(payload, roundId) {
   if (USE_MOCK_API) return null;
-  return requestJson('/candidates/publish-live', {
+  return requestJson('/candidates/publish-live' + roundQuery(roundId), {
     method: 'POST',
     body: JSON.stringify(payload),
   });
 }
 
-export async function updateReviewerDecisionApi(candidateId, status, note) {
+export async function updateReviewerDecisionApi(candidateId, status, note, roundId) {
   if (USE_MOCK_API) return null;
-  return requestJson(`/reviewer/candidates/${encodeURIComponent(candidateId)}`, {
+  return requestJson(`/reviewer/candidates/${encodeURIComponent(candidateId)}${roundQuery(roundId)}`, {
     method: 'PATCH',
     body: JSON.stringify({ status, note }),
   });
 }
 
-export async function updateCutoffApi(cutoff) {
+export async function updateCutoffApi(cutoff, roundId) {
   if (USE_MOCK_API) return null;
-  return requestJson('/recruiter/cutoff', {
+  return requestJson('/recruiter/cutoff' + roundQuery(roundId), {
     method: 'PATCH',
     body: JSON.stringify({ cutoff }),
   });
 }
 
-export async function lockScoresApi() {
+export async function lockScoresApi(roundId) {
   if (USE_MOCK_API) return null;
-  return requestJson('/recruiter/lock-scores', { method: 'POST' });
+  return requestJson('/recruiter/lock-scores' + roundQuery(roundId), { method: 'POST' });
 }
 
-export async function revealIdentitiesApi(reason) {
+export async function revealIdentitiesApi(reason, roundId) {
   if (USE_MOCK_API) return null;
-  return requestJson('/recruiter/reveal', {
+  return requestJson('/recruiter/reveal' + roundQuery(roundId), {
     method: 'POST',
     body: JSON.stringify({ reason }),
   });
 }
 
-export async function relockIdentitiesApi() {
-  return requestJson('/recruiter/relock', { method: 'POST' });
+export async function relockIdentitiesApi(roundId) {
+  return requestJson('/recruiter/relock' + roundQuery(roundId), { method: 'POST' });
 }
 
 export async function resetDemoApi() {
@@ -844,6 +847,6 @@ export const getTeachback = (id, signal) => teachbackRequest('/submissions/' + e
 export const startTeachback = (id, signal) => teachbackRequest('/submissions/' + encodeURIComponent(id) + '/start', {}, signal);
 export const answerTeachback = (id, version, answer, signal, details = {}) => teachbackRequest('/submissions/' + encodeURIComponent(id) + '/answer', { version, answer, ...details }, signal);
 export const predictTeachback = (id, version, prediction, signal) => teachbackRequest('/submissions/' + encodeURIComponent(id) + '/predict', { version, prediction }, signal);
-export const reviewTeachback = (id, body, signal) => withRequestDeadline(s => requestJson('/teachback/published/' + encodeURIComponent(id) + '/review', {method:'PATCH', body:JSON.stringify(body), signal:s}), 30000, signal);
-export const getPublishedTeachback = (id, signal) => teachbackRequest('/published/' + encodeURIComponent(id), undefined, signal);
+export const reviewTeachback = (id, body, signal, roundId) => withRequestDeadline(s => requestJson('/teachback/published/' + encodeURIComponent(id) + '/review' + roundQuery(roundId), {method:'PATCH', body:JSON.stringify(body), signal:s}), 30000, signal);
+export const getPublishedTeachback = (id, signal, roundId) => teachbackRequest('/published/' + encodeURIComponent(id) + roundQuery(roundId), undefined, signal);
 export const verifyTeachback = (token, signal) => teachbackRequest('/verify', { token }, signal);

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import ReviewRoundPicker from '../../components/ReviewRoundPicker';
+import { useState, useEffect } from 'react';
 import { Lock, Unlock, ShieldCheck, RotateCcw } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../hooks/useI18n';
@@ -19,9 +20,10 @@ export default function RevealGate() {
     auditLog,
     lockScores,
     revealIdentities,
-    relockIdentities,
+    relockIdentities, roundId, roundReady, historical,
   } = useBeyondCampus();
   const [confirmedLock, setConfirmedLock] = useState(false);
+  useEffect(() => { setConfirmedLock(false); setError(''); }, [roundId]);
 
   const ordered = [...candidates].sort((a, b) => a.blindRank - b.blindRank);
 
@@ -48,6 +50,7 @@ export default function RevealGate() {
 
   return (
     <div className="mx-auto max-w-[1040px] px-4 py-6 sm:px-6 lg:px-8">
+      <ReviewRoundPicker />
       <section className="bc-enter lg-card rounded-xl p-6">
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#e0dcd4] pb-5 dark:border-[#34312e]">
           <div>
@@ -60,7 +63,7 @@ export default function RevealGate() {
 
           <div className="flex items-center gap-2">
             {identitiesRevealed && role === 'recruiter' && (
-              <button type="button" disabled={busy} onClick={handleRelock} className="lg-pill inline-flex h-9 items-center gap-1.5 px-4 text-xs font-medium">
+              <button type="button" disabled={busy || !roundReady || historical} onClick={handleRelock} className="lg-pill inline-flex h-9 items-center gap-1.5 px-4 text-xs font-medium">
                 <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                 <span>{lang === 'hi' ? 'पहचान फिर लॉक करें' : 'Re-lock identities'}</span>
               </button>
@@ -68,7 +71,7 @@ export default function RevealGate() {
             <button
               type="button"
               onClick={handleUnlock}
-              disabled={busy || role !== 'recruiter' || identitiesRevealed || !confirmedLock}
+              disabled={busy || !roundReady || historical || role !== 'recruiter' || identitiesRevealed || !confirmedLock}
               className="lg-pill-primary inline-flex h-9 items-center gap-1.5 px-5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Unlock className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
@@ -80,7 +83,7 @@ export default function RevealGate() {
         <p className="mt-4 text-xs font-medium" role="status">{scoresLocked
           ? (lang === 'hi' ? 'स्कोर लॉक हैं। पहचान दिखाना एक अलग कार्रवाई है।' : 'Scores are locked. Revealing identities is a separate action.')
           : (lang === 'hi' ? 'पहचान दिखाने से पहले स्कोर और चयन सूची तय करें।' : 'Finalize scores and shortlist before revealing identities.')}</p>
-        <p role="status" className="mt-3 rounded-lg bg-[#fbdfd4]/60 p-3 text-sm text-[#652309] dark:bg-[#321205] dark:text-[#f7bfa9]">{lang === 'hi' ? 'चेतावनी: स्कोर लॉक करने पर इस साझा भर्ती चरण में सभी उम्मीदवारों के नए समीक्षा सबमिशन और समीक्षकों के निर्णय बंद हो जाते हैं। पहचान फिर लॉक करने से स्कोर नहीं खुलते।' : 'Important: locking scores closes the shared recruitment round for all new review submissions and reviewer decisions. Re-locking identities does not reopen the round.'}</p>
+        <p role="status" className="mt-3 rounded-lg bg-[#fbdfd4]/60 p-3 text-sm text-[#652309] dark:bg-[#321205] dark:text-[#f7bfa9]">{lang === 'hi' ? 'चेतावनी: स्कोर लॉक करने पर इस मूल्यांकन में सभी उम्मीदवारों के नए समीक्षा सबमिशन और समीक्षकों के निर्णय बंद हो जाते हैं। पहचान फिर लॉक करने से स्कोर नहीं खुलते।' : 'Important: locking scores closes this assessment only for all new review submissions and reviewer decisions. Re-locking identities does not reopen the round.'}</p>
         {!identitiesRevealed && (
           <label className="lg-well mt-5 flex cursor-pointer items-start gap-3 rounded-lg p-3.5 text-xs text-[#343434] dark:text-[#a7a7a7]">
             <input type="checkbox" checked={confirmedLock} onChange={(e) => setConfirmedLock(e.target.checked)} className="mt-0.5 h-3.5 w-3.5 accent-[#eb5e28]" />

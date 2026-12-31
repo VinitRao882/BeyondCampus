@@ -13,7 +13,7 @@ import { USE_MOCK_API, TEACHBACK_ENABLED, getTeachback, verifyProofApi } from '.
 
 export default function ProofCard() {
   const { lang, t } = useI18n();
-  const { liveSession, publishLiveCandidate, scoresLocked, candidates } = useBeyondCampus();
+  const { liveSession, publishLiveCandidate, scoresLocked, candidates, roundReady, workflowError, retryWorkflow } = useBeyondCampus();
   const [copied, setCopied] = useState(false);
   const [verifyState, setVerifyState] = useState('idle');
   const [publishError, setPublishError] = useState('');
@@ -82,7 +82,7 @@ export default function ProofCard() {
     scoresLocked, humanReviewed: reviewed?.reviewerDecision?.humanReviewed,
     publishedToReview: published, attachable, publishing,
   });
-  const publishBlockMessage = publishReviewBlockMessage(publishBlockReason, lang);
+  const publishBlockMessage = !roundReady ? (workflowError || (lang === "hi" ? "मूल्यांकन लोड हो रहा है…" : "Checking whether this assessment is open…")) : publishReviewBlockMessage(publishBlockReason, lang);
   const evidenceStatus = published ? reviewed?.evidenceStatus ?? claims.evidenceStatus : claims.evidenceStatus;
   const report = liveSession.testReport;
   const viva = liveSession.vivaResult;
@@ -119,6 +119,7 @@ export default function ProofCard() {
                 <span>{attachable && published ? (lang === 'hi' ? 'TeachBack संलग्न करें' : 'Attach TeachBack evidence') : published ? t.proof.publishedQueue : t.proof.publishReview}</span>
               </button>
             {publishBlockMessage && <p id="publish-review-status" role="status" className="mt-3 text-xs text-[#575757] dark:text-[#a7a7a7]">{publishBlockMessage}</p>}
+            {!roundReady && workflowError && <button type="button" className="lg-pill mt-2 px-3 py-1 text-xs" onClick={retryWorkflow}>{lang === "hi" ? "फिर कोशिश करें" : "Retry connection"}</button>}
             {publishError && <p role="alert" className="mt-3 text-sm text-red-600">{publishError}</p>}
       </section>
       {TEACHBACK_ENABLED && <div className="lg-card my-4 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">

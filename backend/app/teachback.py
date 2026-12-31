@@ -1,4 +1,5 @@
 """Optional, submission-bound TeachBack assessment; no simulated AI grades."""
+from . import rounds
 from copy import deepcopy
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -406,15 +407,22 @@ def register_teachback(app, cfg, store, owned_submission, limiter):
             return invalid
         return {"valid": True, "claims": claims}
 
+    def published_candidate(candidate_id, round_id, user):
+        if round_id and round_id != rounds.LEGACY:
+            rounds.require_round(store, round_id, user)
+            snapshot = rounds.read_round(store, round_id)[1]
+            return next(((base, c) for base, c in snapshot["entries"].items() if c["id"] == candidate_id), (None, None))
+        return candidate_id, next((c for c in store.list_candidates() if c["id"] == candidate_id), None)
+
     @app.get("/api/v1/teachback/published/{candidate_id}")
-    def published(candidate_id: str, user: AuthUser = Depends(require_roles("reviewer", "recruiter"))):
+    def published(candidate_id: str, roundId: str | None = None, user: AuthUser = Depends(require_roles("reviewer", "recruiter"))):
         enabled()
-        candidate = next((c for c in store.list_candidates() if c["id"] == candidate_id), None)
+        base_id, candidate = published_candidate(candidate_id, roundId, user)
         link = (candidate or {}).get("reviewerDecision", {}).get("teachbackSubmissionId")
         if not link:
             return {"evidence": None}
         report = store.get_submission(link)
-        if not report or report["candidateId"] != candidate_id:
+        if not report or report["candidateId"] != base_id:
             return {"evidence": None}
         base_claims(report, cfg)
         state = bound_state(report)
@@ -429,14 +437,17 @@ def register_teachback(app, cfg, store, owned_submission, limiter):
 
 
     @app.patch("/api/v1/teachback/published/{candidate_id}/review")
-    def review(candidate_id: str, payload: Review, user: AuthUser = Depends(require_roles("reviewer"))):
+    def review(candidate_id: str, payload: Review, roundId: str | None = None, user: AuthUser = Depends(require_roles("reviewer"))):
         enabled()
-        if store.get_reveal_state()["scoresLocked"]:
+        if roundId and roundId != rounds.LEGACY:
+            rounds.require_round(store, roundId, user)
+            rounds.require_open(rounds.read_round(store, roundId)[1])
+        elif cfg.production or store.get_reveal_state()["scoresLocked"]:
             raise HTTPException(409, "Scores are locked")
-        candidate = next((c for c in store.list_candidates() if c["id"] == candidate_id), None)
+        base_id, candidate = published_candidate(candidate_id, roundId, user)
         link = (candidate or {}).get("reviewerDecision", {}).get("teachbackSubmissionId")
         report = store.get_submission(link) if link else None
-        if not report or report["candidateId"] != candidate_id:
+        if not report or report["candidateId"] != base_id:
             raise HTTPException(404, "Published evidence not found")
         state = bound_state(report)
         if not state or not state["complete"] or state["version"] != payload.version or not verify(Token(token=state["token"]))["valid"]:

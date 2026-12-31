@@ -6,12 +6,14 @@ import {
   useEffect,
   useMemo,
   useState,
+  useRef,
 } from 'react';
 import { CANDIDATES, SHORTLIST_CUTOFF } from '../services/mockData';
 import {
   USE_MOCK_API,
   computeRubricScore,
   fetchWorkflowState,
+  fetchReviewRounds,
   lockScoresApi,
   publishLiveCandidateApi,
   revealIdentitiesApi,
@@ -129,15 +131,37 @@ export function BeyondCampusProvider({ children }) {
 function WorkflowProvider({ children, session, isSupabaseAuth }) {
   const [state, setState] = useState(() => loadInitialState(session));
   const [workflowError, setWorkflowError] = useState('');
+  const [reviewRounds, setReviewRounds] = useState([]);
+  const [staffRound, setStaffRound] = useState('task-fastapi-001');
+  const roundId = session?.role === 'candidate' ? state.liveSession.taskId : staffRound;
+  const currentRound = useRef(roundId);
+  currentRound.current = roundId;
+  const [loadedRound, setLoadedRound] = useState(null);
+  const [refreshCount, setRefreshCount] = useState(0);
+  const retryWorkflow = useCallback(() => setRefreshCount(n => n+1), []);
+  const refreshReviewRounds = useCallback(async () => {
+    if (USE_MOCK_API || !['reviewer','recruiter'].includes(session?.role)) return;
+    try {
+      const items = await fetchReviewRounds();
+      setReviewRounds(items);
+      setStaffRound(old => old === 'legacy' || items.some(item => item.id === old) ? old : items[0]?.id || 'legacy');
+    } catch (error) { setWorkflowError(error.message || 'Unable to load assessments'); }
+  }, [session]);
+  useEffect(() => { refreshReviewRounds(); }, [refreshReviewRounds]);
+  const roundReady = USE_MOCK_API || loadedRound === roundId;
+  const historical = !USE_MOCK_API && roundId === 'legacy';
+
 
   useEffect(() => {
     // Load backend state for both Supabase JWT sessions and local FastAPI SQLite demo sessions.
     if (USE_MOCK_API || !session || (isSupabaseAuth && !session?.accessToken)) return undefined;
     let active = true;
-    fetchWorkflowState()
+    setLoadedRound(null);
+    fetchWorkflowState(roundId)
       .then((remote) => {
         if (!active || !remote) return;
         setWorkflowError('');
+        setLoadedRound(roundId);
         setState((prev) => ({
           ...prev,
           candidates: remote.candidates || prev.candidates,
@@ -153,7 +177,7 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
     return () => {
       active = false;
     };
-  }, [session, isSupabaseAuth]);
+  }, [session, isSupabaseAuth, roundId, refreshCount]);
 
   useEffect(() => {
     try {
@@ -258,15 +282,16 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
   }, [state.liveSession]);
 
   const publishLiveCandidate = useCallback(async () => {
-    if (session?.role !== 'candidate' || state.scoresLocked) throw new Error('Publishing is not allowed.');
+    if (session?.role !== 'candidate' || !roundReady || state.scoresLocked) throw new Error('Publishing is not allowed.');
     const { liveSession } = state;
     if (!liveSession.proofToken || !liveSession.testReport?.submissionId || liveSession.proofClaims?.submissionId !== liveSession.testReport.submissionId) {
       throw new Error('Complete the assessment and viva before publishing.');
     }
     if (state.candidates.find(c => c.id === liveSession.candidateId)?.reviewerDecision?.humanReviewed) throw new Error("A human reviewer has already decided this assessment.");
     if (!USE_MOCK_API) {
-      const published = await publishLiveCandidateApi({ submissionId: liveSession.testReport.submissionId });
-      const remote = await fetchWorkflowState().catch(() => null);
+      const published = await publishLiveCandidateApi({ submissionId: liveSession.testReport.submissionId }, roundId);
+      const remote = await fetchWorkflowState(roundId).catch(() => null);
+      if (currentRound.current !== roundId) return;
       setState((prev) => ({
         ...prev,
         candidates: remote?.candidates || [...prev.candidates.filter(c => c.id !== published.id), published],
@@ -362,14 +387,15 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
         },
       };
     });
-  }, [state, session]);
+  }, [state, session, roundReady, roundId]);
 
   const updateReviewerDecision = useCallback(async (candidateId, status, note) => {
-    if (!canReview(session?.role, state.scoresLocked)) throw new Error('Reviewer access required and scores must be unlocked.');
+    if (!roundReady || historical || !canReview(session?.role, state.scoresLocked)) throw new Error('Reviewer access required and scores must be unlocked.');
     const decisionNote = note?.trim() || ({ cleared: 'Human reviewer cleared the integrity flag.', flagged: 'Human reviewer upheld the integrity flag.', verified: 'Human reviewer verified the evidence.' }[status]);
     if (!USE_MOCK_API) {
-      await updateReviewerDecisionApi(candidateId, status, decisionNote);
-      const remote = await fetchWorkflowState();
+      await updateReviewerDecisionApi(candidateId, status, decisionNote, roundId);
+      const remote = await fetchWorkflowState(roundId);
+      if (currentRound.current !== roundId) return;
       setState((prev) => ({ ...prev, candidates: remote.candidates, auditLog: remote.auditLog }));
       return;
     }
@@ -413,14 +439,15 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
         ].slice(0, 20),
       };
     });
-  }, [session, state.scoresLocked]);
+  }, [session, state.scoresLocked, roundReady, historical, roundId]);
 
   const setShortlistCutoff = useCallback(async (cutoff) => {
     if (session?.role !== 'recruiter') throw new Error('Recruiter access required.');
-    if (state.scoresLocked) throw new Error('Scores are locked.');
+    if (!roundReady || historical || state.scoresLocked) throw new Error('Scores are locked or assessment is loading.');
     if (!Number.isInteger(cutoff) || cutoff < 40 || cutoff > 95) throw new Error('Cutoff must be an integer between 40 and 95.');
     if (!USE_MOCK_API) {
-      const remote = await updateCutoffApi(cutoff);
+      const remote = await updateCutoffApi(cutoff, roundId);
+      if (currentRound.current !== roundId) return;
       setState(prev => prev.scoresLocked ? prev : ({
         ...prev, shortlistCutoff: remote.shortlistCutoff, candidates: remote.candidates
       }));
@@ -445,38 +472,44 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
         candidates: updated,
       };
     });
-  }, [session, state.scoresLocked]);
+  }, [session, state.scoresLocked, roundReady, historical, roundId]);
 
   const lockScores = useCallback(async () => {
     if (session?.role !== 'recruiter') throw new Error('Recruiter access required.');
     if (!USE_MOCK_API) {
-      const remote = await lockScoresApi();
+      if (!roundReady || historical) throw new Error("Assessment is loading or historical.");
+      const remote = await lockScoresApi(roundId);
+      if (currentRound.current !== roundId) return;
       setState(prev => ({ ...prev, ...remote }));
       return;
     }
     setState(prev => prev.scoresLocked ? prev : { ...prev, scoresLocked: true, lockedAt: new Date().toISOString(),
       auditLog: [{ id: 'lock-' + Date.now(), action: 'Blind scores and rankings locked', timestamp: new Date().toISOString() }, ...prev.auditLog] });
-  }, [session]);
+  }, [session, roundReady, historical, roundId]);
   const revealIdentities = useCallback(async (reason = 'Final shortlist review') => {
     if (session?.role !== 'recruiter') throw new Error('Recruiter access required.');
     if (!USE_MOCK_API) {
-      const remote = await revealIdentitiesApi(reason);
+      if (!roundReady || historical) throw new Error("Assessment is loading or historical.");
+      const remote = await revealIdentitiesApi(reason, roundId);
+      if (currentRound.current !== roundId) return;
       setState(prev => ({ ...prev, ...remote }));
       return;
     }
     setState(prev => !prev.scoresLocked || prev.identitiesRevealed ? prev : { ...prev, identitiesRevealed: true,
       revealedAt: new Date().toISOString(), auditLog: [{ id: 'reveal-' + Date.now(), action: 'Reveal Gate unlocked (' + reason + ')',
       timestamp: new Date().toISOString() }, ...prev.auditLog] });
-  }, [session]);
+  }, [session, roundReady, historical, roundId]);
   const relockIdentities = useCallback(async () => {
     if (session?.role !== 'recruiter') throw new Error('Recruiter access required.');
     if (!USE_MOCK_API) {
-      const remote = await relockIdentitiesApi();
+      if (!roundReady || historical) throw new Error("Assessment is loading or historical.");
+      const remote = await relockIdentitiesApi(roundId);
+      if (currentRound.current !== roundId) return;
       setState(prev => ({ ...prev, ...remote }));
       return;
     }
     setState(prev => relockState(prev));
-  }, [session]);
+  }, [session, roundReady, historical, roundId]);
 
   const resetDemoWorkflow = useCallback(async () => {
     if (!isReviewer(session?.role)) throw new Error('Reviewer access required.');
@@ -493,8 +526,12 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
   const value = useMemo(
     () => ({
       ...state,
-      liveSession: {...state.liveSession, publishedToReview:isPublishedAssessment(state.liveSession, state.candidates.find(c=>c.id===state.liveSession.candidateId), USE_MOCK_API)},
-      candidates: state.candidates.map(c => ({ ...c, identity: state.identitiesRevealed && session?.role === 'recruiter' ? c.identity : null })),
+      roundId, reviewRounds, setStaffRound, refreshReviewRounds, retryWorkflow, roundReady, historical,
+      auditLog: roundReady ? state.auditLog : [],
+      scoresLocked: !roundReady || historical || state.scoresLocked,
+      identitiesRevealed: roundReady && state.identitiesRevealed,
+      liveSession: {...state.liveSession, publishedToReview:isPublishedAssessment(state.liveSession, (roundReady ? state.candidates : []).find(c=>c.id===state.liveSession.candidateId), USE_MOCK_API)},
+      candidates: (roundReady ? state.candidates : []).map(c => ({ ...c, identity: state.identitiesRevealed && session?.role === 'recruiter' ? c.identity : null })),
       workflowError,
       clearAssessment,
       selectTask,
@@ -513,6 +550,7 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
       state,
       session,
       workflowError,
+      roundId, reviewRounds, refreshReviewRounds, retryWorkflow, roundReady, historical,
       clearAssessment,
       selectTask,
       recordTestSubmission,
