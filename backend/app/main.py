@@ -541,6 +541,7 @@ def create_app(
             teachback = active_store.get_teachback(report["submissionId"])
             if teachback and teachback["complete"] and teachback["baseDigest"] == digest(proof_token):
                 candidate["reviewerDecision"]["teachbackSubmissionId"] = report["submissionId"]
+                candidate["reviewerDecision"]["teachbackScore"] = teachback["score"]
         try:
             return {**active_store.upsert_live_candidate(candidate), "identity": None}
         except ValueError as exc:

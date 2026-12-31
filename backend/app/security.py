@@ -21,7 +21,7 @@ def redact_pii(text: str = "", identifiers=None) -> str:
     cleaned = text
     for value in identifiers or []:
         if value and len(value.strip()) >= 3:
-            cleaned = re.sub(re.escape(value.strip()), "[REDACTED-IDENTITY]", cleaned, flags=re.IGNORECASE)
+            cleaned = re.sub(r"(?<!\w)" + re.escape(value.strip()) + r"(?!\w)", "[REDACTED-IDENTITY]", cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r"https?://[^\s<>]+", "[REDACTED-LINK]", cleaned)
     cleaned = _EMAIL_RE.sub("[REDACTED-EMAIL]", cleaned)
     cleaned = _PHONE_RE.sub("[REDACTED-PHONE]", cleaned)

@@ -8,7 +8,7 @@ import BrandLogo from '../../components/BrandLogo';
 import { useI18n } from '../../hooks/useI18n';
 import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
 import { verifySkillProofToken } from '../../services/proof';
-import { USE_MOCK_API, TEACHBACK_ENABLED, verifyProofApi } from '../../services/api';
+import { USE_MOCK_API, TEACHBACK_ENABLED, getTeachback, verifyProofApi } from '../../services/api';
 
 export default function ProofCard() {
   const { lang, t } = useI18n();
@@ -17,11 +17,19 @@ export default function ProofCard() {
   const [verifyState, setVerifyState] = useState('idle');
   const [publishError, setPublishError] = useState('');
   const [publishing, setPublishing] = useState(false);
+  const [teachback, setTeachback] = useState(null);
   const claims = liveSession.proofClaims;
   const jwsToken = liveSession.proofToken || '';
   const hasProof = Boolean(jwsToken && claims?.submissionId && claims.submissionId === liveSession.testReport?.submissionId && (USE_MOCK_API ? claims.simulated === true : !claims.simulated));
   const digestHex = jwsToken.split('.')[2] || '';
   useEffect(() => { setVerifyState('idle'); }, [jwsToken]);
+  useEffect(() => {
+    setTeachback(null);
+    if (!hasProof || !TEACHBACK_ENABLED) return;
+    const ctl = new AbortController();
+    getTeachback(claims.submissionId, ctl.signal).then(r => { if (!ctl.signal.aborted) setTeachback(r.session); }).catch(() => {});
+    return () => ctl.abort();
+  }, [hasProof, jwsToken]);
 
   const handleCopy = async () => {
     try {
@@ -61,6 +69,8 @@ export default function ProofCard() {
   const passedCount = claims.testsPassed;
   const totalCount = claims.testsTotal;
   const reviewed = candidates.find(c => c.id === claims.sub);
+  const attachable = TEACHBACK_ENABLED && teachback?.complete && reviewed?.reviewerDecision?.teachbackSubmissionId !== claims.submissionId && !reviewed?.reviewerDecision?.humanReviewed;
+  const attached = reviewed?.reviewerDecision?.teachbackSubmissionId === claims.submissionId;
   const evidenceStatus = reviewed?.evidenceStatus ?? claims.evidenceStatus;
   const report = liveSession.testReport;
   const viva = liveSession.vivaResult;
@@ -82,7 +92,7 @@ export default function ProofCard() {
 
       <StepRail current="proof" />
       {TEACHBACK_ENABLED && <div className="lg-card my-4 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
-        <div><strong>TeachBack AI</strong><p className="text-xs mt-1">{lang === 'hi' ? 'वैकल्पिक पूरक साक्ष्य: सिखाएँ, सुधारें, लागू करें। प्रकाशित करने से पहले पूरा करें।' : 'Optional additional evidence: Teach, Correct, Apply. Complete before publishing to blind review.'}</p></div>
+        <div><strong>TeachBack AI {attached ? (lang === 'hi' ? '· संलग्न' : '· Attached') : teachback?.complete ? (lang === 'hi' ? '· पूरा' : '· Complete') : ''}</strong><p className="text-xs mt-1">{lang === 'hi' ? 'वैकल्पिक पूरक साक्ष्य: सिखाएँ, सुधारें, लागू करें। प्रकाशित करने से पहले पूरा करें।' : 'Optional additional evidence: Teach, Correct, Apply. Complete before publishing to blind review.'}</p></div>
         <Link to="/candidate/teachback" className="lg-pill-primary px-4 py-2 text-xs">{lang === 'hi' ? 'TeachBack खोलें' : 'Open TeachBack'}</Link>
       </div>}
 
@@ -197,12 +207,12 @@ export default function ProofCard() {
               </button>
               <button
                 type="button"
-                disabled={scoresLocked || liveSession.publishedToReview || publishing}
+                disabled={scoresLocked || reviewed?.reviewerDecision?.humanReviewed || (liveSession.publishedToReview && !attachable) || publishing}
                 onClick={handlePublish}
                 className="lg-pill-dark inline-flex h-9 items-center gap-1.5 px-4 text-xs font-semibold disabled:opacity-50"
               >
                 <Send className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-                <span>{liveSession.publishedToReview ? t.proof.publishedQueue : t.proof.publishReview}</span>
+                <span>{attachable && liveSession.publishedToReview ? (lang === 'hi' ? 'TeachBack संलग्न करें' : 'Attach TeachBack evidence') : liveSession.publishedToReview ? t.proof.publishedQueue : TEACHBACK_ENABLED && !teachback?.complete ? (lang === 'hi' ? 'TeachBack के बिना प्रकाशित करें' : 'Publish without TeachBack') : t.proof.publishReview}</span>
               </button>
             </div>
 

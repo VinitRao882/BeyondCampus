@@ -327,7 +327,7 @@ class LocalSqliteStore:
             cand = json.loads(row["payload"])
             cand["evidenceStatus"] = status
             cand["reviewerDecision"] = {
-                **{k: v for k, v in cand.get("reviewerDecision", {}).items() if k == "teachbackSubmissionId"},
+                **{k: v for k, v in cand.get("reviewerDecision", {}).items() if k in ("teachbackSubmissionId", "teachbackScore")},
                 "status": status,
                 "note": note.strip() or f"Reviewer decision: {status}",
                 "humanReviewed": True,
@@ -734,7 +734,7 @@ class SupabaseStore:
         cand = self._to_candidate_dict(row, None)
         cand["evidenceStatus"] = status
         cand["reviewerDecision"] = {
-                **{k: v for k, v in cand.get("reviewerDecision", {}).items() if k == "teachbackSubmissionId"},
+                **{k: v for k, v in cand.get("reviewerDecision", {}).items() if k in ("teachbackSubmissionId", "teachbackScore")},
             "status": status,
             "note": note.strip() or f"Reviewer decision: {status}",
                 "humanReviewed": True,

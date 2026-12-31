@@ -1,3 +1,4 @@
+import { TEACHBACK_ENABLED } from '../../services/api';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Lock } from 'lucide-react';
 import { USE_MOCK_API } from '../../services/api';
@@ -127,6 +128,7 @@ export default function Comparison() {
           </table>
         </div>
       </section>
+      {TEACHBACK_ENABLED && <section className="lg-card mt-4 rounded-xl p-4"><h2 className="font-semibold text-sm">{tr('TeachBack · supplementary evidence','TeachBack · पूरक साक्ष्य')}</h2><p className="text-xs opacity-75 mt-1">{tr('Not part of blind ranking or baseline metrics.','ब्लाइंड रैंकिंग या बेसलाइन मेट्रिक्स का हिस्सा नहीं।')}</p><div className="mt-3 grid gap-2 sm:grid-cols-3">{ordered.map(c => <div key={c.id} className="lg-well rounded-lg p-3 text-xs flex justify-between"><span>{c.id}</span><strong>{Number.isFinite(c.reviewerDecision?.teachbackScore) ? c.reviewerDecision.teachbackScore + '/100' : '—'}</strong></div>)}</div></section>}
     </div>
   );
 }

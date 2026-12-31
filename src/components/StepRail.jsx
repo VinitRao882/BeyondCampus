@@ -1,3 +1,4 @@
+import { TEACHBACK_ENABLED } from '../services/api';
 import { Link } from 'react-router-dom';
 import { Check } from 'lucide-react';
 import { useBeyondCampus } from '../hooks/useBeyondCampusState';
@@ -12,7 +13,7 @@ const STEPS = [
 ];
 
 export default function StepRail({ current }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const activeIdx = Math.max(0, STEPS.findIndex((s) => s.key === current));
   const { liveSession } = useBeyondCampus();
   const completed = assessmentProgress(liveSession);
@@ -60,6 +61,7 @@ export default function StepRail({ current }) {
           );
         })}
       </div>
+      {TEACHBACK_ENABLED && completed[3] && <div className="mt-3 pt-2 border-t border-current/10 text-right"><Link to="/candidate/teachback" className="lg-pill px-3 py-1 text-xs">{lang === 'hi' ? 'वैकल्पिक TeachBack' : 'Optional TeachBack'} →</Link></div>}
     </nav>
   );
 }

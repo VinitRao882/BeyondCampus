@@ -2,14 +2,14 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, XCircle, ShieldCheck, Fingerprint, Loader2, ArrowLeft } from 'lucide-react';
 import EvidenceBadge from '../components/EvidenceBadge';
-import { USE_MOCK_API, TEACHBACK_ENABLED, verifyProofApi, verifyTeachback } from '../services/api';
+import { USE_MOCK_API, verifyProofApi, verifyTeachback } from '../services/api';
 import { verifySkillProofToken } from '../services/proof';
+import { isTeachbackToken } from '../services/teachbackDraft';
 import { useI18n } from '../hooks/useI18n';
 
 export default function VerifyProof() {
   const { lang } = useI18n();
   const tr = (en, hi) => lang === 'hi' ? hi : en;
-  const [teachback, setTeachback] = useState(false);
   const [token, setToken] = useState('');
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState(null);
@@ -26,7 +26,7 @@ export default function VerifyProof() {
     setResult(null);
     setError('');
     try {
-      const res = teachback ? await verifyTeachback(trimmed) : USE_MOCK_API ? await verifySkillProofToken(trimmed) : await verifyProofApi(trimmed);
+      const res = !USE_MOCK_API && isTeachbackToken(trimmed) ? await verifyTeachback(trimmed) : USE_MOCK_API ? await verifySkillProofToken(trimmed) : await verifyProofApi(trimmed);
       setResult(res);
     } catch (err) {
       setResult(null);
@@ -69,7 +69,6 @@ export default function VerifyProof() {
           className="space-y-4"
         >
           <div>
-            {TEACHBACK_ENABLED && <label className="block mb-3 text-sm flex items-center gap-2"><input type="checkbox" checked={teachback} disabled={checking} onChange={e => { setTeachback(e.target.checked); setResult(null); setError(''); }} />{tr('Verify TeachBack supplementary credential','TeachBack पूरक प्रमाणपत्र सत्यापित करें')}</label>}
             <label htmlFor="verify-jws-input" className="block text-xs font-medium text-[#403d39] dark:text-[#ccc5b9]">
               {tr('Credential Verification Token', 'प्रमाणपत्र सत्यापन टोकन')}
             </label>

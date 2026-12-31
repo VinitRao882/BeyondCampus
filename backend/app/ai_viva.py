@@ -41,15 +41,15 @@ def _discover_gemini_models(client: httpx.Client, headers: dict[str, str]) -> li
     return flash + others
 
 
-def _call_gemini_json(prompt: str, cfg: Settings, temperature: float = 0.35) -> Any:
+def _call_gemini_json(prompt: str, cfg: Settings, temperature: float = 0.35, strict_model: bool = False) -> Any:
     global _CACHED_WORKING_MODEL
     api_key = cfg.gemini_api_key.strip()
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY not configured")
 
-    preferred = (cfg.gemini_model or "gemini-2.5-flash").strip().removeprefix("models/")
+    preferred = (cfg.gemini_model or "gemini-3.5-flash-lite").strip().removeprefix("models/")
     candidates_to_try: list[str] = []
-    for m in (_CACHED_WORKING_MODEL, preferred):
+    for m in ((preferred,) if strict_model else (_CACHED_WORKING_MODEL, preferred)):
         if m and m not in candidates_to_try:
             candidates_to_try.append(m)
 
@@ -88,7 +88,7 @@ def _call_gemini_json(prompt: str, cfg: Settings, temperature: float = 0.35) -> 
             if data is not None:
                 break
 
-        if data is None:
+        if data is None and not strict_model:
             for m in _discover_gemini_models(client, headers)[:3]:
                 if m in tried:
                     continue

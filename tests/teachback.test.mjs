@@ -20,3 +20,14 @@ test('camera cleanup stops every local media track', () => {
   stopPreview(null);
   assert.equal(stopped,2);
 });
+test('prediction revision does not discard the Apply round draft', () => {
+  const cached = {version:2,roundIndex:2,answer:'draft'};
+  assert.equal(restoreDraft(cached,{version:3,roundIndex:2,complete:false}),'draft');
+  assert.equal(restoreDraft(cached,{version:4,roundIndex:3,complete:true}),'');
+});
+test('unsigned token kind selects verification route, not validity', async () => {
+  const {isTeachbackToken}=await import('../src/services/teachbackDraft.js');
+  const token='header.'+Buffer.from(JSON.stringify({kind:'teachback-v1'})).toString('base64url')+'.invalid';
+  assert.equal(isTeachbackToken(token),true);
+  assert.equal(isTeachbackToken('invalid'),false);
+});
