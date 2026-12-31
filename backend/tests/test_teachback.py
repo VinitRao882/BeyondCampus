@@ -147,6 +147,12 @@ def test_predict_actual_remote_and_retry(setup, monkeypatch):
         assert client.post(BASE+"/answer",headers=H,json={"version":i,"answer":ANSWER}).status_code == 200
     state = store.get_teachback(ID)
     assert state["rounds"][2]["predictionCase"]["kind"] == "invoice"
+    # Mock Gemini returns an unrelated empty-list question. The Apply prompt
+    # must instead explain the same public case that the sandbox will execute.
+    apply_question = state["rounds"][2]["question"]
+    assert "public input shown below" in apply_question["en"]
+    assert "सार्वजनिक इनपुट" in apply_question["hi"]
+    assert "empty list must raise" not in apply_question["en"]
     assert client.post(BASE+"/answer",headers=H,json={"version":2,"answer":ANSWER}).status_code == 409
     prediction = {"version":2,"prediction":'{"value": 10}'}
     def unavailable(*args):
