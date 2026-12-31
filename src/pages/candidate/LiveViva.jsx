@@ -166,7 +166,7 @@ function VivaSession({ liveSession, submitVivaDefense }) {
             {t.viva.title}
           </h1>
           <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">
-            {t.viva.subtitle}
+            {t.viva.subtitle}<br />{lang === 'hi' ? 'लगभग 2 मिनट। आप बोलकर या टाइप करके जवाब दे सकते हैं।' : 'About 2 minutes. You can speak or type your answers.'}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

@@ -54,7 +54,7 @@ export default function ProtectedRoute({ allowedRoles, children }) {
         ? '/reviewer/console'
         : role === 'recruiter'
         ? '/recruiter/dashboard'
-        : '/candidate/task';
+        : '/candidate/dashboard';
 
     return (
       <div className="mx-auto max-w-lg px-4 py-14 sm:px-6">

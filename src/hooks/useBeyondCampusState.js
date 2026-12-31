@@ -6,12 +6,14 @@ import {
   useEffect,
   useMemo,
   useState,
+  useRef,
 } from 'react';
 import { CANDIDATES, SHORTLIST_CUTOFF } from '../services/mockData';
 import {
   USE_MOCK_API,
   computeRubricScore,
   fetchWorkflowState,
+  fetchReviewRounds,
   lockScoresApi,
   publishLiveCandidateApi,
   revealIdentitiesApi,
@@ -21,7 +23,7 @@ import {
   updateReviewerDecisionApi,
 } from '../services/api';
 import { createSkillProofToken, redactPII } from '../services/proof';
-import { accountKey, canReview, isReviewer, demoClaims, demoIdentity, relockState } from '../services/workflowRules';
+import { accountKey, canReview, isReviewer, demoClaims, demoIdentity, relockState, switchAssessmentTask, isPublishedAssessment } from '../services/workflowRules';
 import { useAuth } from '../context/AuthContext';
 
 const STATE_STORAGE_KEY = 'beyondcampus:workflow:v2';
@@ -46,6 +48,7 @@ function buildDefaultState(candidateId = null) {
     identitiesRevealed: false,
     revealedAt: null,
     auditLog: [],
+    taskSessions: {},
     liveSession: {
       candidateId,
       taskId: 'task-fastapi-001',
@@ -71,8 +74,11 @@ function loadInitialState(session) {
     const cohort = USE_MOCK_API ? JSON.parse(localStorage.getItem(STATE_STORAGE_KEY) || 'null') : null;
     const owner = accountKey(session);
     const saved = owner ? JSON.parse(localStorage.getItem(LIVE_PREFIX + owner) || 'null') : null;
-    return { ...fresh, ...(cohort || {}), liveSession: saved?.candidateId === fresh.liveSession.candidateId
-      ? { ...fresh.liveSession, ...saved } : fresh.liveSession };
+    const active = saved?.liveSession || saved;
+    const ownerMatches = active?.candidateId === fresh.liveSession.candidateId;
+    const taskSessions = ownerMatches ? Object.fromEntries(Object.entries(saved?.taskSessions || {}).filter(([id, item]) => item?.taskId === id && item?.candidateId === fresh.liveSession.candidateId)) : {};
+    return { ...fresh, ...(cohort || {}), taskSessions, liveSession: ownerMatches
+      ? { ...fresh.liveSession, ...active } : fresh.liveSession };
   } catch { return fresh; }
 }
 
@@ -125,15 +131,37 @@ export function BeyondCampusProvider({ children }) {
 function WorkflowProvider({ children, session, isSupabaseAuth }) {
   const [state, setState] = useState(() => loadInitialState(session));
   const [workflowError, setWorkflowError] = useState('');
+  const [reviewRounds, setReviewRounds] = useState([]);
+  const [staffRound, setStaffRound] = useState('task-fastapi-001');
+  const roundId = session?.role === 'candidate' ? state.liveSession.taskId : staffRound;
+  const currentRound = useRef(roundId);
+  currentRound.current = roundId;
+  const [loadedRound, setLoadedRound] = useState(null);
+  const [refreshCount, setRefreshCount] = useState(0);
+  const retryWorkflow = useCallback(() => setRefreshCount(n => n+1), []);
+  const refreshReviewRounds = useCallback(async () => {
+    if (USE_MOCK_API || !['reviewer','recruiter'].includes(session?.role)) return;
+    try {
+      const items = await fetchReviewRounds();
+      setReviewRounds(items);
+      setStaffRound(old => old === 'legacy' || items.some(item => item.id === old) ? old : items[0]?.id || 'legacy');
+    } catch (error) { setWorkflowError(error.message || 'Unable to load assessments'); }
+  }, [session]);
+  useEffect(() => { refreshReviewRounds(); }, [refreshReviewRounds]);
+  const roundReady = USE_MOCK_API || loadedRound === roundId;
+  const historical = !USE_MOCK_API && roundId === 'legacy';
+
 
   useEffect(() => {
     // Load backend state for both Supabase JWT sessions and local FastAPI SQLite demo sessions.
     if (USE_MOCK_API || !session || (isSupabaseAuth && !session?.accessToken)) return undefined;
     let active = true;
-    fetchWorkflowState()
+    setLoadedRound(null);
+    fetchWorkflowState(roundId)
       .then((remote) => {
         if (!active || !remote) return;
         setWorkflowError('');
+        setLoadedRound(roundId);
         setState((prev) => ({
           ...prev,
           candidates: remote.candidates || prev.candidates,
@@ -149,14 +177,14 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
     return () => {
       active = false;
     };
-  }, [session, isSupabaseAuth]);
+  }, [session, isSupabaseAuth, roundId, refreshCount]);
 
   useEffect(() => {
     try {
-      const { liveSession, ...cohort } = state;
+      const { liveSession, taskSessions, ...cohort } = state;
       if (USE_MOCK_API) localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(cohort));
       const owner = accountKey(session);
-      if (owner) localStorage.setItem(LIVE_PREFIX + owner, JSON.stringify(liveSession));
+      if (owner) localStorage.setItem(LIVE_PREFIX + owner, JSON.stringify({liveSession, taskSessions}));
     } catch {
       // Ignore quota/private-mode storage errors
     }
@@ -164,18 +192,20 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
 
   const selectTask = useCallback((taskId) => {
     if (session?.role !== 'candidate') return;
-    setState(prev => (prev.liveSession.taskId === taskId ? prev : {
-      ...prev, liveSession: {...buildDefaultState(prev.liveSession.candidateId).liveSession, taskId}
-    }));
+    setState(prev => switchAssessmentTask(prev, taskId, buildDefaultState(prev.liveSession.candidateId).liveSession));
   }, [session]);
   const clearAssessment = useCallback(() => {
-    setState(prev => ({...prev, liveSession:{...buildDefaultState(prev.liveSession.candidateId).liveSession, taskId:prev.liveSession.taskId}}));
+    setState(prev => {
+      const { [prev.liveSession.taskId]: discarded, ...taskSessions } = prev.taskSessions;
+      return { ...prev, taskSessions, liveSession: {...buildDefaultState(prev.liveSession.candidateId).liveSession, taskId:prev.liveSession.taskId} };
+    });
   }, []);
   const recordTestSubmission = useCallback((testReport, telemetryLogs, code) => {
-    setState((prev) => ({
-      ...prev,
-      liveSession: {
-        ...prev.liveSession,
+    setState((prev) => {
+      const current = prev.liveSession.taskId === testReport.taskId;
+      const previous = current ? prev.liveSession : prev.taskSessions[testReport.taskId] || buildDefaultState(prev.liveSession.candidateId).liveSession;
+      const next = {
+        ...previous,
         testReport,
         taskId: testReport.taskId,
         code,
@@ -188,8 +218,9 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
         proofToken: null,
         proofClaims: null,
         publishedToReview: false,
-      },
-    }));
+      };
+      return current ? {...prev, liveSession:next} : {...prev, taskSessions:{...prev.taskSessions,[testReport.taskId]:next}};
+    });
   }, []);
 
   const submitVivaDefense = useCallback(async ({ answers, durationUsed, evaluation }) => {
@@ -220,11 +251,11 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
       trustSignals: { ...evaluation?.trustSignals, status: result.claims.evidenceStatus, clearedByDefense: false,
         reviewRecommendation: result.claims.evidenceStatus === 'flagged' ? 'Pending human review' : 'No integrity flag detected' } };
     setState((prev) => {
-      if (prev.liveSession.testReport?.submissionId !== report.submissionId) return prev;
-      return {
-        ...prev,
-        liveSession: {
-          ...prev.liveSession,
+      const current = prev.liveSession.testReport?.submissionId === report.submissionId;
+      const previous = current ? prev.liveSession : prev.taskSessions[report.taskId];
+      if (previous?.testReport?.submissionId !== report.submissionId) return prev;
+      const next = {
+          ...previous,
           candidateId: result.claims.sub,
           vivaAnswers: result.redactedAnswers,
           vivaResult: canonicalEvaluation,
@@ -235,8 +266,8 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
           proofToken: result.token,
           proofClaims: result.claims,
           publishedToReview: false,
-        },
       };
+      return current ? {...prev,liveSession:next} : {...prev,taskSessions:{...prev.taskSessions,[report.taskId]:next}};
     });
     return canonicalEvaluation;
   }, [state.liveSession, session]);
@@ -251,20 +282,23 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
   }, [state.liveSession]);
 
   const publishLiveCandidate = useCallback(async () => {
-    if (session?.role !== 'candidate' || state.scoresLocked) throw new Error('Publishing is not allowed.');
+    if (session?.role !== 'candidate' || !roundReady || state.scoresLocked) throw new Error('Publishing is not allowed.');
     const { liveSession } = state;
     if (!liveSession.proofToken || !liveSession.testReport?.submissionId || liveSession.proofClaims?.submissionId !== liveSession.testReport.submissionId) {
       throw new Error('Complete the assessment and viva before publishing.');
     }
     if (state.candidates.find(c => c.id === liveSession.candidateId)?.reviewerDecision?.humanReviewed) throw new Error("A human reviewer has already decided this assessment.");
     if (!USE_MOCK_API) {
-      await publishLiveCandidateApi({ submissionId: liveSession.testReport.submissionId });
-      const remote = await fetchWorkflowState().catch(() => null);
+      const published = await publishLiveCandidateApi({ submissionId: liveSession.testReport.submissionId }, roundId);
+      const remote = await fetchWorkflowState(roundId).catch(() => null);
+      if (currentRound.current !== roundId) return;
       setState((prev) => ({
         ...prev,
-        candidates: remote?.candidates || prev.candidates,
+        candidates: remote?.candidates || [...prev.candidates.filter(c => c.id !== published.id), published],
+        scoresLocked: remote?.scoresLocked ?? prev.scoresLocked,
         auditLog: remote?.auditLog || prev.auditLog,
-        liveSession: { ...prev.liveSession, publishedToReview: true },
+        liveSession: prev.liveSession.testReport?.submissionId === liveSession.testReport.submissionId ? { ...prev.liveSession, publishedToReview: true } : prev.liveSession,
+        taskSessions: prev.taskSessions[liveSession.taskId]?.testReport?.submissionId === liveSession.testReport.submissionId ? {...prev.taskSessions,[liveSession.taskId]:{...prev.taskSessions[liveSession.taskId],publishedToReview:true}} : prev.taskSessions,
       }));
       return;
     }
@@ -325,6 +359,7 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
           },
         ],
         reviewerDecision: {
+          assessmentSubmissionId: liveSession.testReport.submissionId,
           status: evidenceStatus,
           note:
             evidenceStatus === 'flagged'
@@ -352,14 +387,15 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
         },
       };
     });
-  }, [state, session]);
+  }, [state, session, roundReady, roundId]);
 
   const updateReviewerDecision = useCallback(async (candidateId, status, note) => {
-    if (!canReview(session?.role, state.scoresLocked)) throw new Error('Reviewer access required and scores must be unlocked.');
+    if (!roundReady || historical || !canReview(session?.role, state.scoresLocked)) throw new Error('Reviewer access required and scores must be unlocked.');
     const decisionNote = note?.trim() || ({ cleared: 'Human reviewer cleared the integrity flag.', flagged: 'Human reviewer upheld the integrity flag.', verified: 'Human reviewer verified the evidence.' }[status]);
     if (!USE_MOCK_API) {
-      await updateReviewerDecisionApi(candidateId, status, decisionNote);
-      const remote = await fetchWorkflowState();
+      await updateReviewerDecisionApi(candidateId, status, decisionNote, roundId);
+      const remote = await fetchWorkflowState(roundId);
+      if (currentRound.current !== roundId) return;
       setState((prev) => ({ ...prev, candidates: remote.candidates, auditLog: remote.auditLog }));
       return;
     }
@@ -372,6 +408,7 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
           ...c,
           evidenceStatus: status,
           reviewerDecision: {
+            ...c.reviewerDecision,
             status,
             note: decisionNote,
             humanReviewed: true,
@@ -402,12 +439,19 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
         ].slice(0, 20),
       };
     });
-  }, [session, state.scoresLocked]);
+  }, [session, state.scoresLocked, roundReady, historical, roundId]);
 
-  const setShortlistCutoff = useCallback((cutoff) => {
-    if (session?.role !== 'recruiter') return;
+  const setShortlistCutoff = useCallback(async (cutoff) => {
+    if (session?.role !== 'recruiter') throw new Error('Recruiter access required.');
+    if (!roundReady || historical || state.scoresLocked) throw new Error('Scores are locked or assessment is loading.');
+    if (!Number.isInteger(cutoff) || cutoff < 40 || cutoff > 95) throw new Error('Cutoff must be an integer between 40 and 95.');
     if (!USE_MOCK_API) {
-      updateCutoffApi(cutoff).catch(() => {});
+      const remote = await updateCutoffApi(cutoff, roundId);
+      if (currentRound.current !== roundId) return;
+      setState(prev => prev.scoresLocked ? prev : ({
+        ...prev, shortlistCutoff: remote.shortlistCutoff, candidates: remote.candidates
+      }));
+      return;
     }
     setState((prev) => {
       if (prev.scoresLocked) return prev;
@@ -428,38 +472,44 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
         candidates: updated,
       };
     });
-  }, [session]);
+  }, [session, state.scoresLocked, roundReady, historical, roundId]);
 
   const lockScores = useCallback(async () => {
     if (session?.role !== 'recruiter') throw new Error('Recruiter access required.');
     if (!USE_MOCK_API) {
-      const remote = await lockScoresApi();
+      if (!roundReady || historical) throw new Error("Assessment is loading or historical.");
+      const remote = await lockScoresApi(roundId);
+      if (currentRound.current !== roundId) return;
       setState(prev => ({ ...prev, ...remote }));
       return;
     }
     setState(prev => prev.scoresLocked ? prev : { ...prev, scoresLocked: true, lockedAt: new Date().toISOString(),
       auditLog: [{ id: 'lock-' + Date.now(), action: 'Blind scores and rankings locked', timestamp: new Date().toISOString() }, ...prev.auditLog] });
-  }, [session]);
+  }, [session, roundReady, historical, roundId]);
   const revealIdentities = useCallback(async (reason = 'Final shortlist review') => {
     if (session?.role !== 'recruiter') throw new Error('Recruiter access required.');
     if (!USE_MOCK_API) {
-      const remote = await revealIdentitiesApi(reason);
+      if (!roundReady || historical) throw new Error("Assessment is loading or historical.");
+      const remote = await revealIdentitiesApi(reason, roundId);
+      if (currentRound.current !== roundId) return;
       setState(prev => ({ ...prev, ...remote }));
       return;
     }
     setState(prev => !prev.scoresLocked || prev.identitiesRevealed ? prev : { ...prev, identitiesRevealed: true,
       revealedAt: new Date().toISOString(), auditLog: [{ id: 'reveal-' + Date.now(), action: 'Reveal Gate unlocked (' + reason + ')',
       timestamp: new Date().toISOString() }, ...prev.auditLog] });
-  }, [session]);
+  }, [session, roundReady, historical, roundId]);
   const relockIdentities = useCallback(async () => {
     if (session?.role !== 'recruiter') throw new Error('Recruiter access required.');
     if (!USE_MOCK_API) {
-      const remote = await relockIdentitiesApi();
+      if (!roundReady || historical) throw new Error("Assessment is loading or historical.");
+      const remote = await relockIdentitiesApi(roundId);
+      if (currentRound.current !== roundId) return;
       setState(prev => ({ ...prev, ...remote }));
       return;
     }
     setState(prev => relockState(prev));
-  }, [session]);
+  }, [session, roundReady, historical, roundId]);
 
   const resetDemoWorkflow = useCallback(async () => {
     if (!isReviewer(session?.role)) throw new Error('Reviewer access required.');
@@ -476,7 +526,12 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
   const value = useMemo(
     () => ({
       ...state,
-      candidates: state.candidates.map(c => ({ ...c, identity: state.identitiesRevealed && session?.role === 'recruiter' ? c.identity : null })),
+      roundId, reviewRounds, setStaffRound, refreshReviewRounds, retryWorkflow, roundReady, historical,
+      auditLog: roundReady ? state.auditLog : [],
+      scoresLocked: !roundReady || historical || state.scoresLocked,
+      identitiesRevealed: roundReady && state.identitiesRevealed,
+      liveSession: {...state.liveSession, publishedToReview:isPublishedAssessment(state.liveSession, (roundReady ? state.candidates : []).find(c=>c.id===state.liveSession.candidateId), USE_MOCK_API)},
+      candidates: (roundReady ? state.candidates : []).map(c => ({ ...c, identity: state.identitiesRevealed && session?.role === 'recruiter' ? c.identity : null })),
       workflowError,
       clearAssessment,
       selectTask,
@@ -495,6 +550,7 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
       state,
       session,
       workflowError,
+      roundId, reviewRounds, refreshReviewRounds, retryWorkflow, roundReady, historical,
       clearAssessment,
       selectTask,
       recordTestSubmission,

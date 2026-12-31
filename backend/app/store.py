@@ -94,6 +94,7 @@ class LocalSqliteStore:
         with self._connect() as conn:
             conn.executescript(
                 """
+                create table if not exists recruitment_rounds (id text primary key, version integer not null, payload text not null);
                 create table if not exists tasks (
                     id text primary key,
                     payload text not null,
@@ -358,7 +359,7 @@ class LocalSqliteStore:
             cand = json.loads(row["payload"])
             cand["evidenceStatus"] = status
             cand["reviewerDecision"] = {
-                **{k: v for k, v in cand.get("reviewerDecision", {}).items() if k in ("teachbackSubmissionId", "teachbackScore")},
+                **{k: v for k, v in cand.get("reviewerDecision", {}).items() if k in ("assessmentSubmissionId", "teachbackSubmissionId", "teachbackScore")},
                 "status": status,
                 "note": note.strip() or f"Reviewer decision: {status}",
                 "humanReviewed": True,
@@ -375,10 +376,10 @@ class LocalSqliteStore:
         return _strip_identity_if_locked(cand, state)
 
     def update_cutoff(self, cutoff: int) -> list[dict[str, Any]]:
-        state = self.get_reveal_state()
-        if state["scoresLocked"]:
-            raise ValueError("Scores are locked for Reveal Gate")
         with self._connect() as conn:
+            conn.execute("begin immediate")
+            if conn.execute("select scores_locked from reveal_state where id=1").fetchone()[0]:
+                raise ValueError("Scores are locked for Reveal Gate")
             conn.execute("update reveal_state set shortlist_cutoff = ? where id = 1", (cutoff,))
             rows = conn.execute("select id, payload from candidates_blind").fetchall()
             for row in rows:
@@ -773,7 +774,7 @@ class SupabaseStore:
         cand = self._to_candidate_dict(row, None)
         cand["evidenceStatus"] = status
         cand["reviewerDecision"] = {
-                **{k: v for k, v in cand.get("reviewerDecision", {}).items() if k in ("teachbackSubmissionId", "teachbackScore")},
+                **{k: v for k, v in cand.get("reviewerDecision", {}).items() if k in ("assessmentSubmissionId", "teachbackSubmissionId", "teachbackScore")},
             "status": status,
             "note": note.strip() or f"Reviewer decision: {status}",
                 "humanReviewed": True,
@@ -796,17 +797,10 @@ class SupabaseStore:
         return cand
 
     def update_cutoff(self, cutoff: int) -> list[dict[str, Any]]:
-        state = self.get_reveal_state()
-        if state["scoresLocked"]:
+        # RPC updates cutoff and derived labels in one transaction, serialized with score locking.
+        result = self.client.rpc("bc_update_shortlist_cutoff", {"new_cutoff": cutoff}).execute()
+        if result.data is not True:
             raise ValueError("Scores are locked for Reveal Gate")
-        self.client.table("reveal_state").update({"shortlist_cutoff": cutoff}).eq("id", 1).execute()
-        rows = self.client.table("candidates_blind").select("*").execute().data
-        for row in rows:
-            cand = self._to_candidate_dict(row, None)
-            shortlisted, label = recompute_decision_label(cand, cutoff)
-            self.client.table("candidates_blind").update(
-                {"shortlisted": shortlisted, "blind_shortlist": label}
-            ).eq("id", row["id"]).execute()
         return self.list_candidates()
 
     def lock_scores(self) -> dict[str, Any]:

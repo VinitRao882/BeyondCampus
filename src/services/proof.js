@@ -114,3 +114,10 @@ export async function verifySkillProofToken(token) {
     return { valid: false, reason: 'Malformed JSON in token payload' };
   }
 }
+
+/** Format pre-check only. Authenticity must still be verified by the existing verifier. */
+export function isCredentialTokenShape(token) {
+  if (typeof token !== 'string') return false;
+  const trimmed = token.trim();
+  return trimmed.length <= 12000 && /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(trimmed);
+}

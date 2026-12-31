@@ -1,3 +1,4 @@
+import ReviewRoundPicker from '../../components/ReviewRoundPicker';
 import TeachBackEvidence from '../../components/TeachBackEvidence';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -42,9 +43,20 @@ function MiniRing({ value = 0, max = 100, tone = 'emerald' }) {
 export default function Dashboard() {
   const { t, l, lang } = useI18n();
   const rc = t.recruiter;
-  const { candidates, shortlistCutoff: cutoff, workflowError } = useBeyondCampus();
+  const { candidates, shortlistCutoff: cutoff, workflowError, scoresLocked, setShortlistCutoff } = useBeyondCampus();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
+  const [draftCutoff, setDraftCutoff] = useState(cutoff);
+  const [savingCutoff, setSavingCutoff] = useState(false);
+  const [cutoffError, setCutoffError] = useState('');
+  useEffect(() => setDraftCutoff(cutoff), [cutoff]);
+  const saveCutoff = async (event) => {
+    event.preventDefault();
+    setSavingCutoff(true); setCutoffError('');
+    try { await setShortlistCutoff(draftCutoff); }
+    catch { setCutoffError(lang === 'hi' ? 'कटऑफ सेव नहीं हो सका। पेज रीफ़्रेश करके फिर प्रयास करें।' : 'Could not save the cutoff. Refresh to check the current cutoff and try again.'); }
+    finally { setSavingCutoff(false); }
+  };
   const searchRef = useRef(null);
 
   useEffect(() => {
@@ -88,6 +100,7 @@ export default function Dashboard() {
 
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-6 sm:px-6 lg:px-8">
+      <ReviewRoundPicker />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#575757] dark:text-[#7a7a7a]" strokeWidth={1.6} aria-hidden="true" />
@@ -129,7 +142,10 @@ export default function Dashboard() {
       </div>
 
       {workflowError && <p role="alert" className="mt-3 text-sm text-red-600">{workflowError} — refresh to retry.</p>}
-      <TaskPublisher />
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span>{lang === 'hi' ? 'मूल्यांकन बनाएँ → अनाम परिणाम देखें → चयन तय करें → पहचान दिखाएँ' : 'Create assessments → Review anonymous results → Finalize shortlist → Reveal identities'}</span>
+        {!USE_MOCK_API && <a href="#create-assessment" className="lg-pill-primary px-4 py-2 font-semibold">{lang === 'hi' ? 'मूल्यांकन बनाएँ' : 'Create assessment'}</a>}
+      </div>
       <div className="mt-7 grid grid-cols-1 gap-6 lg:grid-cols-12">
         <aside className="space-y-6 lg:col-span-4">
           <div>
@@ -145,6 +161,13 @@ export default function Dashboard() {
                   <Link to="/recruiter/reveal" className="lg-pill-dark inline-flex h-7 items-center px-3 text-[11px] font-semibold">{rc.revealBtn}</Link>
                 </div>
               </div>
+              <form onSubmit={saveCutoff} className="p-4 border-b border-current/10 space-y-2">
+                <label htmlFor="shortlist-cutoff" className="text-xs font-semibold">{lang === 'hi' ? 'चयन के लिए न्यूनतम स्कोर' : 'Minimum shortlist score'}: {draftCutoff}/100</label>
+                <input id="shortlist-cutoff" type="range" min="40" max="95" step="1" value={draftCutoff} onChange={e => setDraftCutoff(Number(e.target.value))} disabled={scoresLocked || savingCutoff || Boolean(workflowError)} className="w-full accent-[#eb5e28]" />
+                <button type="submit" className="lg-pill px-3 py-1 text-xs disabled:opacity-50" disabled={scoresLocked || savingCutoff || Boolean(workflowError) || draftCutoff === cutoff}>{savingCutoff ? (lang === 'hi' ? 'सेव हो रहा है…' : 'Saving…') : (lang === 'hi' ? 'कटऑफ सेव करें' : 'Save cutoff')}</button>
+                {scoresLocked && <p role="status" className="text-xs">{lang === 'hi' ? 'स्कोर लॉक हैं; कटऑफ नहीं बदल सकता।' : 'Scores are locked; the cutoff cannot change.'}</p>}
+                {cutoffError && <p role="alert" className="text-xs text-red-600">{cutoffError}</p>}
+              </form>
               <div className="divide-y divide-[#e0dcd4] dark:divide-[#34312e]">
                 {usageRows.map((row) => (
                   <div key={row.label} className="flex items-center justify-between gap-3 px-4 py-3.5 text-[13px]">
@@ -266,6 +289,7 @@ export default function Dashboard() {
           </div>
         </section>
       </div>
+      <div id="create-assessment" className="scroll-mt-24"><TaskPublisher /></div>
     </div>
   );
 }

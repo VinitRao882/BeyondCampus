@@ -46,14 +46,17 @@ def setup(tmp_path, monkeypatch):
     return TestClient(create_app(cfg, store)), store, cfg, report
 
 
-def test_full_rounds_publication_and_credential(setup):
+@pytest.mark.parametrize("scoped", [False, True])
+def test_full_rounds_publication_and_credential(setup, scoped):
     client, store, cfg, report = setup
+    query = "?roundId=task-fastapi-001" if scoped else ""
+    published_api = "/api/v1/candidates/publish-live" + query
     assert client.get(BASE, headers=H).json() == {"session": None}
     assert client.post(BASE+"/start", headers=H).json()["session"]["version"] == 0
     assert client.post(BASE+"/start", headers=H).json()["session"]["version"] == 0
     assert client.get("/api/v1/teachback/published/"+CID, headers=REVIEWER).json() == {"evidence": None}
     # Publish first, then attach supplementary evidence before review.
-    assert client.post("/api/v1/candidates/publish-live", headers=H, json={"submissionId": ID}).status_code == 200
+    assert client.post(published_api, headers=H, json={"submissionId": ID}).status_code == 200
     for i in range(3):
         res = client.post(BASE+"/answer", headers=H, json={"version": i, "answer": ANSWER + " Synthetic Person fake@example.com"})
         assert res.status_code == 200, res.text
@@ -70,16 +73,18 @@ def test_full_rounds_publication_and_credential(setup):
     assert client.post("/api/v1/proof/verify", json={"token": state["token"]}).json()["valid"] is False
     assert client.post("/api/v1/teachback/verify", json={"token": state["token"]+"x"}).json()["valid"] is False
     assert store.get_submission(ID)["proofToken"] == report["proofToken"]
-    r = client.post("/api/v1/candidates/publish-live", headers=H, json={"submissionId": ID})
+    r = client.post(published_api, headers=H, json={"submissionId": ID})
     assert r.status_code == 200, r.text
     assert r.json()["rubricScore"] == 88 and r.json()["evidenceStatus"] == "flagged"
-    url = "/api/v1/teachback/published/"+CID
-    recruiter = client.get(url, headers=RECRUITER).json()["evidence"]
+    candidate_id = client.get("/api/v1/state"+query, headers=RECRUITER).json()["candidates"][0]["id"] if scoped else CID
+    if scoped: assert candidate_id != CID
+    url = "/api/v1/teachback/published/"+candidate_id
+    recruiter = client.get(url+query, headers=RECRUITER).json()["evidence"]
     assert recruiter["score"] == 74 and "quote" not in str(recruiter) and "answer" not in str(recruiter)
-    reviewer = client.get(url, headers=REVIEWER).json()["evidence"]
+    reviewer = client.get(url+query, headers=REVIEWER).json()["evidence"]
     assert reviewer["score"] == 74 and "checks the input" in str(reviewer)
-    assert client.get(url, headers=H).status_code == 403
-    review_url = url + "/review"
+    assert client.get(url+query, headers=H).status_code == 403
+    review_url = url + "/review" + query
     decision = {"version": reviewer["version"],"roundIndex":0,"criterionIndex":0,"agree":False}
     assert client.patch(review_url, headers=RECRUITER, json=decision).status_code == 403
     saved = client.patch(review_url, headers=REVIEWER, json=decision)
@@ -90,8 +95,8 @@ def test_full_rounds_publication_and_credential(setup):
     cfg.gemini_api_key = ""
     assert client.post("/api/v1/teachback/verify", json={"token": state["token"]}).json()["valid"]
     cfg.teachback_enabled = True
-    assert client.patch("/api/v1/reviewer/candidates/"+CID, headers=REVIEWER, json={"status":"cleared","note":"Reviewed"}).status_code == 200
-    assert client.get(url, headers=RECRUITER).json()["evidence"]["score"] == 74
+    assert client.patch("/api/v1/reviewer/candidates/"+candidate_id+query, headers=REVIEWER, json={"status":"cleared","note":"Reviewed"}).status_code == 200
+    assert client.get(url+query, headers=RECRUITER).json()["evidence"]["score"] == 74
     # Changes to the stored evidence invalidate the linked signature.
     state["rounds"][0]["answer"] = "changed"
     assert store.save_teachback(ID, 4, {**state,"version":5})

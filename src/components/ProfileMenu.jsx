@@ -90,7 +90,7 @@ export default function ProfileMenu({ compact = false }) {
       ? { to: '/reviewer/console', label: t.shell.navItems.reviewer, Icon: ClipboardCheck }
       : session.role === 'recruiter'
       ? { to: '/recruiter/dashboard', label: t.shell.navItems.dashboard, Icon: Users }
-      : { to: '/candidate/workspace', label: t.shell.navItems.workspace, Icon: Terminal };
+      : { to: '/candidate/dashboard', label: t.shell.navItems.candidateDashboard, Icon: Terminal };
 
   const closeMenu = () => {
     const pop = popoverRef.current;

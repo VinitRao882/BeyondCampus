@@ -47,6 +47,7 @@ from .security import create_proof_token, redact_pii, verify_proof_token
 from .seed import VIVA_QUESTIONS
 from .teachback import register_teachback, digest
 from .store import LocalSqliteStore, SupabaseStore, create_store
+from . import rounds
 
 
 def _utc_now() -> str:
@@ -396,10 +397,28 @@ def create_app(
             return [{**c, "identity": None} for c in all_candidates]
         return all_candidates
 
+    @app.get("/api/v1/rounds")
+    def list_rounds(user: AuthUser = Depends(require_roles("reviewer", "recruiter"))):
+        return [{"id": t["id"], "title": t["title"]} for t in active_store.list_tasks()
+                if user.role != "recruiter" or not (t.get("recruiterInfo") or {}).get("recruiterUserId")
+                or t["recruiterInfo"]["recruiterUserId"] == user.id]
+
+    def scoped_round(round_id, user):
+        rounds.require_round(active_store, round_id, user)
+        return rounds.view(rounds.read_round(active_store, round_id)[1], user,
+                           candidate_id(user) if user.role == "candidate" else None)
+
+    def change_round(round_id, user, change):
+        rounds.require_round(active_store, round_id, user)
+        return rounds.view(rounds.mutate_round(active_store, round_id, change), user)
+
     @app.get("/api/v1/state")
     def get_workflow_state(
+        roundId: str | None = None,
         user: AuthUser = Depends(require_roles("reviewer", "recruiter", "candidate")),
     ):
+        if roundId and roundId != rounds.LEGACY:
+            return {**scoped_round(roundId, user), "storeBackend": active_store.backend_name}
         reveal_state = active_store.get_reveal_state()
         return {
             **reveal_state,
@@ -410,8 +429,11 @@ def create_app(
 
     @app.get("/api/v1/candidates")
     def list_candidates(
+        roundId: str | None = None,
         user: AuthUser = Depends(require_roles("reviewer", "recruiter", "candidate")),
     ):
+        if roundId and roundId != rounds.LEGACY:
+            return scoped_round(roundId, user)["candidates"]
         return _scoped_candidates(user)
 
     @app.post("/api/v1/submissions/run", response_model=SubmissionRunOut)
@@ -537,6 +559,7 @@ def create_app(
     @app.post("/api/v1/candidates/publish-live")
     def publish_live_candidate(
         payload: PublishLiveRequest,
+        roundId: str | None = None,
         user: AuthUser = Depends(require_roles("candidate")),
     ):
         report = owned_submission(payload.submissionId, user)
@@ -596,6 +619,7 @@ def create_app(
             "vivaTranscript": [{"q": q["prompt"]["en"], "a":redacted.get(q["id"], "")}
                                for q in viva.get("questions", VIVA_QUESTIONS)],
             "reviewerDecision": {
+                "assessmentSubmissionId": report["submissionId"],
                 "status": evidence_status,
                 "note": (
                     "Auto-flagged for paste burst (>40 chars). Pending human review."
@@ -624,6 +648,11 @@ def create_app(
             if teachback and teachback["complete"] and teachback["baseDigest"] == digest(proof_token):
                 candidate["reviewerDecision"]["teachbackSubmissionId"] = report["submissionId"]
                 candidate["reviewerDecision"]["teachbackScore"] = teachback["score"]
+        if roundId or cfg.production:
+            if roundId and roundId != report["taskId"]:
+                raise HTTPException(409, "Assessment does not match review round")
+            rounds.require_round(active_store, report["taskId"], user)
+            return rounds.publish(active_store, report["taskId"], candidate, cfg.proof_signing_secret)
         try:
             return {**active_store.upsert_live_candidate(candidate), "identity": None}
         except ValueError as exc:
@@ -633,8 +662,14 @@ def create_app(
     def review_candidate(
         candidate_id: str,
         payload: ReviewerDecisionRequest,
+        roundId: str | None = None,
         _user: AuthUser = Depends(require_roles("reviewer")),
     ):
+        if roundId and roundId != rounds.LEGACY:
+            state = change_round(roundId, _user, lambda st: rounds.review(st, candidate_id, payload.status, payload.note))
+            return next(c for c in state["candidates"] if c["id"] == candidate_id)
+        if cfg.production:
+            raise HTTPException(409, "Historical cohort is read-only")
         try:
             return {**active_store.update_reviewer_decision(candidate_id, payload.status, payload.note), "identity": None}
         except KeyError as exc:
@@ -645,8 +680,13 @@ def create_app(
     @app.patch("/api/v1/recruiter/cutoff")
     def update_cutoff(
         payload: CutoffUpdateRequest,
+        roundId: str | None = None,
         _user: AuthUser = Depends(require_roles("recruiter")),
     ):
+        if roundId and roundId != rounds.LEGACY:
+            return change_round(roundId, _user, lambda st: rounds.cutoff(st, payload.cutoff))
+        if cfg.production:
+            raise HTTPException(409, "Historical cohort is read-only")
         try:
             candidates = active_store.update_cutoff(payload.cutoff)
             return {"shortlistCutoff": payload.cutoff, "candidates": candidates}
@@ -655,15 +695,25 @@ def create_app(
 
     @app.post("/api/v1/recruiter/lock-scores")
     def lock_scores(
+        roundId: str | None = None,
         _user: AuthUser = Depends(require_roles("recruiter")),
     ):
+        if roundId and roundId != rounds.LEGACY:
+            return change_round(roundId, _user, rounds.lock)
+        if cfg.production:
+            raise HTTPException(409, "Historical cohort is read-only")
         return active_store.lock_scores()
 
     @app.post("/api/v1/recruiter/reveal")
     def reveal_identities(
         payload: RevealConfirmRequest,
+        roundId: str | None = None,
         _user: AuthUser = Depends(require_roles("recruiter")),
     ):
+        if roundId and roundId != rounds.LEGACY:
+            return change_round(roundId, _user, lambda st: rounds.reveal(st, payload.reason))
+        if cfg.production:
+            raise HTTPException(409, "Historical cohort is read-only")
         try:
             state = active_store.reveal_identities(payload.reason)
             return {
@@ -675,7 +725,9 @@ def create_app(
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     @app.post("/api/v1/recruiter/relock")
-    def relock_identities(_user: AuthUser = Depends(require_roles("recruiter"))):
+    def relock_identities(roundId: str | None = None, _user: AuthUser = Depends(require_roles("recruiter"))):
+        if roundId and roundId != rounds.LEGACY:
+            return change_round(roundId, _user, rounds.relock)
         state = active_store.relock_identities()
         return {**state, "candidates": active_store.list_candidates(), "auditLog": active_store.list_audit_log()}
 
@@ -717,7 +769,7 @@ def create_app(
         if cfg.app_env.lower() in {"production", "prod"}:
             raise HTTPException(status_code=403, detail="Demo reset is disabled in production")
         active_store.reset_demo()
-        return get_workflow_state(user)
+        return get_workflow_state(user=user)
 
     return app
 

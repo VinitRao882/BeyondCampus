@@ -783,3 +783,96 @@ def test_recruiter_profile_attaches_company_details_to_tasks(tmp_path: Path):
 
 
 
+
+
+def test_cutoff_cannot_change_after_score_lock(tmp_path: Path):
+    client = make_client(tmp_path)
+    changed = client.patch('/api/v1/recruiter/cutoff', json={'cutoff': 95})
+    assert changed.status_code == 200
+    assert changed.json()['shortlistCutoff'] == 95
+    assert not any(c['shortlisted'] for c in changed.json()['candidates'])
+    assert client.post('/api/v1/recruiter/lock-scores').status_code == 200
+    assert client.patch('/api/v1/recruiter/cutoff', json={'cutoff': 40}).status_code == 409
+    assert client.get('/api/v1/state').json()['shortlistCutoff'] == 95
+
+
+def test_scoped_round_publication_survives_legacy_lock_and_preserves_anonymity(tmp_path, monkeypatch):
+    from app import auth
+    from app.auth import AuthUser
+    cfg = Settings(_env_file=None, allow_local_python_exec=True, sqlite_path=str(tmp_path / "rounds.db"),
+                   auth_required=True, supabase_url="https://synthetic.invalid", supabase_anon_key="synthetic")
+    store = LocalSqliteStore(cfg.sqlite_path)
+    users = {role: AuthUser(role, None, role, "Synthetic Name" if role == "candidate" else None)
+             for role in ("candidate", "reviewer", "recruiter")}
+    users["other"] = AuthUser("other", None, "candidate")
+    monkeypatch.setattr(auth, "_verify_supabase_jwt", lambda token, settings: users[token])
+    client = TestClient(create_app(cfg, store))
+    def h(role): return {"Authorization": "Bearer " + role}
+    task = "task-fastapi-001"
+    q = "?roundId=" + task
+    store.lock_scores()
+    store.reveal_identities("historical")
+    legacy = store.get_reveal_state()
+    legacy_candidates = store.list_candidates()
+    response = client.post("/api/v1/submissions/run", headers=h("candidate"), json={"code":FIXED_CODE,"taskId":task})
+    assert response.status_code == 200
+    sub = response.json()["submissionId"]
+    assert client.post("/api/v1/viva/submit", headers=h("candidate"), json={"submissionId":sub,"answers":{}}).status_code == 200
+    assert client.post("/api/v1/candidates/publish-live?roundId=wrong-task", headers=h("candidate"), json={"submissionId":sub}).status_code == 409
+    assert client.post("/api/v1/candidates/publish-live"+q, headers=h("other"), json={"submissionId":sub}).status_code == 404
+    result = client.post("/api/v1/candidates/publish-live"+q, headers=h("candidate"), json={"submissionId":sub})
+    assert result.status_code == 200, result.text
+    own = result.json()["id"]
+    assert result.json()["identity"] is None
+    assert client.get("/api/v1/state"+q, headers=h("candidate")).json()["candidates"][0]["id"] == own
+    assert client.get("/api/v1/state"+q, headers=h("other")).json()["candidates"] == []
+    staff = client.get("/api/v1/state"+q, headers=h("recruiter")).json()
+    assert not staff["scoresLocked"] and staff["candidates"][0]["identity"] is None
+    opaque_id = staff["candidates"][0]["id"]
+    assert opaque_id != own
+    assert client.post("/api/v1/recruiter/reveal"+q, headers=h("recruiter"), json={"reason":"test"}).status_code == 409
+    assert client.patch("/api/v1/reviewer/candidates/"+opaque_id+q, headers=h("recruiter"), json={"status":"cleared","note":"test"}).status_code == 403
+    assert client.patch("/api/v1/reviewer/candidates/"+opaque_id+q, headers=h("reviewer"), json={"status":"cleared","note":"test"}).status_code == 200
+    assert client.post("/api/v1/candidates/publish-live"+q, headers=h("candidate"), json={"submissionId":sub}).status_code == 409
+    assert client.post("/api/v1/recruiter/lock-scores"+q, headers=h("recruiter")).status_code == 200
+    revealed = client.post("/api/v1/recruiter/reveal"+q, headers=h("recruiter"), json={"reason":"test"})
+    assert revealed.json()["candidates"][0]["identity"]["realName"] == "Synthetic Name"
+    assert client.get("/api/v1/state"+q, headers=h("reviewer")).json()["candidates"][0]["identity"] is None
+    assert client.get("/api/v1/state"+q, headers=h("candidate")).json()["candidates"][0]["identity"] is None
+    relocked = client.post("/api/v1/recruiter/relock"+q, headers=h("recruiter")).json()
+    assert relocked["scoresLocked"] and relocked["candidates"][0]["identity"] is None
+    other_task = next(t["id"] for t in store.list_tasks() if t["id"] != task)
+    assert not client.get("/api/v1/state?roundId="+other_task, headers=h("candidate")).json()["scoresLocked"]
+    assert store.get_reveal_state() == legacy
+    assert store.list_candidates() == legacy_candidates
+
+
+def test_task_round_access_and_atomic_lock(tmp_path):
+    from app import rounds
+    from app.auth import AuthUser
+    from fastapi import HTTPException
+    from concurrent.futures import ThreadPoolExecutor
+    import pytest
+    store = LocalSqliteStore(str(tmp_path / "atomic.db"))
+    task = dict(TASK_BRIEF, id="owned-task", recruiterInfo={"companyName":"Synthetic","recruiterUserId":"owner"})
+    store.create_task(task)
+    owner = AuthUser("owner", None, "recruiter")
+    outsider = AuthUser("outsider", None, "recruiter")
+    assert rounds.require_round(store, "owned-task", owner)
+    with pytest.raises(HTTPException) as err:
+        rounds.require_round(store, "owned-task", outsider)
+    assert err.value.status_code == 404
+    c = {"id":"BC-1", "label":"Candidate", "identity":{"realName":"Test"}, "rubricScore":90,
+         "evidenceStatus":"verified", "reviewerDecision":{}}
+    rounds.publish(store, "owned-task", c, "synthetic")
+    def try_cutoff():
+        try: rounds.mutate_round(store,"owned-task",lambda s: rounds.cutoff(s,95))
+        except HTTPException: pass
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(try_cutoff), pool.submit(rounds.mutate_round,store,"owned-task",rounds.lock)]
+        for f in futures: f.result()
+    _, state = rounds.read_round(store,"owned-task")
+    assert state["scoresLocked"]
+    assert state["entries"]["BC-1"]["shortlisted"] == (state["shortlistCutoff"] <= 90)
+    with pytest.raises(HTTPException):
+        rounds.mutate_round(store,"owned-task",lambda s: rounds.cutoff(s,40))

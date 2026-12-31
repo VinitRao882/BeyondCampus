@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { CheckCircle2, XCircle, ShieldCheck, Fingerprint, Loader2, ArrowLeft } from 'lucide-react';
 import EvidenceBadge from '../components/EvidenceBadge';
 import { USE_MOCK_API, verifyProofApi, verifyTeachback } from '../services/api';
-import { verifySkillProofToken } from '../services/proof';
+import { isCredentialTokenShape, verifySkillProofToken } from '../services/proof';
 import { isTeachbackToken } from '../services/teachbackDraft';
 import { useI18n } from '../hooks/useI18n';
 
@@ -22,15 +22,20 @@ export default function VerifyProof() {
       setResult(null);
       return;
     }
+    if (!isCredentialTokenShape(trimmed)) {
+      setResult(null);
+      setError(tr('This does not look like a complete credential token. Copy the full token from the Skill Proof Card or TeachBack credential.', 'यह पूरा प्रमाणपत्र टोकन नहीं लगता। स्किल प्रूफ़ कार्ड या TeachBack से पूरा टोकन कॉपी करें।'));
+      return;
+    }
     setChecking(true);
     setResult(null);
     setError('');
     try {
       const res = !USE_MOCK_API && isTeachbackToken(trimmed) ? await verifyTeachback(trimmed) : USE_MOCK_API ? await verifySkillProofToken(trimmed) : await verifyProofApi(trimmed);
       setResult(res);
-    } catch (err) {
+    } catch {
       setResult(null);
-      setError(err.message || 'Verification server unavailable.');
+      setError(tr('Could not reach or complete verification. Check your connection and try again. No verification result was obtained.', 'सत्यापन पूरा नहीं हो सका। अपना इंटरनेट कनेक्शन जाँचें और फिर प्रयास करें। कोई सत्यापन परिणाम नहीं मिला।'));
     } finally {
       setChecking(false);
     }
@@ -76,7 +81,7 @@ export default function VerifyProof() {
               id="verify-jws-input"
               rows={4}
               value={token}
-              onChange={(e) => { setToken(e.target.value); setResult(null); }}
+              onChange={(e) => { setToken(e.target.value); setResult(null); setError(''); }}
               disabled={checking}
               maxLength={12000}
               placeholder={tr('Paste the signed Skill Proof Card token here…', 'यहाँ हस्ताक्षरित स्किल प्रूफ़ कार्ड टोकन पेस्ट करें…')}

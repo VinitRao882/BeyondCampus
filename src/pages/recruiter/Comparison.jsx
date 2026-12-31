@@ -1,3 +1,5 @@
+import ReviewRoundPicker from '../../components/ReviewRoundPicker';
+import { CANDIDATES, SHORTLIST_CUTOFF } from '../../services/mockData';
 import { TEACHBACK_ENABLED } from '../../services/api';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Lock } from 'lucide-react';
@@ -10,7 +12,9 @@ import EvidenceBadge from '../../components/EvidenceBadge';
 export default function Comparison() {
   const { t, l, lang } = useI18n();
   const rc = t.recruiter;
-  const { candidates, shortlistCutoff: cutoff } = useBeyondCampus();
+  const workflow = useBeyondCampus();
+  const candidates = USE_MOCK_API ? workflow.candidates : [...CANDIDATES, ...workflow.candidates.filter(c => !["BC-101","BC-102","BC-103"].includes(c.id))];
+  const cutoff = workflow.shortlistCutoff;
 
   const change = demoShortlistChange(candidates);
   const tr = (en, hi) => lang === 'hi' ? hi : en;
@@ -18,10 +22,11 @@ export default function Comparison() {
 
   return (
     <div className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6 lg:px-8">
+      <ReviewRoundPicker />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#e4e4e4]">{rc.comparisonTitle}</h1>
-          <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">{lang === 'hi' ? candidates.length + ' उम्मीदवारों की तुलना' : candidates.length + ' candidates compared · synthetic benchmark and submitted assessments'}</p>
+          <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">{lang === 'hi' ? candidates.length + ' उम्मीदवारों की तुलना' : candidates.length + ' candidates compared · synthetic demo and selected assessment'}</p>
         </div>
         <Link to="/recruiter/reveal" className="lg-pill-dark inline-flex h-9 items-center gap-1.5 px-4 text-xs font-semibold">
           <Lock className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
@@ -41,9 +46,10 @@ export default function Comparison() {
       </section>}
       <section className="bc-enter mt-5 grid grid-cols-1 gap-4 md:grid-cols-3">
         {ordered.map((c) => {
-          const isBelowCutoff = c.rubricScore < cutoff;
+          const candidateCutoff = !USE_MOCK_API && ["BC-101","BC-102","BC-103"].includes(c.id) ? SHORTLIST_CUTOFF : cutoff;
+          const isBelowCutoff = c.rubricScore < candidateCutoff;
           const barClass = c.shortlisted ? 'bg-[#eb5e28]' : c.evidenceStatus === 'cleared' ? 'bg-[#6a655e] dark:bg-[#ccc5b9]' : 'bg-[#ccc5b9] dark:bg-[#53514c]';
-          const statusKey = comparisonStatus(c, cutoff);
+          const statusKey = comparisonStatus(c, candidateCutoff);
 
           return (
             <article key={c.id} className="bc-dash-card flex flex-col rounded-xl p-5">
@@ -63,11 +69,11 @@ export default function Comparison() {
                 </div>
                 <div className="relative mt-3 h-1.5 w-full rounded-full bg-[#e0dcd4] dark:bg-[#34312e]">
                   <div className={`h-full rounded-full ${barClass}`} style={{ width: `${c.rubricScore}%` }} />
-                  <span aria-hidden="true" className="absolute -top-0.5 h-2.5 w-px bg-[#6a655e] dark:bg-[#928c84]" style={{left: cutoff + "%"}} />
+                  <span aria-hidden="true" className="absolute -top-0.5 h-2.5 w-px bg-[#6a655e] dark:bg-[#928c84]" style={{left: candidateCutoff + "%"}} />
                 </div>
                 <div className="mt-1.5 flex items-center justify-between text-[11px] text-[#575757] dark:text-[#7a7a7a]">
                   <span>{l(c.defenseRating)}</span>
-                  <span className="font-mono-tabular">{isBelowCutoff ? `${c.rubricScore - cutoff} ${rc.vsCutoff}` : `+${c.rubricScore - cutoff} ${rc.vsCutoff}`}</span>
+                  <span className="font-mono-tabular">{isBelowCutoff ? `${c.rubricScore - candidateCutoff} ${rc.vsCutoff}` : `+${c.rubricScore - candidateCutoff} ${rc.vsCutoff}`}</span>
                 </div>
               </div>
 

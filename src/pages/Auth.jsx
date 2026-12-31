@@ -290,6 +290,12 @@ export default function Auth({ defaultMode = 'signup' }) {
               : previewRole.shortDesc}
           </p>
 
+          {isSupabaseAuth && !isRecoveryView && !forgotView && (
+            <p className="mt-3 text-xs leading-relaxed text-[#575757] dark:text-[#b6b2ad]">
+              {tr('Candidates can create an account. Recruiters, reviewers and admins sign in using an account provided by their administrator.', 'उम्मीदवार अपना खाता बना सकते हैं। भर्तीकर्ता, समीक्षक और एडमिन अपने प्रशासक द्वारा दिए गए खाते से साइन इन करें।')}
+            </p>
+          )}
+
           {isRecoveryView ? (
             <form
               onSubmit={async (e) => {
@@ -643,7 +649,7 @@ export default function Auth({ defaultMode = 'signup' }) {
               <p className="text-[#403d39] dark:text-[#b6b2ad]">
                 {a.activeSessionLabel} <span className="font-mono-tabular font-semibold text-[#252422] dark:text-[#fffcf2]">{session.id}</span> ({a.roles[session.role]?.label || session.role})
               </p>
-              <Link to={ROLE_META.find((r) => r.id === session.role)?.redirect || '/candidate/task'} className="mt-2 inline-flex items-center gap-1 font-semibold text-[#eb5e28] hover:underline dark:text-[#ef7f53]">
+              <Link to={ROLE_META.find((r) => r.id === session.role)?.redirect || '/candidate/dashboard'} className="mt-2 inline-flex items-center gap-1 font-semibold text-[#eb5e28] hover:underline dark:text-[#ef7f53]">
                 <span>{a.openWorkspace}</span>
                 <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
               </Link>

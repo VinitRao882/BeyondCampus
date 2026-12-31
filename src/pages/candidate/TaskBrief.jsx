@@ -12,7 +12,7 @@ import StepRail from '../../components/StepRail';
 export default function TaskBrief() {
   const { lang, t } = useI18n();
   const { session } = useAuth();
-  const { liveSession, selectTask } = useBeyondCampus();
+  const { liveSession, selectTask, roundReady, scoresLocked } = useBeyondCampus();
   const taskId = liveSession.taskId || liveSession.testReport?.taskId || "task-fastapi-001";
   const [catalog, setCatalog] = useState([]);
   const [error, setError] = useState("");
@@ -56,6 +56,7 @@ export default function TaskBrief() {
   return (
     <div className="mx-auto max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8">
       <StepRail current="task" />
+      {roundReady && scoresLocked && <div role="status" className="mb-4 lg-card rounded-xl p-3 text-sm">{lang === "hi" ? "इस मूल्यांकन की समीक्षा बंद है। अभ्यास कर सकते हैं या दूसरा मूल्यांकन चुन सकते हैं।" : "Review is closed for this assessment. You can practise here or choose another assessment."} <Link className="underline" to="/candidate/dashboard">{lang === "hi" ? "दूसरा मूल्यांकन" : "Choose another assessment"}</Link></div>}
       {profileMissing && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#f39f7e] bg-[#fbdfd4]/45 px-4 py-3 text-xs dark:border-[#97350e] dark:bg-[#321205]/45">
           <span className="font-medium text-[#652309] dark:text-[#f7bfa9]">
@@ -72,7 +73,7 @@ export default function TaskBrief() {
       {catalog.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <Link to="/candidate/dashboard" className="lg-pill inline-flex h-8 items-center gap-1.5 px-3.5 text-xs font-medium">
-            <span>{lang === 'hi' ? '← सभी असाइन किए गए टास्क' : '← All Assigned Assessments'}</span>
+            <span>{lang === 'hi' ? '← सभी उपलब्ध मूल्यांकन' : '← All Available Assessments'}</span>
           </Link>
           {catalog.length > 1 && (
             <label className="flex items-center gap-2 text-xs font-medium text-[#575757] dark:text-[#8f8f8f]">
@@ -81,7 +82,7 @@ export default function TaskBrief() {
                 className="lg-input h-8 rounded-full px-3 text-xs font-medium text-[#252422] dark:text-[#fffcf2]"
                 value={taskId}
                 onChange={(e) => {
-                  if (!liveSession.testReport || window.confirm('Switching task starts a new assessment. Continue?')) selectTask(e.target.value);
+                  selectTask(e.target.value);
                 }}
               >
                 {catalog.map((item) => (

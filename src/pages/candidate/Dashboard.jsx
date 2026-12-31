@@ -19,6 +19,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
 import { useI18n } from '../../hooks/useI18n';
 import { fetchCandidateProfileApi, listTasks } from '../../services/api';
+import { assessmentForTask, isPublishedAssessment } from '../../services/workflowRules';
+import { USE_MOCK_API } from '../../services/api';
 import { computeSkillMatches } from '../../services/skillMatch';
 
 const pickText = (field, lang) => (typeof field === 'string' ? field : field?.[lang] || field?.en || '');
@@ -27,7 +29,7 @@ export default function CandidateDashboard() {
   const { session } = useAuth();
   const { lang } = useI18n();
   const navigate = useNavigate();
-  const { liveSession, selectTask } = useBeyondCampus();
+  const { liveSession, taskSessions, selectTask, candidates, scoresLocked } = useBeyondCampus();
   const tr = (en, hi) => (lang === 'hi' ? hi : en);
 
   const [tasks, setTasks] = useState([]);
@@ -47,7 +49,7 @@ export default function CandidateDashboard() {
         if (active && Array.isArray(list)) setTasks(list);
       })
       .catch((err) => {
-        if (active) setError(err.message || tr('Could not load assigned tasks.', 'असाइन किए गए टास्क लोड नहीं हो सके।'));
+        if (active) setError(err.message || tr('Could not load available assessments.', 'उपलब्ध मूल्यांकन लोड नहीं हो सके।'));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -95,55 +97,44 @@ export default function CandidateDashboard() {
   }, [rankedTasks, skillFilter, matchedTaskCount]);
 
   const getTaskStatus = (id) => {
-    if (liveSession.publishedToReview && liveSession.proofClaims?.taskId === id) {
+    const liveSessionForTask = assessmentForTask({liveSession, taskSessions}, id) || {};
+    const own = candidates.find(c => c.id === liveSession.candidateId && c.taskId === id);
+    if (isPublishedAssessment(liveSessionForTask, own, USE_MOCK_API) || (!own && id !== liveSession.taskId && liveSessionForTask.publishedToReview)) {
       return {
-        label: tr('Submitted to Review', 'समीक्षा के लिए सबमिट'),
+        label: own || USE_MOCK_API ? tr('Submitted to Review', 'समीक्षा के लिए सबमिट') : tr('Previously submitted · open to check', 'पहले सबमिट किया · जाँचें'),
         tone: 'border-[#f39f7e] bg-[#fbdfd4] text-[#97350e] dark:border-[#97350e] dark:bg-[#321205] dark:text-[#f7bfa9]',
-        cta: tr('View Proof Card', 'प्रूफ़ कार्ड देखें'),
+        cta: tr('View Scorecard', 'प्रूफ़ कार्ड देखें'),
         target: '/candidate/proof-card',
       };
     }
-    if (liveSession.proofToken && liveSession.proofClaims?.taskId === id) {
+    if (liveSessionForTask.proofToken && liveSessionForTask.proofClaims?.taskId === id) {
       return {
         label: tr('Credential Issued', 'प्रमाणपत्र जारी'),
         tone: 'border-[#f39f7e] bg-[#fbdfd4] text-[#97350e] dark:border-[#97350e] dark:bg-[#321205] dark:text-[#f7bfa9]',
-        cta: tr('Open Proof Card', 'प्रूफ़ कार्ड खोलें'),
+        cta: tr('Open Scorecard', 'प्रूफ़ कार्ड खोलें'),
         target: '/candidate/proof-card',
       };
     }
-    if (liveSession.testReport?.taskId === id) {
+    if (liveSessionForTask.testReport?.taskId === id) {
       return {
         label: tr(
-          `Tests ${liveSession.testReport.passedCount}/${liveSession.testReport.totalCount} · Viva Pending`,
-          `टेस्ट ${liveSession.testReport.passedCount}/${liveSession.testReport.totalCount} · वाइवा शेष`
+          `Tests ${liveSessionForTask.testReport.passedCount}/${liveSessionForTask.testReport.totalCount} · Viva Pending`,
+          `टेस्ट ${liveSessionForTask.testReport.passedCount}/${liveSessionForTask.testReport.totalCount} · वाइवा शेष`
         ),
         tone: 'border-[#ccc5b9] bg-[#eae8e3] text-[#403d39] dark:border-[#5c5852] dark:bg-[#272523] dark:text-[#dbd9d6]',
-        cta: tr('Continue Viva', 'वाइवा जारी रखें'),
+        cta: tr('Explain your code', 'वाइवा जारी रखें'),
         target: '/candidate/viva',
       };
     }
     return {
-      label: tr('Assigned · Ready', 'असाइन किया गया · तैयार'),
+      label: tr('Available · Ready', 'उपलब्ध · तैयार'),
       tone: 'border-[#e0dcd4] bg-[#f5f3f1] text-[#403d39] dark:border-[#34312e] dark:bg-[#161615] dark:text-[#ccc5b9]',
-      cta: tr('Start Assessment', 'असेसमेंट शुरू करें'),
+      cta: tr('View assessment brief', 'मूल्यांकन निर्देश देखें'),
       target: '/candidate/task',
     };
   };
 
   const handleOpenTask = (taskItem, targetRoute) => {
-    if (
-      taskItem.id !== activeTaskId &&
-      liveSession.testReport &&
-      liveSession.testReport.taskId !== taskItem.id &&
-      !window.confirm(
-        tr(
-          'Switching to another assessment starts a fresh workspace draft. Continue?',
-          'दूसरा असेसमेंट चुनने से नया वर्कस्पेस शुरू होगा। जारी रखें?'
-        )
-      )
-    ) {
-      return;
-    }
     if (taskItem.id !== activeTaskId) {
       selectTask(taskItem.id);
     }
@@ -159,7 +150,7 @@ export default function CandidateDashboard() {
           </h1>
           <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">
             {tr(
-              'View assigned practical tasks, track your evaluation progress, and manage your sealed profile.',
+              'View available practical assessments, track your evaluation progress, and manage your sealed profile.',
               'असाइन किए गए व्यावहारिक टास्क देखें, अपनी प्रगति ट्रैक करें और गोपनीय प्रोफ़ाइल प्रबंधित करें।'
             )}
           </p>
@@ -177,9 +168,10 @@ export default function CandidateDashboard() {
         </div>
       </div>
 
+      {scoresLocked && <p role="status" className="lg-card mt-4 rounded-xl p-3 text-sm">{tr('Recruitment review is closed for the current shared round. You can still complete coding and earn credentials, but cannot submit for review.', 'वर्तमान भर्ती चरण बंद है। आप कोडिंग और प्रमाणपत्र पूरा कर सकते हैं, लेकिन समीक्षा के लिए नहीं भेज सकते।')}</p>}
       <section className="bc-enter mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="bc-dash-card rounded-xl p-5">
-          <p className="text-xs font-medium text-[#575757] dark:text-[#7a7a7a]">{tr('Assigned Assessments', 'असाइन किए गए टास्क')}</p>
+          <p className="text-xs font-medium text-[#575757] dark:text-[#7a7a7a]">{tr('Available Assessments', 'उपलब्ध मूल्यांकन')}</p>
           <p className="font-display tabular-nums mt-2 text-[30px] font-semibold leading-none text-[#000000] dark:text-[#e4e4e4]">
             {String(tasks.length).padStart(2, '0')}
           </p>
@@ -231,7 +223,7 @@ export default function CandidateDashboard() {
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-display text-base font-semibold text-[#000000] dark:text-[#e4e4e4]">
-              {tr('Your Assigned Assessments', 'आपके असाइन किए गए असेसमेंट')}
+              {tr('Your Available Assessments', 'आपके असाइन किए गए असेसमेंट')}
             </h2>
             <p className="mt-0.5 text-xs text-[#575757] dark:text-[#8f8f8f]">
               {candidateSkills.length > 0

@@ -38,12 +38,12 @@ function LandingTopBar() {
 
   return (
     <header className="lg-chrome sticky top-0 z-40 border-b">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-        <Link to="/" aria-label={`${BRAND.name} Home`} className="inline-flex shrink-0 items-center rounded-md py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#575757]">
+      <div className="mx-auto flex min-h-16 max-w-6xl flex-col items-stretch gap-2 px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-6 sm:py-0">
+        <Link to="/" aria-label={`${BRAND.name} Home`} className="inline-flex self-start shrink-0 items-center rounded-md py-1 sm:self-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#575757]">
           <BrandLogo size="md" showDivider />
         </Link>
 
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 sm:justify-end">
           <Link to="/verify" className="lg-pill hidden h-8 items-center px-3 text-xs font-medium sm:inline-flex">{t.shell.navItems.verify}</Link>
 
           <LangToggle />
@@ -153,6 +153,9 @@ function AppLayout() {
         <main className="flex-1">
           <Routes>
             <Route path="/verify" element={<VerifyProof />} />
+            <Route path="/candidate" element={<Navigate to="/candidate/dashboard" replace />} />
+            <Route path="/recruiter" element={<Navigate to="/recruiter/dashboard" replace />} />
+            <Route path="/reviewer" element={<Navigate to="/reviewer/console" replace />} />
             <Route
               path="/profile"
               element={

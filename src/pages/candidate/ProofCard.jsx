@@ -8,11 +8,12 @@ import BrandLogo from '../../components/BrandLogo';
 import { useI18n } from '../../hooks/useI18n';
 import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
 import { verifySkillProofToken } from '../../services/proof';
+import { publishReviewBlockReason, publishReviewBlockMessage, isPublishedAssessment } from '../../services/workflowRules';
 import { USE_MOCK_API, TEACHBACK_ENABLED, getTeachback, verifyProofApi } from '../../services/api';
 
 export default function ProofCard() {
   const { lang, t } = useI18n();
-  const { liveSession, publishLiveCandidate, scoresLocked, candidates } = useBeyondCampus();
+  const { liveSession, publishLiveCandidate, scoresLocked, candidates, roundReady, workflowError, retryWorkflow } = useBeyondCampus();
   const [copied, setCopied] = useState(false);
   const [verifyState, setVerifyState] = useState('idle');
   const [publishError, setPublishError] = useState('');
@@ -49,6 +50,10 @@ export default function ProofCard() {
   };
 
   const handlePublish = async () => {
+    const existing = candidates.find(c => c.id === claims?.sub);
+    if (existing && !isPublishedAssessment(liveSession, existing, USE_MOCK_API) && !window.confirm(lang === 'hi'
+      ? 'यह वर्तमान भर्ती चरण में आपकी पिछली अनाम समीक्षा प्रविष्टि को बदल देगा। जारी रखें?'
+      : 'This replaces your earlier anonymous review entry in the current round. Continue?')) return;
     setPublishing(true);
     setPublishError('');
     try { await publishLiveCandidate(); }
@@ -59,8 +64,9 @@ export default function ProofCard() {
   if (!hasProof) return (
     <div className="mx-auto max-w-[1040px] px-4 py-6">
       <h1 className="text-2xl font-semibold">Skill Proof Card</h1>
-      <p className="mt-3 text-sm">Complete the coding assessment and submit your viva to receive a proof card.</p>
-      <Link to="/candidate/workspace" className="lg-pill-primary mt-4 inline-flex px-4 py-2 text-sm">Go to workspace</Link>
+      <StepRail current="proof" />
+      <p className="mt-3 text-sm">{lang === 'hi' ? 'प्रूफ़ कार्ड पाने के लिए कोडिंग टेस्ट और कोड का स्पष्टीकरण पूरा करें।' : 'Complete the coding test and explain your code to receive your Skill Proof Card.'}</p>
+      <Link to={liveSession.testReport?.submissionId ? '/candidate/viva' : '/candidate/workspace'} className="lg-pill-primary mt-4 inline-flex px-4 py-2 text-sm">{liveSession.testReport?.submissionId ? (lang === 'hi' ? 'कोड समझाएँ' : 'Explain your code') : (lang === 'hi' ? 'कोडिंग टेस्ट खोलें' : 'Open coding test')}</Link>
     </div>
   );
 
@@ -69,9 +75,15 @@ export default function ProofCard() {
   const passedCount = claims.testsPassed;
   const totalCount = claims.testsTotal;
   const reviewed = candidates.find(c => c.id === claims.sub);
+  const published = isPublishedAssessment(liveSession, reviewed, USE_MOCK_API);
   const attachable = TEACHBACK_ENABLED && teachback?.complete && reviewed?.reviewerDecision?.teachbackSubmissionId !== claims.submissionId && !reviewed?.reviewerDecision?.humanReviewed;
   const attached = reviewed?.reviewerDecision?.teachbackSubmissionId === claims.submissionId;
-  const evidenceStatus = reviewed?.evidenceStatus ?? claims.evidenceStatus;
+  const publishBlockReason = publishReviewBlockReason({
+    scoresLocked, humanReviewed: reviewed?.reviewerDecision?.humanReviewed,
+    publishedToReview: published, attachable, publishing,
+  });
+  const publishBlockMessage = !roundReady ? (workflowError || (lang === "hi" ? "मूल्यांकन लोड हो रहा है…" : "Checking whether this assessment is open…")) : publishReviewBlockMessage(publishBlockReason, lang);
+  const evidenceStatus = published ? reviewed?.evidenceStatus ?? claims.evidenceStatus : claims.evidenceStatus;
   const report = liveSession.testReport;
   const viva = liveSession.vivaResult;
   const codingScore = claims.codingScore ?? null;
@@ -90,10 +102,29 @@ export default function ProofCard() {
         <span className="font-mono-tabular text-xs text-[#575757] dark:text-[#7a7a7a]">{USE_MOCK_API ? 'Preview' : 'HS256 · JWS'}</span>
       </div>
 
-      <StepRail current="proof" />
+      <StepRail current={published ? 'proof' : 'submit'} />
+      <section id="review-submit" className="lg-card rounded-xl p-4 mb-4 scroll-mt-24">
+        <h2 className="font-semibold text-sm">{lang === 'hi' ? 'भर्ती समीक्षा के लिए भेजें' : 'Submit for recruitment review'}</h2>
+        <p className="mt-1 mb-3 text-xs">{published
+          ? (lang === 'hi' ? 'आपका मूल्यांकन समीक्षा के लिए भेज दिया गया है।' : 'Submitted. A reviewer will check it; you do not need to do anything now.')
+          : (lang === 'hi' ? 'अपना परिणाम अनाम रूप से साझा करें। अभी यह भर्तीकर्ताओं को नहीं दिख रहा है।' : 'Your result is ready. Submit it anonymously so recruiters can consider your assessment. Only one assessment per candidate is reviewed in the current round.')}</p>
+              <button
+                type="button"
+                disabled={Boolean(publishBlockReason)}
+                aria-describedby={publishBlockMessage ? "publish-review-status" : undefined}
+                onClick={handlePublish}
+                className="lg-pill-primary inline-flex h-9 items-center gap-1.5 px-4 text-xs font-semibold disabled:opacity-50"
+              >
+                <Send className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                <span>{attachable && published ? (lang === 'hi' ? 'TeachBack संलग्न करें' : 'Attach TeachBack evidence') : published ? t.proof.publishedQueue : t.proof.publishReview}</span>
+              </button>
+            {publishBlockMessage && <p id="publish-review-status" role="status" className="mt-3 text-xs text-[#575757] dark:text-[#a7a7a7]">{publishBlockMessage}</p>}
+            {!roundReady && workflowError && <button type="button" className="lg-pill mt-2 px-3 py-1 text-xs" onClick={retryWorkflow}>{lang === "hi" ? "फिर कोशिश करें" : "Retry connection"}</button>}
+            {publishError && <p role="alert" className="mt-3 text-sm text-red-600">{publishError}</p>}
+      </section>
       {TEACHBACK_ENABLED && <div className="lg-card my-4 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
-        <div><strong>TeachBack AI {attached ? (lang === 'hi' ? '· संलग्न' : '· Attached') : teachback?.complete ? (lang === 'hi' ? '· पूरा' : '· Complete') : ''}</strong><p className="text-xs mt-1">{lang === 'hi' ? 'वैकल्पिक पूरक साक्ष्य: सिखाएँ, सुधारें, लागू करें। प्रकाशित करने से पहले पूरा करें।' : 'Optional additional evidence: Teach, Correct, Apply. Complete before publishing to blind review.'}</p></div>
-        <Link to="/candidate/teachback" className="lg-pill-primary px-4 py-2 text-xs">{lang === 'hi' ? 'TeachBack खोलें' : 'Open TeachBack'}</Link>
+        <div><strong>TeachBack AI {attached ? (lang === 'hi' ? '· संलग्न' : '· Attached') : teachback?.complete ? (lang === 'hi' ? '· पूरा' : '· Complete') : ''}</strong><p className="text-xs mt-1">{lang === 'hi' ? 'वैकल्पिक: समझाएँ, सुधारें, अनुमान लगाएँ। मूल स्कोर नहीं बदलेगा। TeachBack के बिना भी भेज सकते हैं।' : 'Optional: explain, correct and predict. Your original score stays unchanged. You can submit without TeachBack. Attach additional evidence before review closes.'}</p></div>
+        <Link to="/candidate/teachback" className="lg-pill px-4 py-2 text-xs">{lang === 'hi' ? 'TeachBack खोलें' : 'Open TeachBack'}</Link>
       </div>}
 
       <article className="bc-enter lg-card overflow-hidden rounded-2xl">
@@ -103,7 +134,7 @@ export default function ProofCard() {
             <span className="hidden text-[#575757] sm:inline dark:text-[#7a7a7a]">{t.proof.credentialSuffix}</span>
           </div>
           <EvidenceBadge status={evidenceStatus} />
-          {reviewed && reviewed.evidenceStatus !== claims.evidenceStatus && <span className="text-xs">Issued as {claims.evidenceStatus}; current reviewer decision: {reviewed.evidenceStatus}</span>}
+          {published && reviewed && reviewed.evidenceStatus !== claims.evidenceStatus && <span className="text-xs">Issued as {claims.evidenceStatus}; current reviewer decision: {reviewed.evidenceStatus}</span>}
         </div>
 
         <div className="grid grid-cols-1 gap-6 p-6 md:grid-cols-[1fr_auto] md:items-start">
@@ -189,34 +220,25 @@ export default function ProofCard() {
               </p>
             )}
 
-            <div className="mt-5">
-              <div className="flex items-center justify-between gap-2 text-xs">
+            <details className="mt-5">
+              <summary className="cursor-pointer text-xs font-medium">{lang === 'hi' ? 'प्रमाणपत्र का तकनीकी विवरण' : 'Credential technical details'}</summary>
+              <div className="mt-2 flex items-center justify-between gap-2 text-xs">
                 <span className="text-[#575757] dark:text-[#7a7a7a]">{t.proof.digestLabel}</span>
                 <span className="font-mono-tabular text-[11px] font-semibold text-[#000000] dark:text-[#e4e4e4]">{digestHex.slice(0, 24)}…</span>
               </div>
               <pre className="code-editor lg-well mt-2 overflow-x-auto rounded-lg p-3 text-[11px] leading-5 text-[#111111] dark:text-[#a7a7a7]">{jwsToken}</pre>
-            </div>
+            </details>
 
             <div className="mt-5 flex flex-wrap items-center gap-2">
-              <button type="button" onClick={handleVerify} className="lg-pill-primary inline-flex h-9 items-center gap-1.5 px-4 text-xs font-semibold">
+              <button type="button" onClick={handleVerify} className="lg-pill inline-flex h-9 items-center gap-1.5 px-4 text-xs font-semibold">
                 <Fingerprint className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
                 <span>{verifyState === 'verified' ? (USE_MOCK_API ? 'Integrity checked' : 'Seal verified') : verifyState === 'checking' ? 'Checking…' : 'Verify proof'}</span>
               </button>
               <button type="button" onClick={handleCopy} className="lg-pill inline-flex h-9 items-center gap-1.5 px-4 text-xs font-medium">
                 {copied ? <><Check className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" /><span>{t.proof.copied}</span></> : <><Copy className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" /><span>{t.proof.copyToken}</span></>}
               </button>
-              <button
-                type="button"
-                disabled={scoresLocked || reviewed?.reviewerDecision?.humanReviewed || (liveSession.publishedToReview && !attachable) || publishing}
-                onClick={handlePublish}
-                className="lg-pill-dark inline-flex h-9 items-center gap-1.5 px-4 text-xs font-semibold disabled:opacity-50"
-              >
-                <Send className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-                <span>{attachable && liveSession.publishedToReview ? (lang === 'hi' ? 'TeachBack संलग्न करें' : 'Attach TeachBack evidence') : liveSession.publishedToReview ? t.proof.publishedQueue : TEACHBACK_ENABLED && !teachback?.complete ? (lang === 'hi' ? 'TeachBack के बिना प्रकाशित करें' : 'Publish without TeachBack') : t.proof.publishReview}</span>
-              </button>
             </div>
 
-            {publishError && <p role="alert" className="mt-3 text-sm text-red-600">{publishError}</p>}
             {verifyState === 'invalid' && <p role="alert" className="mt-3 text-sm text-red-600">This proof is invalid or no longer current.</p>}
             {verifyState === 'unavailable' && <p role="alert" className="mt-3 text-sm text-red-600">Cannot reach the verification server. Try again.</p>}
             {verifyState === 'verified' && (
