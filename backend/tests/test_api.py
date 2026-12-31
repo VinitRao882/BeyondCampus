@@ -703,3 +703,81 @@ def get_invoice_summary(user_id: str, discount_pct: float = 0.0):
         auth._verify_supabase_jwt = orig
 
 
+def test_recruiter_profile_attaches_company_details_to_tasks(tmp_path: Path):
+    from app import auth
+    from app.auth import AuthUser
+
+    cfg = Settings(
+        _env_file=None,
+        sqlite_path=str(tmp_path / "rec_prof.db"),
+        auth_required=True,
+        allow_local_python_exec=True,
+        supabase_url="https://synthetic.invalid",
+        supabase_anon_key="synthetic",
+    )
+    app = create_app(cfg, LocalSqliteStore(cfg.sqlite_path))
+    orig = auth._verify_supabase_jwt
+    users = {
+        "cand": AuthUser("uid-cand-rp1", "c@example.test", "candidate"),
+        "rec": AuthUser("uid-rec-rp1", "r@example.test", "recruiter"),
+    }
+    try:
+        auth._verify_supabase_jwt = lambda tok, _cfg: users[tok]
+        client = TestClient(app)
+        hc = {"Authorization": "Bearer cand"}
+        hr = {"Authorization": "Bearer rec"}
+
+        assert client.get("/api/v1/recruiter/profile", headers=hc).status_code == 403
+        saved = client.put(
+            "/api/v1/recruiter/profile",
+            headers=hr,
+            json={
+                "fullName": "Neha Patil",
+                "title": "VP Engineering",
+                "organization": "Deccan Cloud Corp",
+                "industry": "FinTech APIs",
+                "city": "Pune",
+                "companySize": "50–200",
+                "website": "https://deccancloud.example.dev",
+                "aboutCompany": "Building UPI settlement microservices.",
+                "focusSkills": ["Python", "FastAPI", "SQL"],
+            },
+        )
+        assert saved.status_code == 200
+        assert saved.json()["organization"] == "Deccan Cloud Corp"
+        assert client.get("/api/v1/recruiter/profile", headers=hr).json()["industry"] == "FinTech APIs"
+
+        created = client.post(
+            "/api/v1/tasks",
+            headers=hr,
+            json={
+                "id": "task-deccan-001",
+                "role": "Backend Intern",
+                "title": "Settlement Filter",
+                "durationMinutes": 25,
+                "stack": ["Python", "FastAPI"],
+                "summary": "Sum valid settled transactions cleanly.",
+                "starterCode": "print(input())\n",
+                "hiddenCases": [{"stdin": "10\n", "expectedOutput": "10"}],
+            },
+        )
+        assert created.status_code == 201
+        info = created.json()["recruiterInfo"]
+        assert info["companyName"] == "Deccan Cloud Corp"
+        assert info["recruiterName"] == "Neha Patil"
+        assert "hiddenCases" not in created.json()
+
+        # Updating company name propagates to candidate-visible task list
+        client.put(
+            "/api/v1/recruiter/profile",
+            headers=hr,
+            json={"fullName": "Neha Patil", "organization": "Deccan FinTech Labs", "city": "Pune"},
+        )
+        public_tasks = client.get("/api/v1/tasks").json()
+        deccan = next(t for t in public_tasks if t["id"] == "task-deccan-001")
+        assert deccan["recruiterInfo"]["companyName"] == "Deccan FinTech Labs"
+    finally:
+        auth._verify_supabase_jwt = orig
+
+
+

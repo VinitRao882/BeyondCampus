@@ -58,6 +58,7 @@ export function AuthProvider({ children }) {
   const requiresSupabase = ENV.authMode === 'supabase';
   const [session, setSession] = useState(() => useSupabase ? offlineCandidate() : requiresSupabase ? null : readStoredSession());
   const [loading, setLoading] = useState(useSupabase);
+  const [passwordRecovery, setPasswordRecovery] = useState(false);
   const [mfaState, setMfaState] = useState({
     currentLevel: 'aal1',
     nextLevel: 'aal1',
@@ -258,8 +259,12 @@ export function AuthProvider({ children }) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      if (active) hydrateSupabaseSession(nextSession);
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (!active) return;
+      if (event === 'PASSWORD_RECOVERY') {
+        setPasswordRecovery(true);
+      }
+      hydrateSupabaseSession(nextSession);
     });
 
     return () => {
@@ -484,6 +489,37 @@ export function AuthProvider({ children }) {
     return { data, error: null };
   }, [useSupabase, hydrateSupabaseSession, refreshMfaState]);
 
+  const requestPasswordReset = useCallback(async (email) => {
+    const cleanEmail = String(email || '').trim();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      return { error: { message: 'Enter a valid email address.' } };
+    }
+    if (!useSupabase || !supabase) {
+      return { error: { message: 'Password reset requires live authentication.' } };
+    }
+    const redirectTo =
+      typeof window !== 'undefined' ? `${window.location.origin}/login?mode=recovery` : undefined;
+    const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, { redirectTo });
+    return { error: error || null };
+  }, [useSupabase]);
+
+  const completePasswordReset = useCallback(async (newPassword) => {
+    if (!newPassword || String(newPassword).length < 6) {
+      return { error: { message: 'Password must be at least 6 characters.' } };
+    }
+    if (!useSupabase || !supabase) {
+      return { error: { message: 'Password reset requires live authentication.' } };
+    }
+    const { data, error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) return { error };
+    setPasswordRecovery(false);
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (sessionData?.session) {
+      await hydrateSupabaseSession(sessionData.session);
+    }
+    return { data, error: null };
+  }, [useSupabase, hydrateSupabaseSession]);
+
   const signOut = useCallback(async () => {
     clearOfflineCandidate();
     if (useSupabase && supabase) {
@@ -494,6 +530,7 @@ export function AuthProvider({ children }) {
     } catch {
       // Ignore storage errors
     }
+    setPasswordRecovery(false);
     setMfaState({ currentLevel: 'aal1', nextLevel: 'aal1', factors: [], loading: false });
     setSession(null);
   }, [useSupabase]);
@@ -513,9 +550,12 @@ export function AuthProvider({ children }) {
       isSupabaseAuth: useSupabase || requiresSupabase,
       mfa: mfaState,
       mfaChallengeRequired,
+      passwordRecovery,
       signUp,
       signIn,
       signInDemo,
+      requestPasswordReset,
+      completePasswordReset,
       signOut,
       enrollTotp,
       verifyTotp,
@@ -524,7 +564,7 @@ export function AuthProvider({ children }) {
       updateProfile,
       resetProfile,
     }),
-    [session, profile, profileCompletion, loading, useSupabase, requiresSupabase, mfaState, mfaChallengeRequired, signUp, signIn, signInDemo, signOut, enrollTotp, verifyTotp, unenrollTotp, refreshMfaState, updateProfile, resetProfile]
+    [session, profile, profileCompletion, loading, useSupabase, requiresSupabase, mfaState, mfaChallengeRequired, passwordRecovery, signUp, signIn, signInDemo, requestPasswordReset, completePasswordReset, signOut, enrollTotp, verifyTotp, unenrollTotp, refreshMfaState, updateProfile, resetProfile]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

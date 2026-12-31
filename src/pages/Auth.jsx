@@ -30,10 +30,11 @@ export default function Auth({ defaultMode = 'signup' }) {
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const { signUp, signIn, signOut, signInDemo, isSupabaseAuth, session, mfa, mfaChallengeRequired } = useAuth();
+  const { signUp, signIn, signOut, signInDemo, requestPasswordReset, completePasswordReset, isSupabaseAuth, session, mfa, mfaChallengeRequired, passwordRecovery } = useAuth();
   const toast = useToast();
   const { lang, setLang, t } = useI18n();
   const a = t.authPage;
+  const tr = (en, hi) => (lang === 'hi' ? hi : en);
 
   const initialRoleParam = searchParams.get('role');
   const initialModeParam = searchParams.get('mode');
@@ -68,6 +69,7 @@ export default function Auth({ defaultMode = 'signup' }) {
   }, [defaultMode, initialModeParam, initialRoleParam]);
 
   const switchMode = (nextMode) => {
+    setForgotView(false);
     if (nextMode === mode) return;
     setMode(nextMode);
     if (nextMode === 'signup' && role !== 'candidate') {
@@ -95,6 +97,10 @@ export default function Auth({ defaultMode = 'signup' }) {
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const [pendingMfa, setPendingMfa] = useState(null);
+  const [forgotView, setForgotView] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const isRecoveryView = Boolean(passwordRecovery || initialModeParam === 'recovery' || (typeof window !== 'undefined' && window.location.hash.includes('type=recovery')));
 
   const roles = useMemo(
     () => ROLE_META.map((m) => ({ ...m, ...a.roles[m.id] })),
@@ -264,17 +270,170 @@ export default function Auth({ defaultMode = 'signup' }) {
           </div>
 
           <h1 className="font-display mt-6 text-2xl font-semibold tracking-[-0.025em] text-[#252422] sm:text-3xl dark:text-[#fffcf2]">
-            {mode === 'signup'
+            {isRecoveryView
+              ? tr('Set a New Password', 'नया पासवर्ड सेट करें')
+              : forgotView
+              ? tr('Reset Your Password', 'पासवर्ड रीसेट करें')
+              : mode === 'signup'
               ? a.createRoleTitleTpl.replace('{role}', previewRole.label)
               : isStaffRedirect
               ? a.signInRoleTitleTpl.replace('{role}', activeRole.label)
               : a.signInTab}
           </h1>
           <p className="font-serif-note mt-1.5 text-[15px] text-[#6a655e] dark:text-[#b6b2ad]">
-            {mode === 'signin' ? a.signInSubhead || previewRole.shortDesc : previewRole.shortDesc}
+            {isRecoveryView
+              ? tr('Choose a strong new password (minimum 6 characters) for your account.', 'अपने खाते के लिए कम से कम 6 अक्षरों का नया पासवर्ड चुनें।')
+              : forgotView
+              ? tr('Enter your registered email and we will send you a password reset link.', 'अपना पंजीकृत ईमेल दर्ज करें; हम आपको रीसेट लिंक भेजेंगे।')
+              : mode === 'signin'
+              ? a.signInSubhead || previewRole.shortDesc
+              : previewRole.shortDesc}
           </p>
 
-          {(pendingMfa || mfaChallengeRequired) ? (
+          {isRecoveryView ? (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (submitting) return;
+                setError('');
+                setInfo('');
+                if (newPassword.length < 6) {
+                  setError(a.errShortPassword);
+                  return;
+                }
+                if (newPassword !== confirmPassword) {
+                  setError(tr('Passwords do not match.', 'दोनों पासवर्ड मेल नहीं खा रहे।'));
+                  return;
+                }
+                setSubmitting(true);
+                try {
+                  const res = await completePasswordReset(newPassword);
+                  if (res?.error) {
+                    setError(res.error.message);
+                    toast.error(tr('Reset Failed', 'रीसेट विफल'), res.error.message);
+                    return;
+                  }
+                  toast.success(tr('Password Updated', 'पासवर्ड अपडेट हुआ'), tr('You can now continue with your new password.', 'आप अब नए पासवर्ड के साथ आगे बढ़ सकते हैं।'));
+                  navigate(resolveDestination(session?.role || 'candidate'), { replace: true });
+                } finally {
+                  setSubmitting(false);
+                }
+              }}
+              className="mt-6 space-y-4"
+              noValidate
+            >
+              <div>
+                <label htmlFor="recovery-password" className="block text-xs font-medium text-[#403d39] dark:text-[#ccc5b9]">
+                  {tr('New Password', 'नया पासवर्ड')}
+                </label>
+                <input
+                  id="recovery-password"
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={6}
+                  required
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder={a.passwordPlaceholder}
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label htmlFor="recovery-password-confirm" className="block text-xs font-medium text-[#403d39] dark:text-[#ccc5b9]">
+                  {tr('Confirm New Password', 'नये पासवर्ड की पुष्टि करें')}
+                </label>
+                <input
+                  id="recovery-password-confirm"
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={6}
+                  required
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder={a.passwordPlaceholder}
+                  className={inputClass}
+                />
+              </div>
+              {error && (
+                <p role="alert" className="rounded-lg border border-dashed border-[#ca4713] bg-[#fbdfd4]/70 px-3 py-2 text-xs font-medium text-[#652309] dark:border-[#ef7f53] dark:bg-[#321205] dark:text-[#f7bfa9]">
+                  {error}
+                </p>
+              )}
+              <button type="submit" disabled={submitting} className="lg-pill-primary inline-flex h-10 w-full items-center justify-center gap-2 px-5 text-sm font-semibold disabled:opacity-60">
+                {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                <span>{tr('Update Password & Continue', 'पासवर्ड अपडेट कर आगे बढ़ें')}</span>
+                {!submitting && <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />}
+              </button>
+            </form>
+          ) : forgotView ? (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (submitting) return;
+                setError('');
+                setInfo('');
+                setSubmitting(true);
+                try {
+                  const res = await requestPasswordReset(email);
+                  if (res?.error) {
+                    setError(res.error.message);
+                    toast.error(tr('Reset Failed', 'रीसेट विफल'), res.error.message);
+                    return;
+                  }
+                  const msg = tr(
+                    `Password reset link sent to ${email.trim()}. Open your email inbox to set a new password.`,
+                    `${email.trim()} पर पासवर्ड रीसेट लिंक भेजा गया है। नया पासवर्ड सेट करने के लिए अपना ईमेल देखें।`
+                  );
+                  setInfo(msg);
+                  toast.success(tr('Reset Link Sent', 'रीसेट लिंक भेजा गया'), msg);
+                } finally {
+                  setSubmitting(false);
+                }
+              }}
+              className="mt-6 space-y-4"
+              noValidate
+            >
+              <div>
+                <label htmlFor="forgot-email" className="block text-xs font-medium text-[#403d39] dark:text-[#ccc5b9]">
+                  {a.emailLabel}
+                </label>
+                <input
+                  id="forgot-email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@domain.com"
+                  className={inputClass}
+                />
+              </div>
+              {error && (
+                <p role="alert" className="rounded-lg border border-dashed border-[#ca4713] bg-[#fbdfd4]/70 px-3 py-2 text-xs font-medium text-[#652309] dark:border-[#ef7f53] dark:bg-[#321205] dark:text-[#f7bfa9]">
+                  {error}
+                </p>
+              )}
+              {info && (
+                <p role="status" className="rounded-lg border border-[#e0dcd4] bg-[#f5f3f1] px-3 py-2 text-xs font-medium text-[#252422] dark:border-[#403d39] dark:bg-[#161615] dark:text-[#fffcf2]">
+                  {info}
+                </p>
+              )}
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="submit" disabled={submitting} className="lg-pill-primary inline-flex h-10 flex-1 items-center justify-center gap-2 px-5 text-sm font-semibold disabled:opacity-60">
+                  {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                  <span>{tr('Send Reset Link', 'रीसेट लिंक भेजें')}</span>
+                  {!submitting && <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setForgotView(false); setError(''); setInfo(''); }}
+                  className="lg-pill inline-flex h-10 items-center px-4 text-xs font-medium"
+                >
+                  {tr('Back to Sign in', 'साइन इन पर लौटें')}
+                </button>
+              </div>
+            </form>
+          ) : (pendingMfa || mfaChallengeRequired) ? (
             <div className="mt-6">
               <MfaChallengePanel
                 factors={pendingMfa?.factors?.length ? pendingMfa.factors : mfa.factors}
@@ -314,7 +473,18 @@ export default function Auth({ defaultMode = 'signup' }) {
                 <input id="auth-email" name="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@domain.com" className={inputClass} />
               </div>
               <div>
-                <label htmlFor="auth-password" className="block text-xs font-medium text-[#403d39] dark:text-[#ccc5b9]">{a.passwordLabel}</label>
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="auth-password" className="block text-xs font-medium text-[#403d39] dark:text-[#ccc5b9]">{a.passwordLabel}</label>
+                  {mode === 'signin' && (
+                    <button
+                      type="button"
+                      onClick={() => { setForgotView(true); setError(''); setInfo(''); }}
+                      className="text-[11px] font-semibold text-[#eb5e28] hover:underline dark:text-[#ef7f53]"
+                    >
+                      {tr('Forgot password?', 'पासवर्ड भूल गए?')}
+                    </button>
+                  )}
+                </div>
                 <input id="auth-password" name="password" type="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} placeholder={a.passwordPlaceholder} className={inputClass} />
               </div>
             </div>

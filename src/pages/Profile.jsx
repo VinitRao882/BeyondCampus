@@ -27,7 +27,12 @@ import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { useI18n } from '../hooks/useI18n';
 import { useBeyondCampus } from '../hooks/useBeyondCampusState';
-import { fetchCandidateProfileApi, saveCandidateProfileApi } from '../services/api';
+import {
+  fetchCandidateProfileApi,
+  fetchRecruiterProfileApi,
+  saveCandidateProfileApi,
+  saveRecruiterProfileApi,
+} from '../services/api';
 import ProfileAvatar, {
   PROFILE_AVATAR_PRESETS,
   PROFILE_BANNERS,
@@ -108,9 +113,37 @@ export default function Profile() {
   }, [session?.id, session?.email, session?.role]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (session?.role !== 'candidate') return undefined;
+    if (session?.role !== 'candidate' && session?.role !== 'recruiter') return undefined;
     let active = true;
     const key = session?.userId || session?.email || session?.id || 'local';
+    if (session?.role === 'recruiter') {
+      fetchRecruiterProfileApi(key)
+        .then((remote) => {
+          if (!active || !remote) return;
+          setDraft((prev) => {
+            if (!prev) return prev;
+            return {
+              ...prev,
+              fullName: remote.fullName || prev.fullName,
+              title: remote.title || prev.title || '',
+              organization: remote.organization || prev.organization || '',
+              industry: remote.industry || prev.industry || '',
+              companySize: remote.companySize || prev.companySize || '',
+              location: remote.city || prev.location,
+              bio: remote.aboutCompany || prev.bio || '',
+              skills: Array.isArray(remote.focusSkills) && remote.focusSkills.length > 0 ? remote.focusSkills : prev.skills,
+              links: {
+                ...prev.links,
+                ...(remote.website ? { website: remote.website } : {}),
+              },
+            };
+          });
+        })
+        .catch(() => {});
+      return () => {
+        active = false;
+      };
+    }
     fetchCandidateProfileApi(key)
       .then((remote) => {
         if (!active || !remote) return;
@@ -351,6 +384,10 @@ export default function Profile() {
         degree: (draft.degree || '').trim(),
         graduationYear: (draft.graduationYear || '').trim(),
         cgpa: (draft.cgpa || '').trim(),
+        organization: (draft.organization || '').trim(),
+        title: (draft.title || '').trim(),
+        industry: (draft.industry || '').trim(),
+        companySize: (draft.companySize || '').trim(),
       };
       if (isCandidate) {
         const key = session?.userId || session?.email || session?.id || 'local';
@@ -369,6 +406,22 @@ export default function Profile() {
             city: cleanedDraft.location,
             skills: cleanedDraft.skills || [],
             portfolioUrl,
+          },
+          key
+        );
+      } else if (role === 'recruiter') {
+        const key = session?.userId || session?.email || session?.id || 'local';
+        await saveRecruiterProfileApi(
+          {
+            fullName: cleanedDraft.fullName,
+            title: cleanedDraft.title,
+            organization: cleanedDraft.organization,
+            industry: cleanedDraft.industry,
+            city: cleanedDraft.location,
+            companySize: cleanedDraft.companySize,
+            website: cleanedDraft.links?.website?.trim() || '',
+            aboutCompany: cleanedDraft.bio,
+            focusSkills: cleanedDraft.skills || [],
           },
           key
         );
@@ -965,20 +1018,50 @@ export default function Profile() {
                   </div>
                 </>
               ) : (
-                <div className="sm:col-span-2">
-                  <label htmlFor="pf-title" className="block text-xs font-medium text-[#403d39] dark:text-[#ccc5b9]">
-                    {t.profile.roleTitleLabel}
-                  </label>
-                  <input
-                    id="pf-title"
-                    name="title"
-                    type="text"
-                    value={draft.title}
-                    onChange={(e) => updateField('title', e.target.value)}
-                    placeholder="Engineering Hiring Lead"
-                    className="lg-input mt-1.5 h-11 w-full rounded-xl px-3.5 text-sm text-[#252422] placeholder:text-[#928c84] focus:outline-none focus:ring-2 focus:ring-[#eb5e28]/60 dark:text-[#fffcf2]"
-                  />
-                </div>
+                <>
+                  <div>
+                    <label htmlFor="pf-title" className="block text-xs font-medium text-[#403d39] dark:text-[#ccc5b9]">
+                      {t.profile.roleTitleLabel}
+                    </label>
+                    <input
+                      id="pf-title"
+                      name="title"
+                      type="text"
+                      value={draft.title}
+                      onChange={(e) => updateField('title', e.target.value)}
+                      placeholder="Engineering Hiring Lead"
+                      className="lg-input mt-1.5 h-11 w-full rounded-xl px-3.5 text-sm text-[#252422] placeholder:text-[#928c84] focus:outline-none focus:ring-2 focus:ring-[#eb5e28]/60 dark:text-[#fffcf2]"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="pf-industry" className="block text-xs font-medium text-[#403d39] dark:text-[#ccc5b9]">
+                      {lang === 'hi' ? 'उद्योग क्षेत्र' : 'Industry'}
+                    </label>
+                    <input
+                      id="pf-industry"
+                      name="industry"
+                      type="text"
+                      value={draft.industry || ''}
+                      onChange={(e) => updateField('industry', e.target.value)}
+                      placeholder="FinTech & Cloud APIs"
+                      className="lg-input mt-1.5 h-11 w-full rounded-xl px-3.5 text-sm text-[#252422] placeholder:text-[#928c84] focus:outline-none focus:ring-2 focus:ring-[#eb5e28]/60 dark:text-[#fffcf2]"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="pf-size" className="block text-xs font-medium text-[#403d39] dark:text-[#ccc5b9]">
+                      {lang === 'hi' ? 'कंपनी का आकार' : 'Company Size'}
+                    </label>
+                    <input
+                      id="pf-size"
+                      name="companySize"
+                      type="text"
+                      value={draft.companySize || ''}
+                      onChange={(e) => updateField('companySize', e.target.value)}
+                      placeholder="50–200 employees"
+                      className="lg-input mt-1.5 h-11 w-full rounded-xl px-3.5 text-sm text-[#252422] placeholder:text-[#928c84] focus:outline-none focus:ring-2 focus:ring-[#eb5e28]/60 dark:text-[#fffcf2]"
+                    />
+                  </div>
+                </>
               )}
             </div>
 
