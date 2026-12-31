@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import {
   Home,
+  GraduationCap,
   FileCode2,
   Terminal,
   Mic,
@@ -16,6 +17,8 @@ import {
   LogOut,
 } from 'lucide-react';
 import { useI18n } from '../hooks/useI18n';
+import { TEACHBACK_ENABLED } from '../services/api';
+import { useBeyondCampus } from '../hooks/useBeyondCampusState';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import BrandLogo from './BrandLogo';
@@ -35,6 +38,7 @@ const NAV_GROUPS = [
       { to: '/candidate/workspace', labelKey: 'workspace', Icon: Terminal },
       { to: '/candidate/viva', labelKey: 'viva', Icon: Mic },
       { to: '/candidate/proof-card', labelKey: 'proof', Icon: ShieldCheck, dot: 'bg-[#eb5e28]' },
+      ...(TEACHBACK_ENABLED ? [{ to: '/candidate/teachback', labelKey: 'teachback', Icon: GraduationCap }] : []),
     ],
   },
   {
@@ -59,6 +63,7 @@ export const ROUTE_TITLES = {
   '/candidate/workspace': 'Task Workspace',
   '/candidate/viva': 'Live Viva',
   '/candidate/proof-card': 'Proof Card',
+  '/candidate/teachback': 'TeachBack AI',
   '/reviewer/console': 'Admin / Reviewer Console',
   '/admin': 'Admin / Reviewer Console',
   '/recruiter/dashboard': 'Recruiter Blind Shortlist',
@@ -69,6 +74,8 @@ export const ROUTE_TITLES = {
 export default function Sidebar({ open, collapsed = false, onClose, isOnline }) {
   const { t } = useI18n();
   const { session, profile, signOut } = useAuth();
+  const { liveSession } = useBeyondCampus();
+  const teachbackUnlocked = Boolean(liveSession?.proofToken && liveSession?.proofClaims?.submissionId === liveSession?.testReport?.submissionId);
   const toast = useToast();
   const { pathname } = useLocation();
   const [query, setQuery] = useState('');
@@ -155,12 +162,12 @@ export default function Sidebar({ open, collapsed = false, onClose, isOnline }) 
                 <p className="mb-2 px-2.5 text-xs font-medium text-[#6a655e] dark:text-[#928c84]">{t.shell[group.labelKey]}</p>
                 <div className="flex flex-col gap-0.5">
                   {group.items.map(({ to, labelKey, Icon, end, dot, meta }) => (
-                    <NavLink key={to} to={to} end={end} className={linkClass}>
+                    <NavLink key={to} to={to === "/candidate/teachback" && !teachbackUnlocked ? "/candidate/proof-card" : to} end={end} className={linkClass}>
                       <span className="flex min-w-0 items-center gap-2.5">
                         <Icon className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
                         <span className="truncate">{t.shell.navItems[labelKey]}</span>
                       </span>
-                      {meta ? (
+                      {to === "/candidate/teachback" && !teachbackUnlocked ? <Lock className="h-3 w-3" aria-label="Complete Live Viva first" /> : meta ? (
                         <span className="font-mono-tabular text-[11px] opacity-75">{meta}</span>
                       ) : dot ? (
                         <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dot}`} aria-hidden="true" />

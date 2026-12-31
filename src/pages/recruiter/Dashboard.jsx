@@ -1,3 +1,4 @@
+import TeachBackEvidence from '../../components/TeachBackEvidence';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -217,6 +218,7 @@ export default function Dashboard() {
                             <EvidenceBadge status={c.evidenceStatus} />
                           </div>
                           <p className="mt-1 text-[13px] text-[#464646] dark:text-[#8f8f8f]">{l(c.defenseRating)} · {c.testsPassed}/{c.testsTotal} {rc.hiddenTestsPassedRow}</p>
+                          <TeachBackEvidence candidate={c} />
                         </div>
                       </div>
                       <div className="flex items-center gap-3">

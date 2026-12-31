@@ -1,3 +1,4 @@
+import { TEACHBACK_ENABLED } from '../../services/api';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Lock } from 'lucide-react';
 import { USE_MOCK_API } from '../../services/api';
@@ -20,7 +21,7 @@ export default function Comparison() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#e4e4e4]">{rc.comparisonTitle}</h1>
-          <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">{lang === 'hi' ? candidates.length + ' उम्मीदवारों की तुलना' : candidates.length + ' candidates compared · benchmark baseline and submitted assessments'}</p>
+          <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">{lang === 'hi' ? candidates.length + ' उम्मीदवारों की तुलना' : candidates.length + ' candidates compared · synthetic benchmark and submitted assessments'}</p>
         </div>
         <Link to="/recruiter/reveal" className="lg-pill-dark inline-flex h-9 items-center gap-1.5 px-4 text-xs font-semibold">
           <Lock className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
@@ -36,7 +37,7 @@ export default function Comparison() {
           <div><p className="text-xs">{tr('Decisions changed','बदले निर्णय')}</p><p className="text-xl font-semibold">{change.changed}/3</p></div>
           <div><p className="text-xs">{tr('Change in selection','चयन में बदलाव')}</p><p className="text-xs mt-1">+ {change.added.join(', ') || '—'}<br/>− {change.removed.join(', ') || '—'}</p></div>
         </div>
-        <p className="mt-3 text-[11px]">{tr('Cohort benchmark comparing identical submissions under blind vs. résumé screening.', 'समान भूमिका के तीन प्रोफ़ाइल पर रिज़्यूमे बनाम ब्लाइंड स्क्रीनिंग तुलना।')}</p>
+        <p className="mt-3 text-[11px]">{tr('Three fictional candidates for the same role; a simulated benchmark, not a population-level fairness measure.', 'समान भूमिका के तीन काल्पनिक उम्मीदवारों की तुलना; वास्तविक भर्ती निर्णय नहीं।')}</p>
       </section>}
       <section className="bc-enter mt-5 grid grid-cols-1 gap-4 md:grid-cols-3">
         {ordered.map((c) => {
@@ -127,6 +128,7 @@ export default function Comparison() {
           </table>
         </div>
       </section>
+      {TEACHBACK_ENABLED && <section className="lg-card mt-4 rounded-xl p-4"><h2 className="font-semibold text-sm">{tr('TeachBack · supplementary evidence','TeachBack · पूरक साक्ष्य')}</h2><p className="text-xs opacity-75 mt-1">{tr('Not part of blind ranking or baseline metrics.','ब्लाइंड रैंकिंग या बेसलाइन मेट्रिक्स का हिस्सा नहीं।')}</p><div className="mt-3 grid gap-2 sm:grid-cols-3">{ordered.map(c => <div key={c.id} className="lg-well rounded-lg p-3 text-xs flex justify-between"><span>{c.id}</span><strong>{Number.isFinite(c.reviewerDecision?.teachbackScore) ? c.reviewerDecision.teachbackScore + '/100' : '—'}</strong></div>)}</div></section>}
     </div>
   );
 }

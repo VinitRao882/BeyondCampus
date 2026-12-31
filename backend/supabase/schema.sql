@@ -160,3 +160,14 @@ alter table public.submissions add column if not exists engine text;
 alter table public.submissions add column if not exists questions jsonb;
 alter table public.profiles add column if not exists profile_details jsonb not null default '{}'::jsonb;
 revoke select on public.tasks, public.candidates_blind, public.candidate_identities, public.submissions, public.audit_log, public.reveal_state from anon, authenticated;
+-- Apply only after approval, before enabling TeachBack.
+create table if not exists public.teachback_sessions (
+  submission_id text primary key references public.submissions(id) on delete cascade,
+  version integer not null check (version >= 0),
+  payload jsonb not null
+);
+alter table public.teachback_sessions drop constraint if exists teachback_sessions_version_check;
+alter table public.teachback_sessions add constraint teachback_sessions_version_check check (version >= 0);
+alter table public.teachback_sessions enable row level security;
+revoke all on public.teachback_sessions from public, anon, authenticated;
+grant select, insert, update, delete on public.teachback_sessions to service_role;

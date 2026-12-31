@@ -765,6 +765,7 @@ def test_recruiter_profile_attaches_company_details_to_tasks(tmp_path: Path):
         info = created.json()["recruiterInfo"]
         assert info["companyName"] == "Deccan Cloud Corp"
         assert info["recruiterName"] == "Neha Patil"
+        assert "recruiterUserId" not in info
         assert "hiddenCases" not in created.json()
 
         # Updating company name propagates to candidate-visible task list
@@ -776,6 +777,7 @@ def test_recruiter_profile_attaches_company_details_to_tasks(tmp_path: Path):
         public_tasks = client.get("/api/v1/tasks").json()
         deccan = next(t for t in public_tasks if t["id"] == "task-deccan-001")
         assert deccan["recruiterInfo"]["companyName"] == "Deccan FinTech Labs"
+        assert "recruiterUserId" not in deccan["recruiterInfo"]
     finally:
         auth._verify_supabase_jwt = orig
 

@@ -47,7 +47,7 @@ async function requestJson(path, options = {}) {
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body.detail || `Backend error (${res.status})`);
+    throw Object.assign(new Error(body.detail || `Backend error (${res.status})`), { status: res.status });
   }
   return res.json();
 }
@@ -832,3 +832,18 @@ export async function runLiveTwist({ taskId = 'task-fastapi-001', code, telemetr
     body: JSON.stringify({ taskId, code, telemetryLogs }),
   });
 }
+
+export const TEACHBACK_ENABLED = !USE_MOCK_API && ENV.teachbackEnabled;
+function teachbackRequest(path, body, signal) {
+  return withRequestDeadline(abortSignal => requestJson('/teachback' + path, {
+    ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
+    signal: abortSignal,
+  }), 110000, signal);
+}
+export const getTeachback = (id, signal) => teachbackRequest('/submissions/' + encodeURIComponent(id), undefined, signal);
+export const startTeachback = (id, signal) => teachbackRequest('/submissions/' + encodeURIComponent(id) + '/start', {}, signal);
+export const answerTeachback = (id, version, answer, signal, details = {}) => teachbackRequest('/submissions/' + encodeURIComponent(id) + '/answer', { version, answer, ...details }, signal);
+export const predictTeachback = (id, version, prediction, signal) => teachbackRequest('/submissions/' + encodeURIComponent(id) + '/predict', { version, prediction }, signal);
+export const reviewTeachback = (id, body, signal) => withRequestDeadline(s => requestJson('/teachback/published/' + encodeURIComponent(id) + '/review', {method:'PATCH', body:JSON.stringify(body), signal:s}), 30000, signal);
+export const getPublishedTeachback = (id, signal) => teachbackRequest('/published/' + encodeURIComponent(id), undefined, signal);
+export const verifyTeachback = (token, signal) => teachbackRequest('/verify', { token }, signal);

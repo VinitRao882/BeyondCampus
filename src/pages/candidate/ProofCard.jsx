@@ -8,7 +8,7 @@ import BrandLogo from '../../components/BrandLogo';
 import { useI18n } from '../../hooks/useI18n';
 import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
 import { verifySkillProofToken } from '../../services/proof';
-import { USE_MOCK_API, verifyProofApi } from '../../services/api';
+import { USE_MOCK_API, TEACHBACK_ENABLED, getTeachback, verifyProofApi } from '../../services/api';
 
 export default function ProofCard() {
   const { lang, t } = useI18n();
@@ -17,11 +17,19 @@ export default function ProofCard() {
   const [verifyState, setVerifyState] = useState('idle');
   const [publishError, setPublishError] = useState('');
   const [publishing, setPublishing] = useState(false);
+  const [teachback, setTeachback] = useState(null);
   const claims = liveSession.proofClaims;
   const jwsToken = liveSession.proofToken || '';
   const hasProof = Boolean(jwsToken && claims?.submissionId && claims.submissionId === liveSession.testReport?.submissionId && (USE_MOCK_API ? claims.simulated === true : !claims.simulated));
   const digestHex = jwsToken.split('.')[2] || '';
   useEffect(() => { setVerifyState('idle'); }, [jwsToken]);
+  useEffect(() => {
+    setTeachback(null);
+    if (!hasProof || !TEACHBACK_ENABLED) return;
+    const ctl = new AbortController();
+    getTeachback(claims.submissionId, ctl.signal).then(r => { if (!ctl.signal.aborted) setTeachback(r.session); }).catch(() => {});
+    return () => ctl.abort();
+  }, [hasProof, jwsToken]);
 
   const handleCopy = async () => {
     try {
@@ -61,6 +69,8 @@ export default function ProofCard() {
   const passedCount = claims.testsPassed;
   const totalCount = claims.testsTotal;
   const reviewed = candidates.find(c => c.id === claims.sub);
+  const attachable = TEACHBACK_ENABLED && teachback?.complete && reviewed?.reviewerDecision?.teachbackSubmissionId !== claims.submissionId && !reviewed?.reviewerDecision?.humanReviewed;
+  const attached = reviewed?.reviewerDecision?.teachbackSubmissionId === claims.submissionId;
   const evidenceStatus = reviewed?.evidenceStatus ?? claims.evidenceStatus;
   const report = liveSession.testReport;
   const viva = liveSession.vivaResult;
@@ -75,12 +85,16 @@ export default function ProofCard() {
       <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#e4e4e4]">{t.proof.pageTitle}</h1>
-          <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">{USE_MOCK_API ? (lang === 'hi' ? 'सैंपल पूर्वावलोकन प्रमाणपत्र' : 'Sample preview credential') : 'Verified Assessment Credential'}</p>
+          <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">{USE_MOCK_API ? (lang === 'hi' ? 'सिम्युलेटेड पूर्वावलोकन — सर्वर सत्यापित नहीं' : 'Simulated preview credential — not server verified') : ['judge0','vercel-sandbox'].includes(claims.codingEngine) && claims.vivaEngine === 'gemini' && ['production','prod'].includes(claims.environment) ? 'Server-issued assessment credential' : 'Development credential — not a full live assessment'}</p>
         </div>
         <span className="font-mono-tabular text-xs text-[#575757] dark:text-[#7a7a7a]">{USE_MOCK_API ? 'Preview' : 'HS256 · JWS'}</span>
       </div>
 
       <StepRail current="proof" />
+      {TEACHBACK_ENABLED && <div className="lg-card my-4 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div><strong>TeachBack AI {attached ? (lang === 'hi' ? '· संलग्न' : '· Attached') : teachback?.complete ? (lang === 'hi' ? '· पूरा' : '· Complete') : ''}</strong><p className="text-xs mt-1">{lang === 'hi' ? 'वैकल्पिक पूरक साक्ष्य: सिखाएँ, सुधारें, लागू करें। प्रकाशित करने से पहले पूरा करें।' : 'Optional additional evidence: Teach, Correct, Apply. Complete before publishing to blind review.'}</p></div>
+        <Link to="/candidate/teachback" className="lg-pill-primary px-4 py-2 text-xs">{lang === 'hi' ? 'TeachBack खोलें' : 'Open TeachBack'}</Link>
+      </div>}
 
       <article className="bc-enter lg-card overflow-hidden rounded-2xl">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e0dcd4] bg-[#f5f3f1] px-6 py-3.5 dark:border-[#34312e] dark:bg-[#161615]">
@@ -193,12 +207,12 @@ export default function ProofCard() {
               </button>
               <button
                 type="button"
-                disabled={scoresLocked || liveSession.publishedToReview || publishing}
+                disabled={scoresLocked || reviewed?.reviewerDecision?.humanReviewed || (liveSession.publishedToReview && !attachable) || publishing}
                 onClick={handlePublish}
                 className="lg-pill-dark inline-flex h-9 items-center gap-1.5 px-4 text-xs font-semibold disabled:opacity-50"
               >
                 <Send className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-                <span>{liveSession.publishedToReview ? t.proof.publishedQueue : t.proof.publishReview}</span>
+                <span>{attachable && liveSession.publishedToReview ? (lang === 'hi' ? 'TeachBack संलग्न करें' : 'Attach TeachBack evidence') : liveSession.publishedToReview ? t.proof.publishedQueue : TEACHBACK_ENABLED && !teachback?.complete ? (lang === 'hi' ? 'TeachBack के बिना प्रकाशित करें' : 'Publish without TeachBack') : t.proof.publishReview}</span>
               </button>
             </div>
 
@@ -208,7 +222,7 @@ export default function ProofCard() {
             {verifyState === 'verified' && (
               <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-[#000000] dark:text-[#e4e4e4]">
                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                <span>{USE_MOCK_API ? 'Preview integrity verified' : 'Verified stored assessment credential'} for {candidateId}</span>
+                <span>{USE_MOCK_API ? 'Preview integrity only — not issuer verified' : 'Verified stored assessment credential'} for {candidateId}</span>
               </p>
             )}
 
@@ -217,11 +231,11 @@ export default function ProofCard() {
                 ? `Issued Assessment · Coding: ${
                     report?.engine === 'judge0' || report?.engine === 'vercel-sandbox'
                       ? 'Isolated Sandbox'
-                      : 'Automated Suite'
-                  } · Defense: ${viva?.engine === 'gemini' ? 'AI Rubric' : 'Structured Rubric'}`
+                      : report?.engine === 'local-python' ? 'Local development tests' : 'Simulated or unknown runner'
+                  } · Defense: ${viva?.engine === 'gemini' ? 'AI Rubric' : 'Structured rubric (not AI)'}`
                 : lang === 'hi'
                 ? 'पूर्वावलोकन डेटा दिख रहा है — अपना लाइव कार्ड बनाने के लिए वर्कस्पेस टेस्ट और लाइव वाइवा चलाएँ।'
-                : 'Preview credential — complete live assessment to issue a signed token.'}
+                : 'Simulated preview — not issuer verified.'}
             </p>
           </div>
 

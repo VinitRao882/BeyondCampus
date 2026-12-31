@@ -214,8 +214,8 @@ export default function Workspace() {
     testReport?.engine === 'vercel-sandbox' || testReport?.engine === 'judge0'
       ? 'Isolated Sandbox'
       : testReport?.engine === 'local-python'
-      ? 'Standard Sandbox'
-      : 'Preview Runner';
+      ? 'Local Python (development)'
+      : 'Simulated preview runner';
 
   return (
     <div className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6 lg:px-8">
@@ -242,7 +242,7 @@ export default function Workspace() {
                 aria-hidden="true"
               />
               {backendHealth.ok
-                ? 'Evaluation Ready'
+                ? (backendHealth.ai?.configured ? 'Evaluation Ready' : 'Evaluation connected · AI unavailable')
                 : (USE_MOCK_API ? 'Preview Mode' : 'Connecting — retry')}
             </span>
           )}
@@ -355,7 +355,7 @@ export default function Workspace() {
             {runError && <p role="alert" className="p-3 text-sm text-red-600">{runError}</p>}
             {testReport?.fallbackReason && (
               <div className="border-b border-[#f39f7e]/70 bg-[#fbdfd4]/45 px-4 py-2 text-[11px] text-[#652309] dark:border-[#652309] dark:bg-[#321205]/45 dark:text-[#f7bfa9]">
-                Executed via backup evaluation sandbox ({testReport.fallbackReason}).
+                {testReport.engine === 'local-python' ? 'Local development tests' : ['judge0','vercel-sandbox'].includes(testReport.engine) ? 'Isolated runner' : 'Simulated preview (not real execution)'} ({testReport.fallbackReason}).
               </div>
             )}
 

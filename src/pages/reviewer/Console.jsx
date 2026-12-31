@@ -1,3 +1,4 @@
+import TeachBackEvidence from '../../components/TeachBackEvidence';
 import { useState } from 'react';
 import { ShieldCheck, AlertTriangle, CheckCircle2, Lock, RotateCcw } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -157,6 +158,7 @@ export default function Console() {
             <div className="mt-5">
               <h3 className="text-xs font-medium text-[#575757] dark:text-[#7a7a7a]">{r.redactedSummary} · {l(activeCandidate.defenseRating)}</h3>
               <p className="lg-well mt-2 rounded-lg p-3.5 text-[13px] leading-relaxed text-[#000000] dark:text-[#d6d6d6]">{l(activeCandidate.vivaSummary)}</p>
+                          <TeachBackEvidence candidate={activeCandidate} detailed />
               <p className="mt-2 text-xs text-[#575757] dark:text-[#7a7a7a]">{r.reviewerNoteLabel}: {l(activeCandidate.reviewerDecision.note)}</p>
             </div>
 
