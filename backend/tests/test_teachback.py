@@ -168,3 +168,14 @@ def test_predict_actual_remote_and_retry(setup, monkeypatch):
     done=client.post(BASE+"/answer",headers=H,json={"version":3,"answer":ANSWER,"pasteCount":2,"focusLine":1}).json()["session"]
     assert done["complete"] and done["version"] == 4 and done["rounds"][2]["pasteCount"] == 2
     assert client.post("/api/v1/teachback/verify",json={"token":done["token"]}).json()["valid"]
+
+
+def test_prediction_json_numbers_match_without_boolean_coercion():
+    assert teachback.prediction_match('{"value":48}', '{"value":48.0}', "invoice")
+    assert teachback.prediction_match('{"value":[1.0,2e0]}', '{"value":[1,2]}', "invoice")
+    assert not teachback.prediction_match('{"value":[1]}', '{"value":[true]}', "rate")
+    assert not teachback.prediction_match('{"value":9007199254740992}', '{"value":9007199254740993}', "invoice")
+    assert not teachback.prediction_match('{"value":NaN}', '{"value":NaN}', "invoice")
+    assert not teachback.prediction_match('[' * 1200, '[]', "invoice")
+    assert teachback.prediction_match('48\n', '48', "stdout")
+    assert not teachback.prediction_match('48', '48.0', "stdout")

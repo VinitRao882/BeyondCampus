@@ -1,6 +1,7 @@
 """Optional, submission-bound TeachBack assessment; no simulated AI grades."""
 from copy import deepcopy
 from datetime import datetime, timezone
+from decimal import Decimal
 from hashlib import sha256
 import json
 import re
@@ -205,12 +206,29 @@ def prediction_case(task, task_id, cfg):
 
 
 def prediction_match(prediction, output, kind):
-    if kind != "stdout":
-        try:
-            return json.dumps(json.loads(prediction), sort_keys=True, ensure_ascii=False) == json.dumps(json.loads(output), sort_keys=True, ensure_ascii=False)
-        except (ValueError, TypeError):
+    if kind == "stdout":
+        return prediction.strip() == output.strip()
+
+    # JSON numbers compare by value (48 and 48.0 are the same), but
+    # booleans must not be treated as numbers (True == 1 in Python).
+    def equal(left, right):
+        if type(left) is not type(right):
             return False
-    return prediction.strip() == output.strip()
+        if isinstance(left, dict):
+            return left.keys() == right.keys() and all(equal(left[k], right[k]) for k in left)
+        if isinstance(left, list):
+            return len(left) == len(right) and all(equal(a, b) for a, b in zip(left, right))
+        return left == right
+
+    def reject_constant(value):
+        raise ValueError("Non-finite JSON number: " + value)
+
+    try:
+        def decode(value):
+            return json.loads(value, parse_int=Decimal, parse_float=Decimal, parse_constant=reject_constant)
+        return equal(decode(prediction), decode(output))
+    except (ValueError, TypeError, ArithmeticError, RecursionError):
+        return False
 
 
 def run_prediction(code, case, cfg, clean):
