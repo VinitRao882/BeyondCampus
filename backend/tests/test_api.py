@@ -783,3 +783,14 @@ def test_recruiter_profile_attaches_company_details_to_tasks(tmp_path: Path):
 
 
 
+
+
+def test_cutoff_cannot_change_after_score_lock(tmp_path: Path):
+    client = make_client(tmp_path)
+    changed = client.patch('/api/v1/recruiter/cutoff', json={'cutoff': 95})
+    assert changed.status_code == 200
+    assert changed.json()['shortlistCutoff'] == 95
+    assert not any(c['shortlisted'] for c in changed.json()['candidates'])
+    assert client.post('/api/v1/recruiter/lock-scores').status_code == 200
+    assert client.patch('/api/v1/recruiter/cutoff', json={'cutoff': 40}).status_code == 409
+    assert client.get('/api/v1/state').json()['shortlistCutoff'] == 95

@@ -57,6 +57,7 @@ export default function Console() {
             <RotateCcw className="h-3 w-3" aria-hidden="true" />
             <span>{r.resetBtn}</span>
           </button>}
+          {isReviewer(role) && !USE_MOCK_API && <a href="#manage-roles" className="lg-pill px-3 py-2 text-xs">{lang === 'hi' ? 'भूमिकाएँ प्रबंधित करें' : 'Manage roles'}</a>}
           <span className="lg-well font-mono-tabular rounded-full px-3 py-1 text-[11px] font-medium text-[#343434] dark:text-[#a7a7a7]">{r.cutoffLabel} {cutoff}</span>
         </div>
       </div>
@@ -185,7 +186,7 @@ export default function Console() {
           </section>
         )}
       </div>
-      {isReviewer(role) && <RoleProvisioning />}
+      {isReviewer(role) && <div id="manage-roles" className="scroll-mt-24"><RoleProvisioning /></div>}
 
       {auditLog?.length > 0 && (
         <section className="bc-enter lg-card mt-4 rounded-xl p-6">

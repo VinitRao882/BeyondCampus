@@ -3,6 +3,7 @@ import { Lock, Unlock, ShieldCheck, RotateCcw } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../hooks/useI18n';
 import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
+import { nextRevealAction } from '../../services/workflowRules';
 import EvidenceBadge from '../../components/EvidenceBadge';
 
 export default function RevealGate() {
@@ -20,14 +21,23 @@ export default function RevealGate() {
     revealIdentities,
     relockIdentities,
   } = useBeyondCampus();
-  const [confirmedLock, setConfirmedLock] = useState(scoresLocked);
+  const [confirmedLock, setConfirmedLock] = useState(false);
 
   const ordered = [...candidates].sort((a, b) => a.blindRank - b.blindRank);
 
   const handleUnlock = async () => {
-    if (!confirmedLock || busy || role !== 'recruiter') return;
+    const action = nextRevealAction({scoresLocked, identitiesRevealed, confirmed: confirmedLock, role, busy});
+    if (!action) return;
     setBusy(true); setError('');
-    try { if (!scoresLocked) await lockScores(); await revealIdentities('Final interview panel shortlist'); }
+    try {
+      if (action === 'lock') {
+        await lockScores();
+        setConfirmedLock(false);
+        return;
+      }
+      await revealIdentities('Final interview panel shortlist');
+      setConfirmedLock(false);
+    }
     catch (err) { setError(err.message); } finally { setBusy(false); }
   };
   const handleRelock = async () => {
@@ -62,15 +72,21 @@ export default function RevealGate() {
               className="lg-pill-primary inline-flex h-9 items-center gap-1.5 px-5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Unlock className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-              <span>{identitiesRevealed ? rc.identitiesRevealedBtn : rc.lockRevealBtn}</span>
+              <span>{identitiesRevealed ? rc.identitiesRevealedBtn : scoresLocked ? (lang === 'hi' ? 'पहचान दिखाएँ' : 'Reveal identities') : (lang === 'hi' ? 'स्कोर लॉक करें' : 'Lock scores')}</span>
             </button>
           </div>
         </div>
 
+        <p className="mt-4 text-xs font-medium" role="status">{scoresLocked
+          ? (lang === 'hi' ? 'स्कोर लॉक हैं। पहचान दिखाना एक अलग कार्रवाई है।' : 'Scores are locked. Revealing identities is a separate action.')
+          : (lang === 'hi' ? 'पहचान दिखाने से पहले स्कोर और चयन सूची तय करें।' : 'Finalize scores and shortlist before revealing identities.')}</p>
+        <p role="status" className="mt-3 rounded-lg bg-[#fbdfd4]/60 p-3 text-sm text-[#652309] dark:bg-[#321205] dark:text-[#f7bfa9]">{lang === 'hi' ? 'चेतावनी: स्कोर लॉक करने पर इस साझा भर्ती चरण में सभी उम्मीदवारों के नए समीक्षा सबमिशन और समीक्षकों के निर्णय बंद हो जाते हैं। पहचान फिर लॉक करने से स्कोर नहीं खुलते।' : 'Important: locking scores closes the shared recruitment round for all new review submissions and reviewer decisions. Re-locking identities does not reopen the round.'}</p>
         {!identitiesRevealed && (
           <label className="lg-well mt-5 flex cursor-pointer items-start gap-3 rounded-lg p-3.5 text-xs text-[#343434] dark:text-[#a7a7a7]">
             <input type="checkbox" checked={confirmedLock} onChange={(e) => setConfirmedLock(e.target.checked)} className="mt-0.5 h-3.5 w-3.5 accent-[#eb5e28]" />
-            <span>{rc.confirmPledge}</span>
+            <span>{scoresLocked
+              ? (lang === 'hi' ? 'स्कोर लॉक हैं। मैं उम्मीदवारों की पहचान देखने की पुष्टि करता हूँ।' : 'Scores are locked. I confirm that I want to reveal candidate identities.')
+              : rc.confirmPledge}</span>
           </label>
         )}
 

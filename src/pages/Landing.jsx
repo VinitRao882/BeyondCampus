@@ -82,11 +82,11 @@ export default function Landing() {
   }, []);
 
   const floatingChips = [
-    { label: chips.pii, Icon: ShieldCheck, dot: 'bg-[#eb5e28]', pos: 'left-[3.5%] top-[12%]', anim: 'bc-float-a', delay: '0s' },
-    { label: chips.sync, Icon: Database, dot: 'bg-[#6a655e] dark:bg-[#ccc5b9]', pos: 'right-[3.5%] top-[13%]', anim: 'bc-float-b', delay: '1.1s' },
-    { label: chips.jws, Icon: KeyRound, dot: 'bg-[#ca4713] dark:bg-[#f39f7e]', pos: 'left-[2%] top-[53%]', anim: 'bc-float-c', delay: '0.6s' },
-    { label: chips.viva, Icon: Mic, dot: 'bg-[#eb5e28]', pos: 'right-[2%] top-[52%]', anim: 'bc-float-a', delay: '1.7s' },
-    { label: chips.sandbox, Icon: Terminal, dot: 'bg-[#ab9f8b] dark:bg-[#928c84]', pos: 'right-[5%] bottom-[8%]', anim: 'bc-float-b', delay: '2.2s' },
+    { label: chips.pii, Icon: ShieldCheck, dot: 'bg-[#eb5e28]', anim: 'bc-float-a', delay: '0s' },
+    { label: chips.sync, Icon: Database, dot: 'bg-[#6a655e] dark:bg-[#ccc5b9]', anim: 'bc-float-b', delay: '1.1s' },
+    { label: chips.jws, Icon: KeyRound, dot: 'bg-[#ca4713] dark:bg-[#f39f7e]', anim: 'bc-float-c', delay: '0.6s' },
+    { label: chips.viva, Icon: Mic, dot: 'bg-[#eb5e28]', anim: 'bc-float-a', delay: '1.7s' },
+    { label: chips.sandbox, Icon: Terminal, dot: 'bg-[#ab9f8b] dark:bg-[#928c84]', anim: 'bc-float-b', delay: '2.2s' },
   ];
 
   const constraintIcons = [EyeOff, Gauge, Fingerprint];
@@ -123,16 +123,6 @@ export default function Landing() {
       <div ref={heroRef} className="relative overflow-x-clip">
         <InteractiveGridBg containerRef={heroRef} />
 
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 hidden overflow-hidden xl:block">
-          {floatingChips.map(({ label, Icon, dot, pos, anim, delay }) => (
-            <span key={label} style={{ animationDelay: delay }} className={`${anim} lg-pill absolute ${pos} inline-flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium`}>
-              <span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} />
-              <Icon className="h-4 w-4 opacity-75" strokeWidth={1.6} />
-              <span className="whitespace-nowrap">{label}</span>
-            </span>
-          ))}
-        </div>
-
         <section className="relative z-10 mx-auto max-w-4xl px-4 pb-8 pt-14 text-center sm:px-6 sm:pb-12 sm:pt-20">
           <TypewriterHeadline phrases={t.landing.headlinePhrases} fallback={t.landing.headline} />
           <p className="bc-enter bc-delay-1 mx-auto mt-5 max-w-2xl text-[16px] leading-[1.6] text-[#343434] sm:text-[18px] dark:text-[#a7a7a7]">
@@ -163,7 +153,7 @@ export default function Landing() {
               </>
             ) : (
               <>
-                <Link to={isCandidate ? '/candidate/dashboard' : '/candidate/task'} className="lg-pill-primary inline-flex h-11 items-center justify-center gap-2 px-7 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#575757]">
+                <Link to={isRecruiter ? '/recruiter/dashboard' : isReviewer ? '/reviewer/console' : '/candidate/dashboard'} className="lg-pill-primary inline-flex h-11 items-center justify-center gap-2 px-7 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#575757]">
                   <span>{isCandidate ? t.shell.navItems.candidateDashboard : t.landing.ctaStart}</span>
                   <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                 </Link>
@@ -173,6 +163,21 @@ export default function Landing() {
                 </Link>
               </>
             )}
+          </div>
+          {!session && (
+            <p className="mt-4 text-sm text-[#575757] dark:text-[#b6b2ad]">
+              {lang === 'hi' ? 'भर्तीकर्ता या समीक्षक हैं?' : 'Recruiter or reviewer?'}{' '}
+              <Link to="/login" className="font-semibold text-[#b83c0c] underline underline-offset-4 dark:text-[#ef7f53]">{t.shell.signIn}</Link>
+            </p>
+          )}
+          <div aria-hidden="true" className="pointer-events-none mx-auto mt-8 hidden max-w-4xl flex-wrap justify-center gap-x-3 gap-y-5 xl:flex">
+            {floatingChips.map(({ label, Icon, dot, anim, delay }) => (
+              <span key={label} style={{ animationDelay: delay }} className={`${anim} lg-pill inline-flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium`}>
+                <span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} />
+                <Icon className="h-4 w-4 opacity-75" strokeWidth={1.6} />
+                <span className="whitespace-nowrap">{label}</span>
+              </span>
+            ))}
           </div>
         </section>
 

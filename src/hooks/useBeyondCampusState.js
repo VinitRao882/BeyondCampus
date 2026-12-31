@@ -21,7 +21,7 @@ import {
   updateReviewerDecisionApi,
 } from '../services/api';
 import { createSkillProofToken, redactPII } from '../services/proof';
-import { accountKey, canReview, isReviewer, demoClaims, demoIdentity, relockState } from '../services/workflowRules';
+import { accountKey, canReview, isReviewer, demoClaims, demoIdentity, relockState, switchAssessmentTask, isPublishedAssessment } from '../services/workflowRules';
 import { useAuth } from '../context/AuthContext';
 
 const STATE_STORAGE_KEY = 'beyondcampus:workflow:v2';
@@ -46,6 +46,7 @@ function buildDefaultState(candidateId = null) {
     identitiesRevealed: false,
     revealedAt: null,
     auditLog: [],
+    taskSessions: {},
     liveSession: {
       candidateId,
       taskId: 'task-fastapi-001',
@@ -71,8 +72,11 @@ function loadInitialState(session) {
     const cohort = USE_MOCK_API ? JSON.parse(localStorage.getItem(STATE_STORAGE_KEY) || 'null') : null;
     const owner = accountKey(session);
     const saved = owner ? JSON.parse(localStorage.getItem(LIVE_PREFIX + owner) || 'null') : null;
-    return { ...fresh, ...(cohort || {}), liveSession: saved?.candidateId === fresh.liveSession.candidateId
-      ? { ...fresh.liveSession, ...saved } : fresh.liveSession };
+    const active = saved?.liveSession || saved;
+    const ownerMatches = active?.candidateId === fresh.liveSession.candidateId;
+    const taskSessions = ownerMatches ? Object.fromEntries(Object.entries(saved?.taskSessions || {}).filter(([id, item]) => item?.taskId === id && item?.candidateId === fresh.liveSession.candidateId)) : {};
+    return { ...fresh, ...(cohort || {}), taskSessions, liveSession: ownerMatches
+      ? { ...fresh.liveSession, ...active } : fresh.liveSession };
   } catch { return fresh; }
 }
 
@@ -153,10 +157,10 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
 
   useEffect(() => {
     try {
-      const { liveSession, ...cohort } = state;
+      const { liveSession, taskSessions, ...cohort } = state;
       if (USE_MOCK_API) localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(cohort));
       const owner = accountKey(session);
-      if (owner) localStorage.setItem(LIVE_PREFIX + owner, JSON.stringify(liveSession));
+      if (owner) localStorage.setItem(LIVE_PREFIX + owner, JSON.stringify({liveSession, taskSessions}));
     } catch {
       // Ignore quota/private-mode storage errors
     }
@@ -164,18 +168,20 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
 
   const selectTask = useCallback((taskId) => {
     if (session?.role !== 'candidate') return;
-    setState(prev => (prev.liveSession.taskId === taskId ? prev : {
-      ...prev, liveSession: {...buildDefaultState(prev.liveSession.candidateId).liveSession, taskId}
-    }));
+    setState(prev => switchAssessmentTask(prev, taskId, buildDefaultState(prev.liveSession.candidateId).liveSession));
   }, [session]);
   const clearAssessment = useCallback(() => {
-    setState(prev => ({...prev, liveSession:{...buildDefaultState(prev.liveSession.candidateId).liveSession, taskId:prev.liveSession.taskId}}));
+    setState(prev => {
+      const { [prev.liveSession.taskId]: discarded, ...taskSessions } = prev.taskSessions;
+      return { ...prev, taskSessions, liveSession: {...buildDefaultState(prev.liveSession.candidateId).liveSession, taskId:prev.liveSession.taskId} };
+    });
   }, []);
   const recordTestSubmission = useCallback((testReport, telemetryLogs, code) => {
-    setState((prev) => ({
-      ...prev,
-      liveSession: {
-        ...prev.liveSession,
+    setState((prev) => {
+      const current = prev.liveSession.taskId === testReport.taskId;
+      const previous = current ? prev.liveSession : prev.taskSessions[testReport.taskId] || buildDefaultState(prev.liveSession.candidateId).liveSession;
+      const next = {
+        ...previous,
         testReport,
         taskId: testReport.taskId,
         code,
@@ -188,8 +194,9 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
         proofToken: null,
         proofClaims: null,
         publishedToReview: false,
-      },
-    }));
+      };
+      return current ? {...prev, liveSession:next} : {...prev, taskSessions:{...prev.taskSessions,[testReport.taskId]:next}};
+    });
   }, []);
 
   const submitVivaDefense = useCallback(async ({ answers, durationUsed, evaluation }) => {
@@ -220,11 +227,11 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
       trustSignals: { ...evaluation?.trustSignals, status: result.claims.evidenceStatus, clearedByDefense: false,
         reviewRecommendation: result.claims.evidenceStatus === 'flagged' ? 'Pending human review' : 'No integrity flag detected' } };
     setState((prev) => {
-      if (prev.liveSession.testReport?.submissionId !== report.submissionId) return prev;
-      return {
-        ...prev,
-        liveSession: {
-          ...prev.liveSession,
+      const current = prev.liveSession.testReport?.submissionId === report.submissionId;
+      const previous = current ? prev.liveSession : prev.taskSessions[report.taskId];
+      if (previous?.testReport?.submissionId !== report.submissionId) return prev;
+      const next = {
+          ...previous,
           candidateId: result.claims.sub,
           vivaAnswers: result.redactedAnswers,
           vivaResult: canonicalEvaluation,
@@ -235,8 +242,8 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
           proofToken: result.token,
           proofClaims: result.claims,
           publishedToReview: false,
-        },
       };
+      return current ? {...prev,liveSession:next} : {...prev,taskSessions:{...prev.taskSessions,[report.taskId]:next}};
     });
     return canonicalEvaluation;
   }, [state.liveSession, session]);
@@ -258,13 +265,15 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
     }
     if (state.candidates.find(c => c.id === liveSession.candidateId)?.reviewerDecision?.humanReviewed) throw new Error("A human reviewer has already decided this assessment.");
     if (!USE_MOCK_API) {
-      await publishLiveCandidateApi({ submissionId: liveSession.testReport.submissionId });
+      const published = await publishLiveCandidateApi({ submissionId: liveSession.testReport.submissionId });
       const remote = await fetchWorkflowState().catch(() => null);
       setState((prev) => ({
         ...prev,
-        candidates: remote?.candidates || prev.candidates,
+        candidates: remote?.candidates || [...prev.candidates.filter(c => c.id !== published.id), published],
+        scoresLocked: remote?.scoresLocked ?? prev.scoresLocked,
         auditLog: remote?.auditLog || prev.auditLog,
-        liveSession: { ...prev.liveSession, publishedToReview: true },
+        liveSession: prev.liveSession.testReport?.submissionId === liveSession.testReport.submissionId ? { ...prev.liveSession, publishedToReview: true } : prev.liveSession,
+        taskSessions: prev.taskSessions[liveSession.taskId]?.testReport?.submissionId === liveSession.testReport.submissionId ? {...prev.taskSessions,[liveSession.taskId]:{...prev.taskSessions[liveSession.taskId],publishedToReview:true}} : prev.taskSessions,
       }));
       return;
     }
@@ -325,6 +334,7 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
           },
         ],
         reviewerDecision: {
+          assessmentSubmissionId: liveSession.testReport.submissionId,
           status: evidenceStatus,
           note:
             evidenceStatus === 'flagged'
@@ -372,6 +382,7 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
           ...c,
           evidenceStatus: status,
           reviewerDecision: {
+            ...c.reviewerDecision,
             status,
             note: decisionNote,
             humanReviewed: true,
@@ -404,10 +415,16 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
     });
   }, [session, state.scoresLocked]);
 
-  const setShortlistCutoff = useCallback((cutoff) => {
-    if (session?.role !== 'recruiter') return;
+  const setShortlistCutoff = useCallback(async (cutoff) => {
+    if (session?.role !== 'recruiter') throw new Error('Recruiter access required.');
+    if (state.scoresLocked) throw new Error('Scores are locked.');
+    if (!Number.isInteger(cutoff) || cutoff < 40 || cutoff > 95) throw new Error('Cutoff must be an integer between 40 and 95.');
     if (!USE_MOCK_API) {
-      updateCutoffApi(cutoff).catch(() => {});
+      const remote = await updateCutoffApi(cutoff);
+      setState(prev => prev.scoresLocked ? prev : ({
+        ...prev, shortlistCutoff: remote.shortlistCutoff, candidates: remote.candidates
+      }));
+      return;
     }
     setState((prev) => {
       if (prev.scoresLocked) return prev;
@@ -428,7 +445,7 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
         candidates: updated,
       };
     });
-  }, [session]);
+  }, [session, state.scoresLocked]);
 
   const lockScores = useCallback(async () => {
     if (session?.role !== 'recruiter') throw new Error('Recruiter access required.');
@@ -476,6 +493,7 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
   const value = useMemo(
     () => ({
       ...state,
+      liveSession: {...state.liveSession, publishedToReview:isPublishedAssessment(state.liveSession, state.candidates.find(c=>c.id===state.liveSession.candidateId), USE_MOCK_API)},
       candidates: state.candidates.map(c => ({ ...c, identity: state.identitiesRevealed && session?.role === 'recruiter' ? c.identity : null })),
       workflowError,
       clearAssessment,

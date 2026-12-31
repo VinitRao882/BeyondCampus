@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Play, RotateCcw, Lightbulb, CheckCircle2, XCircle, Loader2, Clock, Lock, Sparkles } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { accountKey } from '../../services/workflowRules';
+import { accountKey, evaluateThenApply } from '../../services/workflowRules';
 import { useI18n } from '../../hooks/useI18n';
 import { useTelemetry } from '../../hooks/useTelemetry';
 import { useOfflineSync } from '../../hooks/useOfflineSync';
@@ -77,7 +77,7 @@ export default function Workspace() {
   const { recordTestSubmission, clearAssessment, liveSession } = useBeyondCampus();
   const { session } = useAuth();
   const [task, setTask] = useState(null);
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(liveSession.code || '');
   const [showHint, setShowHint] = useState(false);
   const [running, setRunning] = useState(false);
   const [testReport, setTestReport] = useState(liveSession.testReport);
@@ -126,7 +126,10 @@ export default function Workspace() {
   };
 
   const handleReset = () => {
-    if (!task) return;
+    if (!task || running || runningTwist) return;
+    if (!window.confirm(lang === 'hi'
+      ? 'इस डिवाइस पर ड्राफ्ट, टेस्ट परिणाम और वर्तमान प्रूफ़ की स्थिति रीसेट होगी। सर्वर पर पहले भेजे गए परिणाम नहीं हटेंगे। जारी रखें?'
+      : 'Reset this device’s draft, test results and current proof progress? Earlier server submissions will not be deleted.')) return;
     setCode(task.starterCode);
     setTestReport(null);
     setSelectedTestId(null);
@@ -160,16 +163,21 @@ export default function Workspace() {
     if (!USE_MOCK_API && !navigator.onLine) { setRunError('Offline — draft saved locally. Reconnect to run tests.'); return; }
     setRunning(true);
     setRunError('');
-    setTestReport(null);
-    setSelectedTestId(null);
-    clearAssessment();
+    // Retain the last completed attempt until a new report succeeds.
     try {
       await saveNow();
-      const report = await runHiddenTests({ taskId: task.id, code, telemetryLogs });
-      setTestReport(report);
-      setSelectedTestId(report.results?.[0]?.id ?? null);
-      recordTestSubmission(report, telemetryLogs, code);
-    } catch (err) { setRunError(err.message || "Assessment failed. Please retry."); } finally { setRunning(false); }
+      await evaluateThenApply(
+        () => runHiddenTests({ taskId: task.id, code, telemetryLogs }),
+        report => {
+          setTestReport(report);
+          setSelectedTestId(report.results?.[0]?.id ?? null);
+          recordTestSubmission(report, telemetryLogs, code);
+        }
+      );
+    } catch (err) {
+      const message = err.message || (lang === 'hi' ? 'टेस्ट नहीं चल सके। फिर प्रयास करें।' : 'Tests failed to run. Please retry.');
+      setRunError(testReport?.submissionId ? message + (lang === 'hi' ? ' पिछला परिणाम सुरक्षित है।' : ' Your previous result is retained.') : message);
+    } finally { setRunning(false); }
   };
 
   const handleEditorKeyDown = (e) => {
@@ -269,7 +277,7 @@ export default function Workspace() {
                   <Lightbulb className="h-3 w-3" strokeWidth={1.6} aria-hidden="true" />
                   <span>{showHint ? t.workspace.hideHint : t.workspace.hintToggle}</span>
                 </button>
-                <button type="button" onClick={handleReset} className="lg-pill inline-flex h-7 items-center gap-1.5 px-3 text-[11px] font-medium">
+                <button type="button" onClick={handleReset} disabled={running || runningTwist} className="lg-pill inline-flex h-7 items-center gap-1.5 px-3 text-[11px] font-medium">
                   <RotateCcw className="h-3 w-3" strokeWidth={1.6} aria-hidden="true" />
                   <span>{t.workspace.resetCode}</span>
                 </button>
@@ -353,6 +361,7 @@ export default function Workspace() {
             </div>
 
             {runError && <p role="alert" className="p-3 text-sm text-red-600">{runError}</p>}
+            {testReport?.submissionId && code !== liveSession.code && <p role="status" className="p-3 text-xs">{lang === 'hi' ? 'ये परिणाम पहले जाँचे गए कोड के हैं। नया ड्राफ्ट अभी जाँचा नहीं गया है।' : 'These results are for your last tested code, not your edited draft. Run tests again to evaluate the new code.'}</p>}
             {testReport?.fallbackReason && (
               <div className="border-b border-[#f39f7e]/70 bg-[#fbdfd4]/45 px-4 py-2 text-[11px] text-[#652309] dark:border-[#652309] dark:bg-[#321205]/45 dark:text-[#f7bfa9]">
                 {testReport.engine === 'local-python' ? 'Local development tests' : ['judge0','vercel-sandbox'].includes(testReport.engine) ? 'Isolated runner' : 'Simulated preview (not real execution)'} ({testReport.fallbackReason}).
@@ -520,7 +529,13 @@ export default function Workspace() {
           )}
         </section>
 
-        <aside className="flex flex-col gap-4 lg:col-span-4">
+        <aside className="lg:col-span-4">
+          <details className="lg-card rounded-xl p-3">
+            <summary className="cursor-pointer text-xs font-semibold">
+              {lang === 'hi' ? 'मूल्यांकन की गतिविधि और साक्ष्य' : 'Assessment activity & evidence'}
+              {telemetryLogs.flaggedPastes > 0 && <span className="ml-2 text-[#ca4713] dark:text-[#ef7f53]">{lang === 'hi' ? 'समीक्षा संकेत' : 'Review signal'} ({telemetryLogs.flaggedPastes})</span>}
+            </summary>
+            <div className="mt-3 flex flex-col gap-4">
           <div className="lg-card rounded-xl p-5">
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs text-[#575757] dark:text-[#7a7a7a]">{t.workspace.keystrokesLabel}</p>
@@ -593,6 +608,8 @@ export default function Workspace() {
               )}
             </div>
           </div>
+            </div>
+          </details>
         </aside>
       </div>
     </div>

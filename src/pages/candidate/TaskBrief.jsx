@@ -72,7 +72,7 @@ export default function TaskBrief() {
       {catalog.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <Link to="/candidate/dashboard" className="lg-pill inline-flex h-8 items-center gap-1.5 px-3.5 text-xs font-medium">
-            <span>{lang === 'hi' ? '← सभी असाइन किए गए टास्क' : '← All Assigned Assessments'}</span>
+            <span>{lang === 'hi' ? '← सभी उपलब्ध मूल्यांकन' : '← All Available Assessments'}</span>
           </Link>
           {catalog.length > 1 && (
             <label className="flex items-center gap-2 text-xs font-medium text-[#575757] dark:text-[#8f8f8f]">
@@ -81,7 +81,7 @@ export default function TaskBrief() {
                 className="lg-input h-8 rounded-full px-3 text-xs font-medium text-[#252422] dark:text-[#fffcf2]"
                 value={taskId}
                 onChange={(e) => {
-                  if (!liveSession.testReport || window.confirm('Switching task starts a new assessment. Continue?')) selectTask(e.target.value);
+                  selectTask(e.target.value);
                 }}
               >
                 {catalog.map((item) => (

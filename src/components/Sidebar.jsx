@@ -23,6 +23,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import BrandLogo from './BrandLogo';
 import ProfileAvatar from './ProfileAvatar';
+import { candidateStageBlock } from '../services/workflowRules';
 import { BRAND } from '../config/brand';
 
 const NAV_GROUPS = [
@@ -72,10 +73,10 @@ export const ROUTE_TITLES = {
 };
 
 export default function Sidebar({ open, collapsed = false, onClose, isOnline }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { session, profile, signOut } = useAuth();
   const { liveSession } = useBeyondCampus();
-  const teachbackUnlocked = Boolean(liveSession?.proofToken && liveSession?.proofClaims?.submissionId === liveSession?.testReport?.submissionId);
+  const stageBlock = to => candidateStageBlock(liveSession, to, lang);
   const toast = useToast();
   const { pathname } = useLocation();
   const [query, setQuery] = useState('');
@@ -161,19 +162,24 @@ export default function Sidebar({ open, collapsed = false, onClose, isOnline }) 
               <div key={group.id}>
                 <p className="mb-2 px-2.5 text-xs font-medium text-[#6a655e] dark:text-[#928c84]">{t.shell[group.labelKey]}</p>
                 <div className="flex flex-col gap-0.5">
-                  {group.items.map(({ to, labelKey, Icon, end, dot, meta }) => (
-                    <NavLink key={to} to={to === "/candidate/teachback" && !teachbackUnlocked ? "/candidate/proof-card" : to} end={end} className={linkClass}>
+                  {group.items.map(({ to, labelKey, Icon, end, dot, meta }) => {
+                    const reason = stageBlock(to);
+                    if (reason) return <div key={to} aria-disabled="true" className="px-3 py-1.5 text-xs text-[#6a655e] dark:text-[#a7a7a7]">
+                      <div className="flex items-center gap-2"><Icon className="h-4 w-4 shrink-0" aria-hidden="true"/><span>{t.shell.navItems[labelKey]}</span><Lock className="ml-auto h-3 w-3" aria-hidden="true"/></div>
+                      <p className="pl-6 mt-0.5 text-[10px]">{reason}</p>
+                    </div>;
+                    return <NavLink key={to} to={to} end={end} className={linkClass}>
                       <span className="flex min-w-0 items-center gap-2.5">
                         <Icon className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
                         <span className="truncate">{t.shell.navItems[labelKey]}</span>
                       </span>
-                      {to === "/candidate/teachback" && !teachbackUnlocked ? <Lock className="h-3 w-3" aria-label="Complete Live Viva first" /> : meta ? (
+                      {meta ? (
                         <span className="font-mono-tabular text-[11px] opacity-75">{meta}</span>
                       ) : dot ? (
                         <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dot}`} aria-hidden="true" />
                       ) : null}
-                    </NavLink>
-                  ))}
+                    </NavLink>;
+                  })}
                 </div>
               </div>
             ))}

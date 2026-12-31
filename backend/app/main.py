@@ -596,6 +596,7 @@ def create_app(
             "vivaTranscript": [{"q": q["prompt"]["en"], "a":redacted.get(q["id"], "")}
                                for q in viva.get("questions", VIVA_QUESTIONS)],
             "reviewerDecision": {
+                "assessmentSubmissionId": report["submissionId"],
                 "status": evidence_status,
                 "note": (
                     "Auto-flagged for paste burst (>40 chars). Pending human review."
