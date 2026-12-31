@@ -336,6 +336,13 @@ def register_teachback(app, cfg, store, owned_submission, limiter):
                         case = None  # no fabricated run for malformed input
                 if case:
                     next_round["predictionCase"] = case
+                    # The server owns the public case. Gemini may ask about an
+                    # unrelated example even when the prompt supplies this case.
+                    # Keep prediction and grading tied to the same visible input.
+                    next_round["question"] = {
+                        "en": "Predict the output of your submitted code for the public input shown below. Run it, then explain why the code produces that result, including any relevant edge cases or differences from your prediction.",
+                        "hi": "नीचे दिखाए गए सार्वजनिक इनपुट के लिए अपने कोड के आउटपुट का अनुमान लगाएँ। उसे चलाएँ, फिर समझाएँ कि कोड यह परिणाम क्यों देता है, और कोई भी संबंधित एज केस या अनुमान से अंतर बताएँ।",
+                    }
             next_state["rounds"].append(next_round)
         else:
             next_state["complete"] = True
