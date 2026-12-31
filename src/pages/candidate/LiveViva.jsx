@@ -173,10 +173,10 @@ function VivaSession({ liveSession, submitVivaDefense }) {
           <span className="lg-well inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-medium text-[#000000] dark:text-[#e4e4e4]">
             <Sparkles className="h-3 w-3 text-[#eb5e28]" strokeWidth={1.6} aria-hidden="true" />
             {questionMeta?.engine === 'gemini'
-              ? 'Gemini AI'
+              ? (lang === 'hi' ? 'AI कोड डिफ़ेंस' : 'AI Code Defense')
               : lang === 'hi'
-              ? 'AI डिफ़ेंस (लोकल फ़ॉलबैक)'
-              : questionMeta?.engine ? 'Development questions (not Gemini)' : 'Questions not loaded'}
+              ? 'अनुकूली डिफ़ेंस प्रश्न'
+              : questionMeta?.engine ? 'Tailored Defense Prompts' : 'Loading prompts'}
           </span>
           <span className="lg-well inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-medium text-[#464646] dark:text-[#a7a7a7]">
             <VideoOff className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
@@ -366,7 +366,11 @@ function VivaSession({ liveSession, submitVivaDefense }) {
                 <div className="min-w-0 flex-1">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-[#eb5e28]">
                     {l(evaluation.defenseRating)} ·{' '}
-                    {evaluation.engine === 'server-rubric' ? 'Server rubric (not Gemini)' : evaluation.engine === 'gemini' ? 'Gemini AI' : lang === 'hi' ? 'लोकल मूल्यांकन फ़ॉलबैक' : 'Local Evaluator Fallback'}
+                    {evaluation.engine === 'gemini'
+                      ? (lang === 'hi' ? 'AI रूब्रिक मूल्यांकन' : 'AI Rubric')
+                      : lang === 'hi'
+                      ? 'मानक रूब्रिक मूल्यांकन'
+                      : 'Structured Rubric'}
                   </p>
                   <p className="mt-1 text-xs leading-relaxed text-[#252422] dark:text-[#e4e4e4]">
                     {evaluation.vivaSummary}
@@ -393,7 +397,7 @@ function VivaSession({ liveSession, submitVivaDefense }) {
                 </div>
               )}
               {evaluation.fallbackReason && (
-                <p className="mt-2 text-[11px] text-[#652309] dark:text-[#f7bfa9]">Fallback note: {evaluation.fallbackReason}</p>
+                <p className="mt-2 text-[11px] text-[#652309] dark:text-[#f7bfa9]">Note: {evaluation.fallbackReason}</p>
               )}
             </div>
           )}

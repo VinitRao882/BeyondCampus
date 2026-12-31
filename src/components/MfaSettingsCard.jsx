@@ -3,6 +3,7 @@ import { CheckCircle2, Copy, Check, KeyRound, Loader2, ShieldCheck, Trash2 } fro
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useI18n } from '../hooks/useI18n';
+import { BRAND } from '../config/brand';
 
 export default function MfaSettingsCard() {
   const { isSupabaseAuth, mfa, enrollTotp, verifyTotp, unenrollTotp } = useAuth();
@@ -26,7 +27,7 @@ export default function MfaSettingsCard() {
     setError('');
     setEnrolling(true);
     try {
-      const { data, error: err } = await enrollTotp('BeyondCampus Authenticator');
+      const { data, error: err } = await enrollTotp(`${BRAND.name} Authenticator`);
       if (err) {
         setError(err.message || tr('Could not initialize 2FA setup.', '2FA सेटअप शुरू नहीं हो सका।'));
         return;

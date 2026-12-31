@@ -38,6 +38,7 @@ import ProfileAvatar, {
   PROFILE_BANNERS,
 } from '../components/ProfileAvatar';
 import MfaSettingsCard from '../components/MfaSettingsCard';
+import { BRAND } from '../config/brand';
 import {
   isValidProfileUrl,
   processAvatarImageFile,
@@ -997,7 +998,7 @@ export default function Profile() {
                       type="text"
                       value={draft.organization}
                       onChange={(e) => updateField('organization', e.target.value)}
-                      placeholder="BeyondCampus Trust Team"
+                      placeholder={`${BRAND.name} Trust Team`}
                       className="lg-input mt-1.5 h-11 w-full rounded-xl px-3.5 text-sm text-[#252422] placeholder:text-[#928c84] focus:outline-none focus:ring-2 focus:ring-[#eb5e28]/60 dark:text-[#fffcf2]"
                     />
                   </div>

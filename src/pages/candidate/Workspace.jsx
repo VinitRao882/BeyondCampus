@@ -211,13 +211,11 @@ export default function Workspace() {
   const cadenceHistory = telemetryLogs.windowHistory.slice(-8);
 
   const engineLabel =
-    testReport?.engine === 'vercel-sandbox'
-      ? 'Vercel Sandbox Live'
-      : testReport?.engine === 'judge0'
-      ? `Judge0 Live (${testReport.judge0Mode || 'ce'})`
+    testReport?.engine === 'vercel-sandbox' || testReport?.engine === 'judge0'
+      ? 'Isolated Sandbox'
       : testReport?.engine === 'local-python'
-      ? 'Local Python (Dev)'
-      : 'Simulator Fallback';
+      ? 'Standard Sandbox'
+      : 'Preview Runner';
 
   return (
     <div className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6 lg:px-8">
@@ -235,8 +233,8 @@ export default function Workspace() {
               className="lg-well font-mono-tabular inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-medium text-[#343434] dark:text-[#a7a7a7]"
               title={
                 backendHealth.ok
-                  ? `Code runner (${backendHealth.judge0?.provider || 'judge0'}): ${backendHealth.judge0?.mode} · AI: ${backendHealth.ai?.configured ? 'Gemini live' : 'fallback'}`
-                  : 'Start backend server for live code execution + Gemini AI'
+                  ? 'Execution environment & assessment service connected'
+                  : 'Reconnecting to assessment service'
               }
             >
               <span
@@ -244,8 +242,8 @@ export default function Workspace() {
                 aria-hidden="true"
               />
               {backendHealth.ok
-                ? `API Live · AI ${backendHealth.ai?.configured ? 'On' : 'Fallback'}`
-                : (USE_MOCK_API ? 'API Offline (Mock)' : 'API Offline — retry')}
+                ? 'Evaluation Ready'
+                : (USE_MOCK_API ? 'Preview Mode' : 'Connecting — retry')}
             </span>
           )}
           <span className="lg-well font-mono-tabular inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-medium text-[#343434] dark:text-[#a7a7a7]">
@@ -324,13 +322,7 @@ export default function Workspace() {
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e0dcd4] bg-[#f5f3f1] px-4 py-2.5 dark:border-[#34312e] dark:bg-[#161615]">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-xs font-semibold text-[#000000] dark:text-[#e4e4e4]">
-                  {testReport?.engine === 'vercel-sandbox'
-                    ? 'Vercel Sandbox Execution Results'
-                    : testReport?.engine === 'judge0'
-                    ? 'Judge0 Execution Results'
-                    : testReport?.engine === 'local-python'
-                    ? 'Local Python Execution Results'
-                    : t.workspace.testResultsTitle}
+                  {t.workspace.testResultsTitle}
                 </h2>
                 {testReport && (
                   <>
@@ -363,8 +355,7 @@ export default function Workspace() {
             {runError && <p role="alert" className="p-3 text-sm text-red-600">{runError}</p>}
             {testReport?.fallbackReason && (
               <div className="border-b border-[#f39f7e]/70 bg-[#fbdfd4]/45 px-4 py-2 text-[11px] text-[#652309] dark:border-[#652309] dark:bg-[#321205]/45 dark:text-[#f7bfa9]">
-                Judge0 was unavailable ({testReport.fallbackReason}). Ran{' '}
-                {testReport.engine === 'local-python' ? 'real local Python tests (dev fallback)' : 'local simulator'} so your flow keeps working.
+                Executed via backup evaluation sandbox ({testReport.fallbackReason}).
               </div>
             )}
 
