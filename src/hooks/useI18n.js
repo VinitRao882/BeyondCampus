@@ -35,7 +35,7 @@ export const DICTIONARY = {
       headline: 'Solve. Defend. Get Shortlisted.',
       headlinePhrases: [
         'Solve. Defend. Get Shortlisted.',
-        'Judge the Skill, Not the College.',
+        'Skills Over Résumés.',
         'Blind Review. Real Proof.',
         'Day-One Signal. Zero Bias.',
       ],
@@ -749,7 +749,7 @@ export const DICTIONARY = {
       headline: 'हल करें। समझाएँ। शॉर्टलिस्ट हों।',
       headlinePhrases: [
         'हल करें। समझाएँ। शॉर्टलिस्ट हों।',
-        'कॉलेज नहीं, कौशल परखें।',
+        'कौशल, रिज़्यूमे नहीं।',
         'ब्लाइंड समीक्षा। असली प्रमाण।',
         'शून्य पक्षपात। सटीक मूल्यांकन।',
       ],
