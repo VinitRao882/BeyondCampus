@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Camera,
   Check,
+  Copy,
   Download,
   ExternalLink,
   EyeOff,
@@ -40,6 +41,7 @@ import ProfileAvatar, {
 import MfaSettingsCard from '../components/MfaSettingsCard';
 import { BRAND } from '../config/brand';
 import {
+  formatCompactId,
   isValidProfileUrl,
   processAvatarImageFile,
 } from '../services/profileStorage';
@@ -92,6 +94,7 @@ export default function Profile() {
   const [errorMsg, setErrorMsg] = useState('');
   const [uploadError, setUploadError] = useState('');
   const [uploading, setUploading] = useState(false);
+  const [copiedId, setCopiedId] = useState(false);
   const fileInputRef = useRef(null);
   const resetDialogRef = useRef(null);
   const nameRef = useRef(null);
@@ -206,12 +209,15 @@ export default function Profile() {
     PROFILE_BANNERS.find((b) => b.id === draft?.banner) || PROFILE_BANNERS[0];
 
   const stats = useMemo(() => {
+    const compactId = formatCompactId(session?.id);
     if (isCandidate) {
       const report = liveSession?.testReport;
       return [
         {
           label: t.profile.statBlindId,
-          value: session?.id || '—',
+          value: compactId,
+          rawValue: session?.id || '',
+          copyable: Boolean(session?.id),
           note: t.profile.statHiddenNote,
         },
         {
@@ -231,7 +237,9 @@ export default function Profile() {
       return [
         {
           label: t.profile.statStaffId,
-          value: session?.id || '—',
+          value: compactId,
+          rawValue: session?.id || '',
+          copyable: Boolean(session?.id),
           note: draft?.specialty || 'Backend & APIs',
         },
         {
@@ -250,7 +258,9 @@ export default function Profile() {
     return [
       {
         label: t.profile.statStaffId,
-        value: session?.id || '—',
+        value: compactId,
+        rawValue: session?.id || '',
+        copyable: Boolean(session?.id),
         note: draft?.organization || t.profile.statHiringTeam,
       },
       {
@@ -323,14 +333,69 @@ export default function Profile() {
     setUploading(true);
     try {
       const dataUrl = await processAvatarImageFile(file);
-      setDraft((prev) => ({ ...prev, avatarDataUrl: dataUrl }));
-      setStatusMsg('');
+      const res = await updateProfile({ avatarDataUrl: dataUrl });
+      setDraft((prev) => ({
+        ...prev,
+        avatarDataUrl: res?.profile?.avatarDataUrl ?? dataUrl,
+        updatedAt: res?.profile?.updatedAt ?? prev.updatedAt,
+      }));
+      setStatusMsg(lang === 'hi' ? 'प्रोफ़ाइल फ़ोटो सेव हो गई' : 'Profile photo saved');
+      toast.success(
+        lang === 'hi' ? 'फ़ोटो सेव हो गई' : 'Photo saved',
+        lang === 'hi' ? 'आपकी नई प्रोफ़ाइल फ़ोटो इस ब्राउज़र में सहेज ली गई है' : 'Your profile photo is now saved for this account'
+      );
     } catch (err) {
       const msg = err.message || t.profile.errUpload;
       setUploadError(msg);
       toast.error(t.toasts.uploadFailedTitle, msg);
     } finally {
       setUploading(false);
+    }
+  };
+
+  const handleRemovePhoto = async () => {
+    try {
+      const res = await updateProfile({ avatarDataUrl: '' });
+      setDraft((prev) => ({
+        ...prev,
+        avatarDataUrl: '',
+        updatedAt: res?.profile?.updatedAt ?? prev.updatedAt,
+      }));
+      toast.info(
+        lang === 'hi' ? 'फ़ोटो हटाई गई' : 'Photo removed',
+        lang === 'hi' ? 'डिफ़ॉल्ट अवतार वापस आ गया' : 'Reverted to your preset avatar'
+      );
+    } catch (err) {
+      toast.error(t.toasts.saveFailedTitle, err.message || t.profile.errSave);
+    }
+  };
+
+  const handleSelectPreset = async (presetId) => {
+    try {
+      const res = await updateProfile({ avatarPreset: presetId, avatarDataUrl: '' });
+      setDraft((prev) => ({
+        ...prev,
+        avatarPreset: presetId,
+        avatarDataUrl: '',
+        updatedAt: res?.profile?.updatedAt ?? prev.updatedAt,
+      }));
+    } catch (err) {
+      toast.error(t.toasts.saveFailedTitle, err.message || t.profile.errSave);
+    }
+  };
+
+  const handleCopyId = async (value) => {
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedId(true);
+      toast.success(
+        lang === 'hi' ? 'आईडी कॉपी हुई' : 'ID copied',
+        value
+      );
+      window.setTimeout(() => setCopiedId(false), 1800);
+    } catch {
+      toast.info(lang === 'hi' ? 'आपकी आईडी' : 'Your ID', value);
     }
   };
 
@@ -547,8 +612,8 @@ export default function Profile() {
                   </span>
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6a655e] dark:text-[#928c84]">
-                  <span className="font-mono-tabular">@{draft.handle || session.id.toLowerCase()}</span>
-                  <span className="font-mono-tabular">{session.id}</span>
+                  <span className="font-mono-tabular">@{draft.handle || formatCompactId(session.id).toLowerCase()}</span>
+                  <span className="font-mono-tabular" title={session.id}>{formatCompactId(session.id)}</span>
                   {draft.location && (
                     <span className="inline-flex items-center gap-1">
                       <MapPin className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
@@ -601,12 +666,32 @@ export default function Profile() {
       {/* Stats Row */}
       <section className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
         {stats.map((item) => (
-          <div key={item.label} className="lg-card rounded-xl p-5">
+          <div key={item.label} className="lg-card min-w-0 rounded-xl p-5">
             <p className="text-xs text-[#6a655e] dark:text-[#928c84]">{item.label}</p>
-            <p className="font-display tabular-nums mt-2 text-2xl font-semibold tracking-[-0.02em] text-[#252422] dark:text-[#fffcf2]">
-              {item.value}
-            </p>
-            <p className="mt-1 text-xs text-[#6a655e] dark:text-[#928c84]">{item.note}</p>
+            <div className="mt-2 flex items-center gap-2">
+              <p
+                title={item.rawValue || undefined}
+                className="font-display tabular-nums min-w-0 truncate text-xl font-semibold tracking-[-0.02em] text-[#252422] sm:text-2xl dark:text-[#fffcf2]"
+              >
+                {item.value}
+              </p>
+              {item.copyable && (
+                <button
+                  type="button"
+                  onClick={() => handleCopyId(item.rawValue)}
+                  title={lang === 'hi' ? 'पूरी आईडी कॉपी करें' : 'Copy full ID'}
+                  aria-label={lang === 'hi' ? 'पूरी आईडी कॉपी करें' : 'Copy full ID'}
+                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#e0dcd4] bg-[#f5f3f1] text-[#6a655e] transition-colors hover:border-[#eb5e28] hover:text-[#eb5e28] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#eb5e28] dark:border-[#34312e] dark:bg-[#252422] dark:text-[#928c84]"
+                >
+                  {copiedId ? (
+                    <Check className="h-3.5 w-3.5 text-[#16a34a] dark:text-[#4ade80]" strokeWidth={2} aria-hidden="true" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
+                  )}
+                </button>
+              )}
+            </div>
+            <p className="mt-1 truncate text-xs text-[#6a655e] dark:text-[#928c84]">{item.note}</p>
           </div>
         ))}
       </section>
@@ -707,7 +792,7 @@ export default function Profile() {
                 {draft.avatarDataUrl && (
                   <button
                     type="button"
-                    onClick={() => updateField('avatarDataUrl', '')}
+                    onClick={handleRemovePhoto}
                     className="lg-pill inline-flex h-8 items-center gap-1.5 px-3 text-xs font-medium text-[#97350e] dark:text-[#f7bfa9]"
                   >
                     <Trash2 className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
@@ -726,7 +811,7 @@ export default function Profile() {
                     <button
                       key={preset.id}
                       type="button"
-                      onClick={() => setDraft((prev) => ({ ...prev, avatarPreset: preset.id, avatarDataUrl: '' }))}
+                      onClick={() => handleSelectPreset(preset.id)}
                       aria-label={preset.label}
                       aria-pressed={selected}
                       className={`group flex flex-col items-center gap-1.5 rounded-xl border p-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#eb5e28] ${

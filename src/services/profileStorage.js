@@ -1,6 +1,12 @@
 const PROFILE_PREFIX = 'bc_profile_v1:';
-const MAX_UPLOAD_BYTES = 1.5 * 1024 * 1024;
-const AVATAR_SIZE = 256;
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+const AVATAR_SIZE = 192;
+
+export function formatCompactId(id) {
+  const value = String(id || '').trim();
+  if (value.length <= 13) return value || '—';
+  return `${value.slice(0, 7)}…${value.slice(-4)}`;
+}
 
 export const ALLOWED_AVATAR_PRESETS = new Set([
   'ember-orbit',
@@ -90,7 +96,10 @@ export function readStoredProfile(session) {
   const key = profileStorageKey(session);
   if (!key) return defaults;
   try {
-    const raw = window.localStorage.getItem(key);
+    let raw = window.localStorage.getItem(key);
+    if (!raw && session.userId && session.email) {
+      raw = window.localStorage.getItem(`${PROFILE_PREFIX}${String(session.email).trim().toLowerCase()}`);
+    }
     if (!raw) return defaults;
     const saved = JSON.parse(raw);
     return {
@@ -129,7 +138,7 @@ export function writeStoredProfile(session, profile) {
   try {
     window.localStorage.setItem(key, JSON.stringify(next));
   } catch {
-    // Ignore quota / private-mode storage errors
+    throw new Error('Could not save profile locally (browser storage full or blocked).');
   }
   return next;
 }
@@ -186,7 +195,7 @@ export function processAvatarImageFile(file) {
       return;
     }
     if (file.size > MAX_UPLOAD_BYTES) {
-      reject(new Error('Image must be 1.5 MB or smaller.'));
+      reject(new Error('Image must be 5 MB or smaller.'));
       return;
     }
     const reader = new FileReader();
@@ -208,8 +217,8 @@ export function processAvatarImageFile(file) {
           const sx = (img.width - side) / 2;
           const sy = (img.height - side) / 2;
           ctx.drawImage(img, sx, sy, side, side, 0, 0, AVATAR_SIZE, AVATAR_SIZE);
-          const dataUrl = canvas.toDataURL('image/webp', 0.85);
-          resolve(dataUrl.startsWith('data:image/') ? dataUrl : canvas.toDataURL('image/jpeg', 0.85));
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+          resolve(dataUrl.startsWith('data:image/') ? dataUrl : canvas.toDataURL('image/webp', 0.8));
         } catch {
           resolve(String(reader.result));
         }

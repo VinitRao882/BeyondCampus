@@ -19,6 +19,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { useI18n } from '../hooks/useI18n';
 import ProfileAvatar from './ProfileAvatar';
+import { formatCompactId } from '../services/profileStorage';
 
 export default function ProfileMenu({ compact = false }) {
   const { session, profile, profileCompletion, signOut } = useAuth();
@@ -216,8 +217,8 @@ export default function ProfileMenu({ compact = false }) {
                   <span className="h-1.5 w-1.5 rounded-full bg-[#eb5e28]" aria-hidden="true" />
                   {roleLabel}
                 </span>
-                <span className="font-mono-tabular text-[10px] font-medium text-[#6a655e] dark:text-[#928c84]">
-                  {session.id}
+                <span title={session.id} className="font-mono-tabular text-[10px] font-medium text-[#6a655e] dark:text-[#928c84]">
+                  {formatCompactId(session.id)}
                 </span>
               </div>
             </div>

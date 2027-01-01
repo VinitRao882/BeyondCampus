@@ -22,6 +22,7 @@ import { fetchCandidateProfileApi, listTasks } from '../../services/api';
 import { assessmentForTask, isPublishedAssessment } from '../../services/workflowRules';
 import { USE_MOCK_API } from '../../services/api';
 import { computeSkillMatches } from '../../services/skillMatch';
+import { formatCompactId } from '../../services/profileStorage';
 
 const pickText = (field, lang) => (typeof field === 'string' ? field : field?.[lang] || field?.en || '');
 
@@ -157,9 +158,9 @@ export default function CandidateDashboard() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="lg-well font-mono-tabular inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[#252422] dark:text-[#fffcf2]">
+          <span title={session?.id || 'BC-104'} className="lg-well font-mono-tabular inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[#252422] dark:text-[#fffcf2]">
             <EyeOff className="h-3.5 w-3.5 text-[#eb5e28]" aria-hidden="true" />
-            <span>{session?.id || 'BC-104'}</span>
+            <span>{formatCompactId(session?.id || 'BC-104')}</span>
           </span>
           <Link to="/profile" className="lg-pill inline-flex h-8 items-center gap-1.5 px-3.5 text-xs font-medium">
             {profileComplete ? <UserCheck className="h-3.5 w-3.5 text-[#eb5e28]" aria-hidden="true" /> : <UserPlus className="h-3.5 w-3.5 text-[#eb5e28]" aria-hidden="true" />}
@@ -169,39 +170,51 @@ export default function CandidateDashboard() {
       </div>
 
       {scoresLocked && <p role="status" className="lg-card mt-4 rounded-xl p-3 text-sm">{tr('Recruitment review is closed for the current shared round. You can still complete coding and earn credentials, but cannot submit for review.', 'वर्तमान भर्ती चरण बंद है। आप कोडिंग और प्रमाणपत्र पूरा कर सकते हैं, लेकिन समीक्षा के लिए नहीं भेज सकते।')}</p>}
-      <section className="bc-enter mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="bc-dash-card rounded-xl p-5">
-          <p className="text-xs font-medium text-[#575757] dark:text-[#7a7a7a]">{tr('Available Assessments', 'उपलब्ध मूल्यांकन')}</p>
-          <p className="font-display tabular-nums mt-2 text-[30px] font-semibold leading-none text-[#000000] dark:text-[#e4e4e4]">
-            {String(tasks.length).padStart(2, '0')}
-          </p>
-          <p className="mt-2 text-[11px] text-[#575757] dark:text-[#8f8f8f]">{tr('Available in your active cohort', 'आपके सक्रिय समूह में उपलब्ध')}</p>
-        </div>
+      <section aria-busy={loading} className="bc-enter mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        {loading ? (
+          [0, 1, 2].map((idx) => (
+            <div key={idx} className="bc-dash-card rounded-xl p-5" aria-hidden="true">
+              <div className="h-3 w-28 animate-pulse rounded bg-[#e0dcd4] motion-reduce:animate-none dark:bg-[#34312e]" />
+              <div className="mt-3 h-7 w-24 animate-pulse rounded-lg bg-[#eae8e3] motion-reduce:animate-none dark:bg-[#2a2825]" />
+              <div className="mt-3 h-3 w-40 animate-pulse rounded bg-[#e0dcd4]/80 motion-reduce:animate-none dark:bg-[#34312e]/80" />
+            </div>
+          ))
+        ) : (
+          <>
+            <div className="bc-dash-card rounded-xl p-5">
+              <p className="text-xs font-medium text-[#575757] dark:text-[#7a7a7a]">{tr('Available Assessments', 'उपलब्ध मूल्यांकन')}</p>
+              <p className="font-display tabular-nums mt-2 text-[30px] font-semibold leading-none text-[#000000] dark:text-[#e4e4e4]">
+                {String(tasks.length).padStart(2, '0')}
+              </p>
+              <p className="mt-2 text-[11px] text-[#575757] dark:text-[#8f8f8f]">{tr('Available in your active cohort', 'आपके सक्रिय समूह में उपलब्ध')}</p>
+            </div>
 
-        <div className="bc-dash-card rounded-xl p-5">
-          <p className="text-xs font-medium text-[#575757] dark:text-[#7a7a7a]">{tr('Identity Vault', 'पहचान वॉल्ट')}</p>
-          <p className="font-display mt-2 text-[22px] font-semibold leading-tight text-[#000000] dark:text-[#e4e4e4]">
-            {profileComplete ? tr('Ready & Sealed', 'तैयार और गोपनीय') : tr('Action Needed', 'विवरण बाकी')}
-          </p>
-          <p className="mt-2 text-[11px] text-[#575757] dark:text-[#8f8f8f]">
-            {profileComplete
-              ? `${profile.fullName} · ${profile.college}`
-              : tr('Fill name, college, CGPA & skills', 'नाम, कॉलेज, CGPA व कौशल भरें')}
-          </p>
-        </div>
+            <div className="bc-dash-card rounded-xl p-5">
+              <p className="text-xs font-medium text-[#575757] dark:text-[#7a7a7a]">{tr('Identity Vault', 'पहचान वॉल्ट')}</p>
+              <p className="font-display mt-2 text-[22px] font-semibold leading-tight text-[#000000] dark:text-[#e4e4e4]">
+                {profileComplete ? tr('Ready & Sealed', 'तैयार और गोपनीय') : tr('Action Needed', 'विवरण बाकी')}
+              </p>
+              <p className="mt-2 text-[11px] text-[#575757] dark:text-[#8f8f8f]">
+                {profileComplete
+                  ? `${profile.fullName} · ${profile.college}`
+                  : tr('Fill name, college, CGPA & skills', 'नाम, कॉलेज, CGPA व कौशल भरें')}
+              </p>
+            </div>
 
-        <div className="bc-dash-card rounded-xl p-5">
-          <p className="text-xs font-medium text-[#575757] dark:text-[#7a7a7a]">{tr('Credential Status', 'प्रमाणपत्र स्थिति')}</p>
-          <p className="font-display mt-2 text-[22px] font-semibold leading-tight text-[#000000] dark:text-[#e4e4e4]">
-            {liveSession.proofToken ? tr('Signed & Ready', 'जारी किया गया') : liveSession.testReport ? tr('Viva Pending', 'वाइवा लंबित') : tr('Not Started', 'शुरू नहीं हुआ')}
-          </p>
-          <p className="mt-2 text-[11px] text-[#575757] dark:text-[#8f8f8f]">
-            {liveSession.proofClaims ? `${tr('Rubric score', 'रुब्रिक स्कोर')}: ${liveSession.proofClaims.rubricScore}/100` : tr('70% code tests · 30% live defense', '70% कोड टेस्ट · 30% लाइव डिफ़ेंस')}
-          </p>
-        </div>
+            <div className="bc-dash-card rounded-xl p-5">
+              <p className="text-xs font-medium text-[#575757] dark:text-[#7a7a7a]">{tr('Credential Status', 'प्रमाणपत्र स्थिति')}</p>
+              <p className="font-display mt-2 text-[22px] font-semibold leading-tight text-[#000000] dark:text-[#e4e4e4]">
+                {liveSession.proofToken ? tr('Signed & Ready', 'जारी किया गया') : liveSession.testReport ? tr('Viva Pending', 'वाइवा लंबित') : tr('Not Started', 'शुरू नहीं हुआ')}
+              </p>
+              <p className="mt-2 text-[11px] text-[#575757] dark:text-[#8f8f8f]">
+                {liveSession.proofClaims ? `${tr('Rubric score', 'रुब्रिक स्कोर')}: ${liveSession.proofClaims.rubricScore}/100` : tr('70% code tests · 30% live defense', '70% कोड टेस्ट · 30% लाइव डिफ़ेंस')}
+              </p>
+            </div>
+          </>
+        )}
       </section>
 
-      {!profileComplete && (
+      {!loading && profile !== null && !profileComplete && (
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#f39f7e] bg-[#fbdfd4]/45 px-4 py-3.5 text-xs dark:border-[#97350e] dark:bg-[#321205]/45">
           <div className="flex items-center gap-2.5 text-[#652309] dark:text-[#f7bfa9]">
             <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -285,8 +298,42 @@ export default function CandidateDashboard() {
           </p>
         )}
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {visibleTasks.map(({ item, match }) => {
+        {loading && (
+          <div role="status" aria-live="polite" className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <span className="sr-only">{tr('Loading available assessments…', 'उपलब्ध मूल्यांकन लोड हो रहे हैं…')}</span>
+            {[0, 1, 2].map((idx) => (
+              <div
+                key={idx}
+                aria-hidden="true"
+                className="lg-card flex flex-col justify-between rounded-2xl p-5"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="h-5 w-28 animate-pulse rounded-full bg-[#eae8e3] motion-reduce:animate-none dark:bg-[#2a2825]" />
+                    <div className="h-4 w-20 animate-pulse rounded bg-[#e0dcd4] motion-reduce:animate-none dark:bg-[#34312e]" />
+                  </div>
+                  <div className="mt-4 h-5 w-4/5 animate-pulse rounded-md bg-[#e0dcd4] motion-reduce:animate-none dark:bg-[#34312e]" />
+                  <div className="mt-2.5 h-3 w-full animate-pulse rounded bg-[#eae8e3] motion-reduce:animate-none dark:bg-[#2a2825]" />
+                  <div className="mt-1.5 h-3 w-5/6 animate-pulse rounded bg-[#eae8e3] motion-reduce:animate-none dark:bg-[#2a2825]" />
+                  <div className="lg-well mt-4 space-y-2 rounded-xl p-3">
+                    <div className="h-3.5 w-1/2 animate-pulse rounded bg-[#e0dcd4] motion-reduce:animate-none dark:bg-[#34312e]" />
+                    <div className="h-2.5 w-2/3 animate-pulse rounded bg-[#e0dcd4]/80 motion-reduce:animate-none dark:bg-[#34312e]/80" />
+                  </div>
+                  <div className="mt-4 space-y-2.5 border-t border-[#e0dcd4] pt-3 dark:border-[#34312e]">
+                    <div className="h-3 w-3/5 animate-pulse rounded bg-[#eae8e3] motion-reduce:animate-none dark:bg-[#2a2825]" />
+                    <div className="h-3 w-2/5 animate-pulse rounded bg-[#eae8e3] motion-reduce:animate-none dark:bg-[#2a2825]" />
+                    <div className="h-3 w-4/5 animate-pulse rounded bg-[#eae8e3] motion-reduce:animate-none dark:bg-[#2a2825]" />
+                  </div>
+                </div>
+                <div className="mt-5 h-9 w-full animate-pulse rounded-full bg-[#e0dcd4] motion-reduce:animate-none dark:bg-[#34312e]" />
+              </div>
+            ))}
+          </div>
+        )}
+
+        {!loading && (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {visibleTasks.map(({ item, match }) => {
             const st = getTaskStatus(item.id);
             const isCurrent = item.id === activeTaskId;
             const rec = item.recruiterInfo || {};
@@ -368,12 +415,13 @@ export default function CandidateDashboard() {
               </article>
             );
           })}
-          {!loading && visibleTasks.length === 0 && (
+          {visibleTasks.length === 0 && (
             <div className="lg-card rounded-2xl p-6 text-center text-xs text-[#575757] md:col-span-3 dark:text-[#8f8f8f]">
               {tr('No assessments match this skill filter yet.', 'इस कौशल फ़िल्टर से कोई असेसमेंट मेल नहीं खाता।')}
             </div>
           )}
-        </div>
+          </div>
+        )}
       </section>
     </div>
   );

@@ -23,6 +23,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import BrandLogo from './BrandLogo';
 import ProfileAvatar from './ProfileAvatar';
+import { formatCompactId } from '../services/profileStorage';
 import { candidateStageBlock } from '../services/workflowRules';
 import { BRAND } from '../config/brand';
 
@@ -189,7 +190,7 @@ export default function Sidebar({ open, collapsed = false, onClose, isOnline }) 
                   {profile?.fullName || session.fullName || t.authPage.roles[session.role]?.label || session.role}
                 </p>
                 <p className="truncate text-[11px] text-[#6a655e] dark:text-[#928c84]">
-                  {t.authPage.roles[session.role]?.label || session.role} · <span className="font-mono-tabular">{session.id}</span>
+                  {t.authPage.roles[session.role]?.label || session.role} · <span title={session.id} className="font-mono-tabular">{formatCompactId(session.id)}</span>
                 </p>
               </div>
             </Link>
@@ -220,7 +221,7 @@ export default function Sidebar({ open, collapsed = false, onClose, isOnline }) 
               {t.shell.indexedDb} {isOnline ? t.status.online : t.status.savedLocal}
             </span>
           </div>
-          <span className="font-mono-tabular shrink-0 text-[10px] text-[#6a655e] dark:text-[#928c84]">{session?.id || '—'}</span>
+          <span title={session?.id || undefined} className="font-mono-tabular shrink-0 text-[10px] text-[#6a655e] dark:text-[#928c84]">{formatCompactId(session?.id)}</span>
         </div>
       </div>
     </div>
