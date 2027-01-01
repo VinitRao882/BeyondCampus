@@ -66,8 +66,8 @@ export default function TaskBrief() {
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#f39f7e] bg-[#fbdfd4]/45 px-4 py-3 text-xs dark:border-[#97350e] dark:bg-[#321205]/45">
           <span className="font-medium text-[#652309] dark:text-[#f7bfa9]">
             {lang === 'hi'
-              ? 'अपनी गोपनीय उम्मीदवार प्रोफ़ाइल (नाम, कॉलेज, CGPA, कौशल) अभी भरें ताकि रिवील गेट के बाद रिक्रूटर को पूरा विवरण दिखे।'
-              : 'Complete your Candidate Profile (name, college, CGPA, skills) — it stays sealed until Reveal Gate unlock.'}
+              ? 'अपनी गोपनीय उम्मीदवार प्रोफ़ाइल (नाम, कॉलेज, CGPA, कौशल) भरें। निमंत्रण स्वीकार करने तक पहचान गोपनीय रहेगी।'
+              : 'Complete your Candidate Profile (name, college, CGPA, skills) — it stays sealed until you accept an interview invitation.'}
           </span>
           <Link to="/profile" className="lg-pill-primary inline-flex h-8 shrink-0 items-center gap-1.5 px-3.5 text-xs font-semibold">
             <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />

@@ -15,6 +15,7 @@ import {
   fetchWorkflowState,
   fetchReviewRounds,
   lockScoresApi,
+  sendInterviewInvitation,
   publishLiveCandidateApi,
   revealIdentitiesApi,
   relockIdentitiesApi,
@@ -44,6 +45,7 @@ function buildDefaultState(candidateId = null) {
     candidates: USE_MOCK_API ? cloneInitialCandidates() : [],
     shortlistCutoff: SHORTLIST_CUTOFF,
     scoresLocked: false,
+    canManageScores: USE_MOCK_API,
     lockedAt: null,
     identitiesRevealed: false,
     revealedAt: null,
@@ -167,6 +169,7 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
           candidates: remote.candidates || prev.candidates,
           shortlistCutoff: remote.shortlistCutoff ?? prev.shortlistCutoff,
           scoresLocked: Boolean(remote.scoresLocked),
+          canManageScores: Boolean(remote.canManageScores),
           lockedAt: remote.lockedAt || null,
           identitiesRevealed: Boolean(remote.identitiesRevealed),
           revealedAt: remote.revealedAt || null,
@@ -442,7 +445,7 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
   }, [session, state.scoresLocked, roundReady, historical, roundId]);
 
   const setShortlistCutoff = useCallback(async (cutoff) => {
-    if (session?.role !== 'recruiter') throw new Error('Recruiter access required.');
+    if (USE_MOCK_API ? session?.role !== 'recruiter' : !state.canManageScores) throw new Error('Score management access required.');
     if (!roundReady || historical || state.scoresLocked) throw new Error('Scores are locked or assessment is loading.');
     if (!Number.isInteger(cutoff) || cutoff < 40 || cutoff > 95) throw new Error('Cutoff must be an integer between 40 and 95.');
     if (!USE_MOCK_API) {
@@ -472,10 +475,10 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
         candidates: updated,
       };
     });
-  }, [session, state.scoresLocked, roundReady, historical, roundId]);
+  }, [session, state.canManageScores, state.scoresLocked, roundReady, historical, roundId]);
 
   const lockScores = useCallback(async () => {
-    if (session?.role !== 'recruiter') throw new Error('Recruiter access required.');
+    if (USE_MOCK_API ? session?.role !== 'recruiter' : !state.canManageScores) throw new Error('Score management access required.');
     if (!USE_MOCK_API) {
       if (!roundReady || historical) throw new Error("Assessment is loading or historical.");
       const remote = await lockScoresApi(roundId);
@@ -485,7 +488,14 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
     }
     setState(prev => prev.scoresLocked ? prev : { ...prev, scoresLocked: true, lockedAt: new Date().toISOString(),
       auditLog: [{ id: 'lock-' + Date.now(), action: 'Blind scores and rankings locked', timestamp: new Date().toISOString() }, ...prev.auditLog] });
-  }, [session, roundReady, historical, roundId]);
+  }, [session, state.canManageScores, roundReady, historical, roundId]);
+  const inviteCandidate = useCallback(async (candidateId) => {
+    if (USE_MOCK_API || session?.role !== 'recruiter' || !roundReady || historical || !state.scoresLocked)
+      throw new Error('A locked live assessment is required.');
+    const remote = await sendInterviewInvitation(candidateId, roundId);
+    if (currentRound.current === roundId) setState(prev => ({ ...prev, ...remote }));
+  }, [session, roundReady, historical, roundId, state.scoresLocked]);
+
   const revealIdentities = useCallback(async (reason = 'Final shortlist review') => {
     if (session?.role !== 'recruiter') throw new Error('Recruiter access required.');
     if (!USE_MOCK_API) {
@@ -528,6 +538,7 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
       ...state,
       roundId, reviewRounds, setStaffRound, refreshReviewRounds, retryWorkflow, roundReady, historical,
       auditLog: roundReady ? state.auditLog : [],
+      canManageScores: roundReady && !historical && (USE_MOCK_API ? session?.role === 'recruiter' : state.canManageScores),
       scoresLocked: !roundReady || historical || state.scoresLocked,
       identitiesRevealed: roundReady && state.identitiesRevealed,
       liveSession: {...state.liveSession, publishedToReview:isPublishedAssessment(state.liveSession, (roundReady ? state.candidates : []).find(c=>c.id===state.liveSession.candidateId), USE_MOCK_API)},
@@ -542,6 +553,7 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
       updateReviewerDecision,
       setShortlistCutoff,
       lockScores,
+      inviteCandidate,
       revealIdentities,
       relockIdentities,
       resetDemoWorkflow,
@@ -560,6 +572,7 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
       updateReviewerDecision,
       setShortlistCutoff,
       lockScores,
+      inviteCandidate,
       revealIdentities,
       relockIdentities,
       resetDemoWorkflow,

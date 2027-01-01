@@ -585,6 +585,7 @@ def test_candidate_profile_stays_sealed_until_reveal_gate(tmp_path: Path):
     users = {
         "cand": AuthUser("uid-cand-p1", "p1@example.test", "candidate"),
         "rec": AuthUser("uid-rec-p1", "r1@example.test", "recruiter"),
+        "reviewer": AuthUser("uid-reviewer-p1", None, "reviewer"),
     }
     try:
         auth._verify_supabase_jwt = lambda tok, _cfg: users[tok]
@@ -612,12 +613,20 @@ def test_candidate_profile_stays_sealed_until_reveal_gate(tmp_path: Path):
 
         sub = client.post("/api/v1/submissions/run", headers=hc, json={"code": FIXED_CODE}).json()
         viva = client.post("/api/v1/viva/submit", headers=hc, json={"submissionId": sub["submissionId"], "answers": {"vq-1": "KeyError 404"}}).json()
-        pub = client.post("/api/v1/candidates/publish-live", headers=hc, json={"submissionId": sub["submissionId"]})
+        q = "?roundId=task-fastapi-001"
+        pub = client.post("/api/v1/candidates/publish-live"+q, headers=hc, json={"submissionId": sub["submissionId"]})
         assert pub.status_code == 200 and pub.json()["identity"] is None
 
-        assert client.post("/api/v1/recruiter/lock-scores", headers=hr).status_code == 200
-        rev = client.post("/api/v1/recruiter/reveal", headers=hr, json={"reason": "Panel"}).json()
-        cand_row = next(c for c in rev["candidates"] if c["id"] == viva["claims"]["sub"])
+        assert client.patch("/api/v1/recruiter/cutoff"+q, headers={"Authorization": "Bearer reviewer"}, json={"cutoff": 40}).status_code == 200
+        assert client.post("/api/v1/recruiter/lock-scores"+q, headers={"Authorization": "Bearer reviewer"}).status_code == 200
+        row = client.get("/api/v1/state"+q, headers=hr).json()["candidates"][0]
+        assert row["identity"] is None
+        sent = client.post("/api/v1/recruiter/invitations"+q, headers=hr, json={"candidateId": row["id"]})
+        assert sent.status_code == 200, sent.text
+        invite = sent.json()["candidates"][0]["invitation"]
+        accepted = client.post("/api/v1/candidate/invitations/"+invite["id"]+"/respond"+q, headers=hc, json={"decision": "accepted"})
+        assert accepted.status_code == 200
+        cand_row = client.get("/api/v1/state"+q, headers=hr).json()["candidates"][0]
         assert cand_row["identity"]["realName"] == "Priya Sharma"
         assert cand_row["identity"]["college"] == "MCOE Pune"
         assert cand_row["identity"]["cgpa"] == "9.1"
@@ -834,7 +843,13 @@ def test_scoped_round_publication_survives_legacy_lock_and_preserves_anonymity(t
     assert client.patch("/api/v1/reviewer/candidates/"+opaque_id+q, headers=h("recruiter"), json={"status":"cleared","note":"test"}).status_code == 403
     assert client.patch("/api/v1/reviewer/candidates/"+opaque_id+q, headers=h("reviewer"), json={"status":"cleared","note":"test"}).status_code == 200
     assert client.post("/api/v1/candidates/publish-live"+q, headers=h("candidate"), json={"submissionId":sub}).status_code == 409
-    assert client.post("/api/v1/recruiter/lock-scores"+q, headers=h("recruiter")).status_code == 200
+    assert client.patch("/api/v1/recruiter/cutoff"+q, headers=h("reviewer"), json={"cutoff":40}).status_code == 200
+    assert client.post("/api/v1/recruiter/lock-scores"+q, headers=h("reviewer")).status_code == 200
+    assert client.post("/api/v1/recruiter/reveal"+q, headers=h("recruiter"), json={"reason":"test"}).status_code == 409
+    sent = client.post("/api/v1/recruiter/invitations"+q, headers=h("recruiter"), json={"candidateId":opaque_id})
+    assert sent.status_code == 200
+    invite = sent.json()["candidates"][0]["invitation"]
+    assert client.post("/api/v1/candidate/invitations/"+invite["id"]+"/respond"+q, headers=h("candidate"), json={"decision":"accepted"}).status_code == 200
     revealed = client.post("/api/v1/recruiter/reveal"+q, headers=h("recruiter"), json={"reason":"test"})
     assert revealed.json()["candidates"][0]["identity"]["realName"] == "Synthetic Name"
     assert client.get("/api/v1/state"+q, headers=h("reviewer")).json()["candidates"][0]["identity"] is None

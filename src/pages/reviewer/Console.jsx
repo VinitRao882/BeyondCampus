@@ -1,6 +1,6 @@
 import ReviewRoundPicker from '../../components/ReviewRoundPicker';
 import TeachBackEvidence from '../../components/TeachBackEvidence';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { ShieldCheck, AlertTriangle, CheckCircle2, Lock, RotateCcw } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -21,11 +21,23 @@ export default function Console() {
   const {
     candidates,
     shortlistCutoff: cutoff,
-    scoresLocked,
+    scoresLocked, canManageScores, roundId, setShortlistCutoff, lockScores,
     auditLog,
     updateReviewerDecision,
     resetDemoWorkflow,
   } = useBeyondCampus();
+  const [draftCutoff, setDraftCutoff] = useState(cutoff);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setDraftCutoff(cutoff), [cutoff, roundId]);
+  const tr = (en, hi) => lang === 'hi' ? hi : en;
+  async function manageScores(action) {
+    if (!canManageScores || scoresLocked || busy) return;
+    if (action === 'lock' && !window.confirm(tr('Close this shared assessment to all new review submissions and decisions?', 'इस साझा मूल्यांकन में नए समीक्षा सबमिशन और निर्णय बंद करें?'))) return;
+    setBusy(true); setError('');
+    try { if (action === 'lock') await lockScores(); else await setShortlistCutoff(draftCutoff); }
+    catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  }
   const [selectedId, setSelectedId] = useState('BC-103');
 
   const activeCandidate = candidates.find((c) => c.id === selectedId) || candidates[0] || null;
@@ -66,6 +78,12 @@ export default function Console() {
         </div>
       </div>
 
+      {!USE_MOCK_API && canManageScores && <section className="lg-card mt-4 rounded-xl p-4 flex flex-wrap items-center gap-3">
+        <label className="text-xs font-semibold" htmlFor="shared-cutoff">{tr('Shared assessment cutoff', 'साझा मूल्यांकन कटऑफ')}</label>
+        <input id="shared-cutoff" type="number" min="40" max="95" value={draftCutoff} onChange={e => setDraftCutoff(Number(e.target.value))} disabled={busy || scoresLocked} className="lg-well w-20 rounded-lg p-2 text-sm"/>
+        <button type="button" disabled={busy || scoresLocked || draftCutoff === cutoff || !Number.isInteger(draftCutoff) || draftCutoff < 40 || draftCutoff > 95} onClick={() => manageScores('cutoff')} className="lg-pill px-3 py-2 text-xs disabled:opacity-45">{tr('Save cutoff', 'कटऑफ सेव करें')}</button>
+        <button type="button" disabled={busy || scoresLocked} onClick={() => manageScores('lock')} className="lg-pill-primary px-3 py-2 text-xs disabled:opacity-45">{scoresLocked ? tr('Scores locked','स्कोर लॉक हैं') : tr('Lock scores', 'स्कोर लॉक करें')}</button>
+      </section>}
       {error && <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}
       <section className="bc-enter mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
         {kpis.map((k) => (
