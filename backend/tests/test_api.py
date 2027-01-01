@@ -94,6 +94,19 @@ def test_viva_redaction_and_jws_verification(tmp_path: Path):
     verify_bad = client.post("/api/v1/proof/verify", json={"token": f"{parts[0]}.{parts[1]}x.{parts[2]}"})
     assert verify_bad.json()["valid"] is False
 
+    published = client.post(
+        "/api/v1/candidates/publish-live",
+        json={"submissionId": assessment["submissionId"]},
+    )
+    assert published.status_code == 200
+    transcript = " ".join(answer["a"] for answer in published.json()["vivaTranscript"])
+    assert transcript.count("[REDACTED-LINK]") == 2
+    assert "[REDACTED-PHONE]" in transcript
+    assert "github.com" not in transcript and "linkedin.com" not in transcript
+    assert "+1 415 555 0132" not in transcript
+    assert "status == paid" in transcript and "0.0" in transcript
+    assert client.post("/api/v1/proof/verify", json={"token": body["token"]}).json()["valid"] is True
+
 
 def test_reveal_gate_enforces_lock_before_identity_disclosure(tmp_path: Path):
     client = make_client(tmp_path)
