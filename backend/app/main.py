@@ -28,6 +28,8 @@ from .schemas import (
     CandidateProfileRequest,
     CutoffUpdateRequest,
     HealthOut,
+    InterviewInviteRequest,
+    InterviewResponseRequest,
     ProblemTwinRequest,
     ProofVerifyOut,
     ProofVerifyRequest,
@@ -96,6 +98,13 @@ def create_app(
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    @app.middleware("http")
+    async def private_workflow_cache(request: Request, call_next):
+        response = await call_next(request)
+        if request.url.path.startswith("/api/v1/"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
 
     @app.exception_handler(httpx.TransportError)
     async def handle_transport_error(_request: Request, _exc: httpx.TransportError):
@@ -395,7 +404,10 @@ def create_app(
             return [{**c, "identity": None} for c in all_candidates if c["id"] == own_id]
         if user.role != "recruiter":
             return [{**c, "identity": None} for c in all_candidates]
-        return all_candidates
+        # Historical seed identities are fictional. Never disclose legacy live
+        # candidate identities via the old round-wide flag.
+        return [{**c, "identity": c["identity"] if c["id"] in {"BC-101", "BC-102", "BC-103"}
+                 else None} for c in all_candidates]
 
     @app.get("/api/v1/rounds")
     def list_rounds(user: AuthUser = Depends(require_roles("reviewer", "recruiter"))):
@@ -711,14 +723,14 @@ def create_app(
         _user: AuthUser = Depends(require_roles("recruiter")),
     ):
         if roundId and roundId != rounds.LEGACY:
-            return change_round(roundId, _user, lambda st: rounds.reveal(st, payload.reason))
+            return change_round(roundId, _user, lambda st: rounds.reveal(st, _user.id, payload.reason))
         if cfg.production:
             raise HTTPException(409, "Historical cohort is read-only")
         try:
             state = active_store.reveal_identities(payload.reason)
             return {
                 **state,
-                "candidates": active_store.list_candidates(),
+                "candidates": _scoped_candidates(_user),
                 "auditLog": active_store.list_audit_log(),
             }
         except ValueError as exc:
@@ -727,9 +739,35 @@ def create_app(
     @app.post("/api/v1/recruiter/relock")
     def relock_identities(roundId: str | None = None, _user: AuthUser = Depends(require_roles("recruiter"))):
         if roundId and roundId != rounds.LEGACY:
-            return change_round(roundId, _user, rounds.relock)
+            return change_round(roundId, _user, lambda st: rounds.relock(st, _user.id))
+        if cfg.production:
+            raise HTTPException(409, "Historical cohort is read-only")
         state = active_store.relock_identities()
-        return {**state, "candidates": active_store.list_candidates(), "auditLog": active_store.list_audit_log()}
+        return {**state, "candidates": _scoped_candidates(_user), "auditLog": active_store.list_audit_log()}
+
+    @app.post("/api/v1/recruiter/invitations")
+    def send_invitation(payload: InterviewInviteRequest, roundId: str,
+                        user: AuthUser = Depends(require_roles("recruiter"))):
+        task = rounds.require_round(active_store, roundId, user)
+        saved = active_store.get_candidate_profile(user.id)
+        recruiter_info = {"recruiterName": saved.get("fullName") or user.full_name or "Recruiter",
+                          "companyName": saved.get("organization") or "Company not specified"}
+        return change_round(roundId, user, lambda st: rounds.invite_candidate(
+            st, roundId, task, user, payload.candidateId, recruiter_info))
+
+    @app.get("/api/v1/candidate/invitations")
+    def get_invitations(user: AuthUser = Depends(require_roles("candidate"))):
+        return JSONResponse(rounds.candidate_invitations(active_store, candidate_id(user)),
+                            headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/v1/candidate/invitations/{invite_id}/respond")
+    def answer_invitation(invite_id: str, roundId: str, payload: InterviewResponseRequest,
+                          user: AuthUser = Depends(require_roles("candidate"))):
+        rounds.require_round(active_store, roundId, user)
+        state = rounds.mutate_round(active_store, roundId, lambda st: rounds.respond_invitation(
+            st, invite_id, candidate_id(user), payload.decision))
+        return JSONResponse(rounds.public_invitation(state["invitations"][invite_id]),
+                            headers={"Cache-Control": "no-store"})
 
     @app.get("/api/v1/admin/users")
     def list_admin_users(_user: AuthUser = Depends(require_roles("reviewer"))):

@@ -23,6 +23,7 @@ import { assessmentForTask, isPublishedAssessment } from '../../services/workflo
 import { USE_MOCK_API } from '../../services/api';
 import { computeSkillMatches } from '../../services/skillMatch';
 import { formatCompactId } from '../../services/profileStorage';
+import InterviewInbox from '../../components/InterviewInbox';
 import { DashboardSkeleton, SkeletonBlock } from '../../components/Skeleton';
 
 const pickText = (field, lang) => (typeof field === 'string' ? field : field?.[lang] || field?.en || '');
@@ -170,6 +171,7 @@ export default function CandidateDashboard() {
         </div>
       </div>
 
+      {!USE_MOCK_API && <InterviewInbox key={profileKey} offlineOnly={session?.offlineOnly} />}
       {scoresLocked && <p role="status" className="lg-card mt-4 rounded-xl p-3 text-sm">{tr('Recruitment review is closed for the current shared round. You can still complete coding and earn credentials, but cannot submit for review.', 'वर्तमान भर्ती चरण बंद है। आप कोडिंग और प्रमाणपत्र पूरा कर सकते हैं, लेकिन समीक्षा के लिए नहीं भेज सकते।')}</p>}
       <section aria-busy={loading} className="bc-enter mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
         {loading ? (

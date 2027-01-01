@@ -170,3 +170,10 @@ class HealthOut(BaseModel):
     ok: bool = True
     judge0: dict[str, Any] = Field(default_factory=dict)
     ai: dict[str, Any] = Field(default_factory=dict)
+
+class InterviewInviteRequest(BaseModel):
+    candidateId: str = Field(min_length=1, max_length=100)
+
+
+class InterviewResponseRequest(BaseModel):
+    decision: Literal["accepted", "declined"]

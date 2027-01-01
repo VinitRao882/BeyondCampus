@@ -18,10 +18,10 @@ flowchart LR
   D --> E["Reviewer Console (/reviewer/console)"]
   E --> F["Recruiter Shortlist (/recruiter/dashboard)"]
   F --> G["Resume vs Blind Demo (/recruiter/comparison)"]
-  G --> H["Two-Step Reveal Gate (/recruiter/reveal)"]
+  G --> H["Consent-based Reveal Gate (/recruiter/reveal)"]
 ```
 
-1. **Zero-Pedigree Evaluation**: Candidate identities (`realName`, `college`, `collegeTier`, `cgpa`) are isolated behind `scoresLocked && identitiesRevealed`.
+1. **Zero-Pedigree Evaluation**: Candidate identities (`realName`, `college`, `collegeTier`, `cgpa`) remain sealed in live rounds until scores are locked and the candidate accepts the specific recruiter’s interview invitation. See [INTERVIEW_CONSENT.md](INTERVIEW_CONSENT.md).
 2. **Offline-Resilient PWA**: Task briefs and editor code auto-save to IndexedDB (`idb-keyval`) every 5 seconds via `useOfflineSync`.
 3. **Metadata-Only Telemetry**: `useTelemetry` tracks 30s edit cadence, paste bursts (>40 chars flagged, without storing raw clipboard text), and `visibilitychange` tab switches.
 4. **PII Redaction & Cryptographic Proof**: `redactPII` masks institutions, emails, and phone numbers in viva transcripts; `createSkillProofToken` signs a compact JWS (`header.payload.sha256`) the backend issues and verifies production credentials; the browser demo only checks simulated integrity.
@@ -43,7 +43,7 @@ flowchart LR
 | `/reviewer/console` | Reviewer | Queue filters, 30s edit cadence chart, redacted transcripts, `Clear` / `Uphold` / `Verified` actions |
 | `/recruiter/dashboard` | Recruiter | Dynamic shortlist cutoff slider (`40–95`), ranked table, Blind Dossier sidebar and private test-case task publishing |
 | `/recruiter/comparison` | Recruiter | Résumé Baseline vs. Blind Shortlist bias impact KPIs & comparison table |
-| `/recruiter/reveal` | Recruiter | Two-step Reveal Gate (Step 1: Lock Blind Scores → Step 2: Audited Reveal) + Audit Log |
+| `/recruiter/reveal` | Recruiter | Lock blind scores → Invite shortlisted candidates → Reveal only after their acceptance + Audit Log |
 
 ---
 
@@ -54,7 +54,7 @@ flowchart LR
    - **`BC-102` (Candidate B)**: Shortlisted by résumé screen (*Tier-1 college*), **2/5 tests + Weak defense → Not shortlisted** in Blind Mode.
    - **`BC-103` (Candidate C)**: Auto-flagged on a 180-char paste burst, **Cleared** after live adaptation in Reviewer Console (`rubricScore: 61 < 75` cutoff).
 2. Run through `/candidate/task` → `/candidate/workspace` → `/candidate/viva` → `/candidate/proof-card` and click **Publish to Blind Review Queue** to add your submission (the active candidate ID; demo submissions are simulated) into `/reviewer/console` and `/recruiter/dashboard`.
-3. Open `/recruiter/reveal`, lock blind scores first, then confirm the audited reveal to unlock identities.
+3. Open `/recruiter/reveal`, lock blind scores first, then invite an eligible candidate. In a live round, the candidate accepts from My Dashboard and the recruiter refreshes the Reveal Gate. The fictional mock cohort retains its original simulated reveal.
 
 ---
 
@@ -193,7 +193,7 @@ Use **one** FastAPI entry point: from `backend/`, run `python -m uvicorn app.mai
 3. Configure backend variables from `backend/.env.example`: Supabase URL/key, `AUTH_REQUIRED=true`, unique proof signing secret, Judge0 URL and credentials if needed, and Gemini key/model. Set `APP_ENV=production`, `ALLOW_LOCAL_PYTHON_EXEC=false`, and `CORS_ORIGINS` to the exact deployed frontend origin. Production startup rejects missing services and local execution. Use an authorized Judge0 sandbox with network disabled, resource limits and no host secrets. Do not route candidate code to an untrusted public service with personal data.
 4. Deploy the backend as a Python service using root command `cd backend && python -m uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}` after installing `backend/requirements.txt`. Verify `/api/v1/health`; configured flags do not prove the services work.
 5. Deploy the frontend as a static site: install `npm ci`, build `npm run build`, publish `dist`, configure SPA rewrite to `index.html`. Set `VITE_API_URL=https://YOUR-API/api/v1`, `VITE_USE_MOCK_API=false`, `VITE_AUTH_MODE=supabase`, `VITE_SUPABASE_URL` and the public publishable key. Rebuild after changing these variables.
-6. In a fresh test browser, sign in as recruiter, create a Python stdin/stdout task with 1–5 secret expected-output cases, then sign in as candidate and choose it in Task Brief. Submit code, load stored viva questions, grade the answers, verify the proof, publish, review as reviewer, and lock/reveal/re-lock as recruiter. Repeat the default FastAPI task and the three synthetic candidate comparison. Verify a Judge0/Gemini outage yields an explicit error, not a credential.
+6. In a fresh test browser, sign in as recruiter, create a Python stdin/stdout task with 1–5 secret expected-output cases, then sign in as candidate and choose it in Task Brief. Submit code, load stored viva questions, grade the answers, verify the proof, publish, review as reviewer, and lock and invite as recruiter, accept or decline as candidate, refresh and re-lock as recruiter. Repeat the default FastAPI task and the three synthetic candidate comparison. Verify a Judge0/Gemini outage yields an explicit error, not a credential.
 7. Open the deployed app online first, then disconnect. Verify draft restoration and cached brief. Offline drafts are stored on that device; cannot run real assessments until connectivity returns. Test using actual mobile devices; browser cache can be evicted.
 
 Development only: explicitly set `ALLOW_LOCAL_PYTHON_EXEC=true` for a trusted local evaluator test with no Judge0 URL. Never allow arbitrary public users to reach a development server. The development runner's AST checks are not a security boundary. With no Gemini key, the dev rubric is clearly labeled and must not be treated as real AI evaluation. Custom tasks require Judge0 even in development.

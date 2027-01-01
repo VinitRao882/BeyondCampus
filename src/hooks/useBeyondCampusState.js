@@ -15,6 +15,7 @@ import {
   fetchWorkflowState,
   fetchReviewRounds,
   lockScoresApi,
+  sendInterviewInvitation,
   publishLiveCandidateApi,
   revealIdentitiesApi,
   relockIdentitiesApi,
@@ -486,6 +487,13 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
     setState(prev => prev.scoresLocked ? prev : { ...prev, scoresLocked: true, lockedAt: new Date().toISOString(),
       auditLog: [{ id: 'lock-' + Date.now(), action: 'Blind scores and rankings locked', timestamp: new Date().toISOString() }, ...prev.auditLog] });
   }, [session, roundReady, historical, roundId]);
+  const inviteCandidate = useCallback(async (candidateId) => {
+    if (USE_MOCK_API || session?.role !== 'recruiter' || !roundReady || historical || !state.scoresLocked)
+      throw new Error('A locked live assessment is required.');
+    const remote = await sendInterviewInvitation(candidateId, roundId);
+    if (currentRound.current === roundId) setState(prev => ({ ...prev, ...remote }));
+  }, [session, roundReady, historical, roundId, state.scoresLocked]);
+
   const revealIdentities = useCallback(async (reason = 'Final shortlist review') => {
     if (session?.role !== 'recruiter') throw new Error('Recruiter access required.');
     if (!USE_MOCK_API) {
@@ -542,6 +550,7 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
       updateReviewerDecision,
       setShortlistCutoff,
       lockScores,
+      inviteCandidate,
       revealIdentities,
       relockIdentities,
       resetDemoWorkflow,
@@ -560,6 +569,7 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
       updateReviewerDecision,
       setShortlistCutoff,
       lockScores,
+      inviteCandidate,
       revealIdentities,
       relockIdentities,
       resetDemoWorkflow,

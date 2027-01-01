@@ -143,7 +143,7 @@ export default function Dashboard() {
 
       {workflowError && <p role="alert" className="mt-3 text-sm text-red-600">{workflowError} — refresh to retry.</p>}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <span>{lang === 'hi' ? 'मूल्यांकन बनाएँ → अनाम परिणाम देखें → चयन तय करें → पहचान दिखाएँ' : 'Create assessments → Review anonymous results → Finalize shortlist → Reveal identities'}</span>
+        <span>{lang === 'hi' ? 'मूल्यांकन बनाएँ → अनाम परिणाम देखें → चयन तय करें → निमंत्रण और सहमति से पहचान दिखाएँ' : 'Create assessments → Review anonymous results → Finalize shortlist → Invite & reveal with consent'}</span>
         {!USE_MOCK_API && <a href="#create-assessment" className="lg-pill-primary px-4 py-2 font-semibold">{lang === 'hi' ? 'मूल्यांकन बनाएँ' : 'Create assessment'}</a>}
       </div>
       <div className="mt-7 grid grid-cols-1 gap-6 lg:grid-cols-12">

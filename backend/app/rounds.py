@@ -1,5 +1,6 @@
 """Task-scoped recruitment rounds. Legacy cohort is never reopened or rewritten."""
 from copy import deepcopy
+from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac
 import json
@@ -86,14 +87,119 @@ def publish(store, task_id, candidate, secret):
     result = mutate_round(store, task_id, change)
     return {**result["entries"][base_id], "id": base_id, "identity": None}
 
+def invitation_status(invite, now=None):
+    now = now or datetime.now(timezone.utc)
+    if invite["status"] == "pending" and now >= datetime.fromisoformat(invite["expiresAt"]):
+        return "expired"
+    return invite["status"]
+
+
+def public_invitation(invite):
+    # Never serialize internal account IDs or the storage key for a candidate.
+    return {**{k: invite[k] for k in (
+        "id", "candidateAlias", "roundId", "taskTitle", "recruiterName",
+        "companyName", "createdAt", "expiresAt", "respondedAt"
+    )}, "status": invitation_status(invite)}
+
+
+def invite_candidate(state, task_id, task, recruiter, candidate_alias, recruiter_info):
+    if not state["scoresLocked"]:
+        raise HTTPException(409, "Lock scores before inviting candidates")
+    base_id, row = next(((key, c) for key, c in state["entries"].items()
+                         if c["id"] == candidate_alias), (None, None))
+    if not row:
+        raise HTTPException(404, "Candidate not found")
+    if not row["shortlisted"] or row["evidenceStatus"] == "flagged":
+        raise HTTPException(409, "Only shortlisted, unflagged candidates may be invited")
+    invites = state.setdefault("invitations", {})
+    existing = next((i for i in invites.values() if i["recruiterId"] == recruiter.id
+                     and i["candidateKey"] == base_id and invitation_status(i) != "expired"), None)
+    if existing:
+        # Repeated submissions are idempotent; a decline cannot be overridden.
+        return
+    now = datetime.now(timezone.utc)
+    invite_id = uuid4().hex
+    invites[invite_id] = {
+        "id": invite_id, "roundId": task_id, "taskTitle": task["title"],
+        "candidateKey": base_id, "candidateAlias": candidate_alias,
+        "recruiterId": recruiter.id, "recruiterName": recruiter_info["recruiterName"],
+        "companyName": recruiter_info["companyName"], "status": "pending",
+        "createdAt": now.isoformat(), "expiresAt": (now + timedelta(days=7)).isoformat(),
+        "respondedAt": None, "visible": False, "visibleAt": None,
+    }
+    consent_audit(state, recruiter.id, {"en": f"Interview invitation sent to {candidate_alias}", "hi": f"{candidate_alias} को साक्षात्कार निमंत्रण भेजा"})
+
+
+def consent_audit(state, recruiter_id, action):
+    audit(state, action)
+    state["auditLog"][0]["_recruiterId"] = recruiter_id
+
+
+def respond_invitation(state, invite_id, candidate_key, decision):
+    invite = state.get("invitations", {}).get(invite_id)
+    if not invite or invite["candidateKey"] != candidate_key:
+        raise HTTPException(404, "Invitation not found")
+    if not state["scoresLocked"]:
+        raise HTTPException(409, "Assessment scores are not locked")
+    status = invitation_status(invite)
+    if status == decision:
+        return  # Safe retry after a lost response.
+    if status != "pending":
+        raise HTTPException(409, "Invitation is no longer pending")
+    now = _utc_now()
+    invite.update(status=decision, respondedAt=now, visible=decision == "accepted",
+                  visibleAt=now if decision == "accepted" else None)
+    consent_audit(state, invite["recruiterId"],
+                  {"en": f"{invite['candidateAlias']} {decision} interview invitation",
+                   "hi": f"{invite['candidateAlias']} ने साक्षात्कार निमंत्रण " + ("स्वीकार किया" if decision == "accepted" else "अस्वीकार किया")})
+
+
+def candidate_invitations(store, candidate_key):
+    # Existing private round storage is authoritative; this is a small hackathon
+    # catalog. No new table, client grants, or identity index is needed.
+    result = []
+    for task in store.list_tasks():
+        _, state = read_round(store, task["id"])
+        result.extend(public_invitation(i) for i in state.get("invitations", {}).values()
+                      if i["candidateKey"] == candidate_key)
+    return sorted(result, key=lambda i: i["createdAt"], reverse=True)
+
+
 def view(state, user, base_id=None):
     entries = state["entries"]
-    if user.role == "candidate":
-        candidates = [{**entries[base_id], "id": base_id, "identity": None}] if base_id in entries else []
-    else:
-        candidates = [{**c, "identity": c["identity"] if user.role == "recruiter" and state["scoresLocked"] and state["identitiesRevealed"] else None} for c in entries.values()]
-    return {**{k:v for k,v in state.items() if k not in ("entries", "auditLog")}, "candidates": candidates,
-            "auditLog": [] if user.role == "candidate" else state["auditLog"]}
+    # Existing round-wide reveal flags never grant access to live identities.
+    # Only a durable consent record for this exact recruiter/candidate can.
+    candidates = []
+    for key, row in entries.items():
+        if user.role == "candidate" and key != base_id:
+            continue
+        candidate = {**row, "identity": None}
+        if user.role == "candidate":
+            candidate["id"] = base_id
+        elif user.role == "recruiter":
+            invites = [i for i in state.get("invitations", {}).values()
+                       if i["recruiterId"] == user.id and i["candidateKey"] == key]
+            latest = max(invites, key=lambda i: i["createdAt"], default=None)
+            if latest:
+                candidate["invitation"] = public_invitation(latest)
+                if (state["scoresLocked"] and invitation_status(latest) == "accepted"
+                        and latest["visible"]):
+                    candidate["identity"] = row["identity"]
+        candidates.append(candidate)
+    visible = any(c["identity"] is not None for c in candidates)
+    revealed_at = max((i.get("visibleAt") or i["respondedAt"] or ""
+                       for i in state.get("invitations", {}).values()
+                       if user.role == "recruiter" and i["recruiterId"] == user.id
+                       and i["status"] == "accepted" and i["visible"]), default="") if visible else ""
+    events = [{k: v for k, v in event.items() if k != "_recruiterId"}
+              for event in state["auditLog"]
+              if user.role != "candidate"
+              and (not event.get("_recruiterId") or user.role == "reviewer"
+                   or event["_recruiterId"] == user.id)]
+    return {"scoresLocked": state["scoresLocked"], "lockedAt": state["lockedAt"],
+            "shortlistCutoff": state["shortlistCutoff"], "identitiesRevealed": visible,
+            "revealedAt": revealed_at or None, "candidates": candidates, "auditLog": events}
+
 
 def review(state, candidate_id, status, note):
     require_open(state)
@@ -118,14 +224,25 @@ def lock(state):
         state.update(scoresLocked=True, lockedAt=_utc_now())
         audit(state, "Assessment scores and rankings locked")
 
-def reveal(state, reason):
+def reveal(state, recruiter_id, reason):
     if not state["scoresLocked"]:
         raise HTTPException(409, "Lock scores before revealing identities")
-    if not state["identitiesRevealed"]:
-        state.update(identitiesRevealed=True, revealedAt=_utc_now())
-        audit(state, "Identities revealed: " + reason)
+    accepted = [i for i in state.get("invitations", {}).values()
+                if i["recruiterId"] == recruiter_id and invitation_status(i) == "accepted"]
+    if not accepted:
+        raise HTTPException(409, "Candidate acceptance is required before revealing identities")
+    changed = [i for i in accepted if not i["visible"]]
+    for invite in changed:
+        invite.update(visible=True, visibleAt=_utc_now())
+    if changed:
+        consent_audit(state, recruiter_id, {"en":"Consented identities revealed", "hi":"सहमति वाली पहचान दिखाई गई"})
 
-def relock(state):
-    if state["identitiesRevealed"]:
-        state.update(identitiesRevealed=False, revealedAt=None)
-        audit(state, "Identities re-sealed; scores remain locked")
+
+def relock(state, recruiter_id):
+    changed = False
+    for invite in state.get("invitations", {}).values():
+        if invite["recruiterId"] == recruiter_id and invite["visible"]:
+            invite["visible"] = False
+            changed = True
+    if changed:
+        consent_audit(state, recruiter_id, {"en":"Consented identities re-sealed; scores remain locked", "hi":"सहमति वाली पहचान फिर गोपनीय; स्कोर लॉक हैं"})

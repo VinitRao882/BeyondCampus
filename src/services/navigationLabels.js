@@ -39,7 +39,7 @@ export function navigationLabels(lang = 'en') {
 
 export function candidateJourneyGuide(completed, lang = 'en') {
   const hi = lang === 'hi';
-  if (completed[4]) return hi ? 'समीक्षा के लिए भेज दिया गया। अब आपको कुछ नहीं करना है।' : 'Submitted for review. You do not need to do anything now.';
+  if (completed[4]) return hi ? 'समीक्षा के लिए भेज दिया गया। साक्षात्कार निमंत्रण के लिए डैशबोर्ड देखें।' : 'Submitted for review. Check your dashboard for interview invitations.';
   if (completed[3]) return hi ? 'अभी भर्तीकर्ताओं को नहीं दिख रहा — समीक्षा के लिए भेजें।' : 'This assessment is not yet visible to recruiters — submit for review to finish.';
   if (completed[1]) return hi ? 'अगला चरण: अपने कोड को बोलकर या लिखकर समझाएँ।' : 'Next: explain your code by speaking or typing.';
   return hi ? 'टास्क पढ़ें, कोड लिखें और टेस्ट चलाएँ।' : 'Read the task, write your code and run the tests.';

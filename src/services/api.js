@@ -667,6 +667,22 @@ export async function lockScoresApi(roundId) {
   return requestJson('/recruiter/lock-scores' + roundQuery(roundId), { method: 'POST' });
 }
 
+export function sendInterviewInvitation(candidateId, roundId) {
+  return requestJson('/recruiter/invitations' + roundQuery(roundId), {
+    method: 'POST', body: JSON.stringify({ candidateId }), cache: 'no-store',
+  });
+}
+
+export function listInterviewInvitations(signal) {
+  return requestJson('/candidate/invitations', { signal, cache: 'no-store' });
+}
+
+export function respondInterviewInvitation(invite, decision, signal) {
+  return requestJson('/candidate/invitations/' + encodeURIComponent(invite.id) + '/respond' + roundQuery(invite.roundId), {
+    method: 'POST', body: JSON.stringify({ decision }), signal, cache: 'no-store',
+  });
+}
+
 export async function revealIdentitiesApi(reason, roundId) {
   if (USE_MOCK_API) return null;
   return requestJson('/recruiter/reveal' + roundQuery(roundId), {
