@@ -15,7 +15,7 @@ from .ai_viva import (
     generate_viva_questions_with_gemini,
 )
 from .remote_runner import EvaluatorUnavailable, grade_stdout
-from .auth import AuthUser, require_roles
+from .auth import AuthUser, require_roles, bearer_scheme
 from .config import Settings, get_settings
 from .evaluator import (
     compute_rubric_score,
@@ -49,7 +49,7 @@ from .security import create_proof_token, redact_pii, verify_proof_token, person
 from .seed import VIVA_QUESTIONS
 from .teachback import register_teachback, digest
 from .store import LocalSqliteStore, SupabaseStore, create_store
-from . import rounds
+from . import rounds, jobs
 
 
 def _utc_now() -> str:
@@ -136,6 +136,7 @@ def create_app(
         bucket.append(now)
 
     register_teachback(app, cfg, active_store, owned_submission, _enforce_rate_limit)
+    jobs.register_jobs(app, cfg, active_store, candidate_id)
 
     @app.get("/api/v1/health", response_model=HealthOut)
     def health() -> HealthOut:
@@ -273,7 +274,7 @@ def create_app(
 
     @app.get("/api/v1/tasks")
     def list_tasks():
-        return [public_task(t) for t in active_store.list_tasks()]
+        return [public_task(t) for t in active_store.list_tasks() if not t.get("jobOnly")]
 
     @app.post("/api/v1/tasks", status_code=201)
     def create_task(
@@ -282,6 +283,8 @@ def create_app(
     ):
         if payload.id == rounds.LEGACY:
             raise HTTPException(422, "Reserved assessment identifier")
+        if payload.jobOnly and (_user.role != "recruiter" or not cfg.jobs_enabled):
+            raise HTTPException(403, "Private job assessment drafts require enabled recruiter jobs")
         saved_rec = active_store.get_candidate_profile(_user.id) if _user.role == "recruiter" else {}
         recruiter_info = _recruiter_public_info(_user, saved_rec) if _user.role == "recruiter" else {
             "companyName": cfg.brand_name,
@@ -296,6 +299,7 @@ def create_app(
         clean_stack = [s.strip()[:40] for s in (payload.stack or ["Python 3.11"]) if s.strip()][:15]
         task = {
             "id": payload.id,
+            "jobOnly": payload.jobOnly,
             "role": {"en": payload.role, "hi": payload.role},
             "title": {"en": payload.title, "hi": payload.title},
             "durationMinutes": payload.durationMinutes,
@@ -317,10 +321,17 @@ def create_app(
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     @app.get("/api/v1/tasks/{task_id}")
-    def get_task(task_id: str):
+    def get_task(task_id: str, credentials=Depends(bearer_scheme)):
         task = active_store.get_task(task_id)
         if not task:
             raise HTTPException(status_code=404, detail=f"Task {task_id} not found")
+        if task.get("jobOnly"):
+            state = rounds.read_round(active_store, task_id)[1]
+            if not state.get("jobId"):
+                raise HTTPException(404, "Task not found")
+            user = require_roles("candidate")(credentials, cfg)
+            jobs.require_application(active_store, task_id, candidate_id(user), state,
+                                     message="Apply to this job before starting its assessment")
         return public_task(task)
 
     @app.post("/api/v1/tasks/problem-twin")
@@ -337,10 +348,12 @@ def create_app(
         )
 
     @app.get("/api/v1/tasks/{task_id}/twist")
-    def get_task_twist(task_id: str):
+    def get_task_twist(task_id: str, credentials=Depends(bearer_scheme)):
         task = active_store.get_task(task_id)
         if not task:
             raise HTTPException(status_code=404, detail=f"Task {task_id} not found")
+        if task.get("jobOnly"):
+            get_task(task_id, credentials)
         return get_twist_spec(task_id)
 
     @app.post("/api/v1/submissions/twist", response_model=TwistRunOut)
@@ -354,6 +367,7 @@ def create_app(
         task = active_store.get_task(payload.taskId)
         if not task:
             raise HTTPException(status_code=404, detail="Task not found")
+        jobs.authorize_attempt(active_store, task, candidate_id(user))
         spec = get_twist_spec(payload.taskId)
         try:
             results = evaluate_twist(
@@ -427,8 +441,9 @@ def create_app(
     @app.get("/api/v1/rounds")
     def list_rounds(user: AuthUser = Depends(require_roles("reviewer", "recruiter"))):
         return [{"id": t["id"], "title": t["title"]} for t in active_store.list_tasks()
-                if user.role != "recruiter" or not (t.get("recruiterInfo") or {}).get("recruiterUserId")
-                or t["recruiterInfo"]["recruiterUserId"] == user.id]
+                if (not t.get("jobOnly") or rounds.read_round(active_store, t["id"])[1].get("jobId"))
+                and (user.role != "recruiter" or not (t.get("recruiterInfo") or {}).get("recruiterUserId")
+                or t["recruiterInfo"]["recruiterUserId"] == user.id)]
 
     def scoped_round(round_id, user):
         task = rounds.require_round(active_store, round_id, user)
@@ -476,6 +491,7 @@ def create_app(
         task = active_store.get_task(payload.taskId)
         if not task:
             raise HTTPException(status_code=404, detail="Task not found")
+        jobs.authorize_attempt(active_store, task, candidate_id(user))
         try:
             if task.get("hiddenCases"):
                 if len(payload.code) > 16000:
@@ -679,11 +695,12 @@ def create_app(
                 candidate["reviewerDecision"]["teachbackScore"] = teachback["score"]
         if report["taskId"] == rounds.LEGACY:
             raise HTTPException(409, "Reserved assessment identifier")
-        if roundId or cfg.production:
+        if roundId or cfg.production or rounds.read_round(active_store, report["taskId"])[1].get("jobId"):
             if roundId and roundId != report["taskId"]:
                 raise HTTPException(409, "Assessment does not match review round")
             rounds.require_round(active_store, report["taskId"], user)
-            return rounds.publish(active_store, report["taskId"], candidate, cfg.proof_signing_secret)
+            return rounds.publish(active_store, report["taskId"], candidate, cfg.proof_signing_secret,
+                                  validate=lambda state: jobs.require_application(active_store, report["taskId"], candidate_id(user), state))
         try:
             return {**active_store.upsert_live_candidate(candidate), "identity": None}
         except ValueError as exc:
@@ -734,7 +751,10 @@ def create_app(
     ):
         if roundId and roundId != rounds.LEGACY:
             rounds.require_score_manager(rounds.require_round(active_store, roundId, _user), _user)
-            return change_round(roundId, _user, rounds.lock)
+            def lock_job_round(state):
+                jobs.require_closed_for_lock(active_store, roundId, state)
+                rounds.lock(state)
+            return change_round(roundId, _user, lock_job_round)
         if _user.role != "recruiter":
             raise HTTPException(403, "Historical demo controls require recruiter access")
         if cfg.production:
@@ -812,10 +832,10 @@ def create_app(
         if user_id == _user.id:
             raise HTTPException(status_code=403, detail="You cannot change your own role")
         derived_cid = "BC-" + sha256(user_id.encode()).hexdigest()[:24].upper()
-        if active_store.has_candidate_activity(derived_cid):
+        if active_store.has_candidate_activity(derived_cid) or ((cfg.jobs_enabled or jobs.has_linked_jobs(active_store)) and jobs.has_candidate_application(active_store, derived_cid)):
             raise HTTPException(
                 status_code=403,
-                detail="Accounts with candidate assessment activity cannot be promoted to Recruiter or Admin",
+                detail="Accounts with candidate assessment or application activity cannot be promoted to Recruiter or Admin",
             )
         if not hasattr(active_store, "set_user_role"):
             raise HTTPException(status_code=501, detail="User role provisioning requires Supabase store")

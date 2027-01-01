@@ -290,7 +290,7 @@ export async function fetchTaskBrief(taskId = 'task-fastapi-001') {
   if (!USE_MOCK_API) {
     try {
       const task = await requestJson(`/tasks/${encodeURIComponent(taskId)}`);
-      await set(`bc-public-task:${taskId}`, task).catch(() => {});
+      if (!task.jobOnly) await set(`bc-public-task:${taskId}`, task).catch(() => {});
       return task;
     } catch (error) {
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
@@ -460,6 +460,8 @@ export async function runHiddenTests({ taskId, code, telemetryLogs, candidateId 
     }), 100000);
     return report;
   } catch (err) {
+    // Client/access errors are not a service outage. Preserve status and detail.
+    if (err?.status >= 400 && err.status < 500) throw err;
     const message = err?.name === 'TimeoutError'
       ? 'Assessment timed out. Wait a moment and retry.'
       : err instanceof TypeError
@@ -866,3 +868,13 @@ export const predictTeachback = (id, version, prediction, signal) => teachbackRe
 export const reviewTeachback = (id, body, signal, roundId) => withRequestDeadline(s => requestJson('/teachback/published/' + encodeURIComponent(id) + '/review' + roundQuery(roundId), {method:'PATCH', body:JSON.stringify(body), signal:s}), 30000, signal);
 export const getPublishedTeachback = (id, signal, roundId) => teachbackRequest('/published/' + encodeURIComponent(id) + roundQuery(roundId), undefined, signal);
 export const verifyTeachback = (token, signal) => teachbackRequest('/verify', { token }, signal);
+
+// Private recruitment workflow: never fall back to mock records or cached applications.
+const jobPath = id => encodeURIComponent(id);
+export const listJobs = signal => requestJson('/jobs', { signal, cache: 'no-store' });
+export const listMyApplications = signal => requestJson('/candidate/applications', { signal, cache: 'no-store' });
+export const applyForJob = (id, signal) => requestJson('/jobs/' + jobPath(id) + '/apply', { method: 'POST', signal, cache: 'no-store' });
+export const listRecruiterJobs = signal => requestJson('/recruiter/jobs', { signal, cache: 'no-store' });
+export const postJob = (job, signal) => requestJson('/recruiter/jobs', { method: 'POST', body: JSON.stringify(job), signal, cache: 'no-store' });
+export const closeJob = (id, signal) => requestJson('/recruiter/jobs/' + jobPath(id) + '/close', { method: 'POST', signal, cache: 'no-store' });
+export const fetchJobPipeline = (id, signal) => requestJson('/recruiter/jobs/' + jobPath(id) + '/pipeline', { signal, cache: 'no-store' });

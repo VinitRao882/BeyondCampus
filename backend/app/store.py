@@ -70,6 +70,7 @@ def _task_from_row(row: dict[str, Any]) -> dict[str, Any]:
         "solutionHint": row["solution_hint"],
         "hiddenCases": row.get("hidden_cases") or [],
         "recruiterInfo": recruiter_info,
+        "jobOnly": bool(row.get("job_only", False)),
     }
 
 
@@ -88,6 +89,7 @@ class LocalSqliteStore:
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.db_path)
         conn.row_factory = sqlite3.Row
+        conn.execute("pragma foreign_keys=on")
         return conn
 
     def _init_schema(self) -> None:
@@ -100,6 +102,18 @@ class LocalSqliteStore:
                     payload text not null,
                     created_at text not null
                 );
+                create table if not exists jobs (
+                    id text primary key, task_id text not null unique references tasks(id),
+                    recruiter_id text not null, title text not null, description text not null,
+                    status text not null check(status in ('open','closed')), created_at text not null
+                );
+                create table if not exists applications (
+                    job_id text not null references jobs(id), candidate_key text not null,
+                    created_at text not null, primary key(job_id,candidate_key)
+                );
+                create index if not exists applications_candidate_idx on applications(candidate_key);
+                create index if not exists jobs_recruiter_idx on jobs(recruiter_id);
+                create index if not exists jobs_status_idx on jobs(status);
                 create table if not exists candidates_blind (
                     id text primary key,
                     payload text not null
@@ -138,6 +152,9 @@ class LocalSqliteStore:
                 );
                 """
             )
+            conn.execute("""update tasks set payload=json_set(payload,'$.jobOnly',json('true'))
+                where id in (select task_id from jobs)
+                  and coalesce(json_extract(payload,'$.jobOnly'),0)=0""")
 
     def _ensure_seeded(self) -> None:
         with self._connect() as conn:
@@ -612,6 +629,7 @@ class SupabaseStore:
                 "solution_hint": task["solutionHint"],
                 "hidden_cases": task.get("hiddenCases", []),
                 "recruiter_info": task.get("recruiterInfo", {}),
+                **({"job_only": True} if task.get("jobOnly") else {}),
             }
         ).execute()
         return _task_from_row(res.data[0]) if res.data else deepcopy(task)
