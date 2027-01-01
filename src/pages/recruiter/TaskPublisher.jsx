@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Building2, Clock, Layers, Plus, ShieldCheck, Sparkles, X } from 'lucide-react';
-import { createTaskApi, fetchRecruiterProfileApi, generateProblemTwinApi, listTasks, USE_MOCK_API } from '../../services/api';
+import { createTaskApi, fetchRecruiterProfileApi, generateProblemTwinApi, listTasks, listRecruiterJobs, USE_MOCK_API } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../hooks/useI18n';
 
@@ -22,6 +22,8 @@ export default function TaskPublisher() {
   const tr = (en, hi) => (lang === 'hi' ? hi : en);
 
   const [tasks, setTasks] = useState([]);
+  const [jobDraftEnabled, setJobDraftEnabled] = useState(false);
+  const [jobOnly, setJobOnly] = useState(false);
   const [recruiterProfile, setRecruiterProfile] = useState(null);
   const [openForm, setOpenForm] = useState(false);
   const [taskId, setTaskId] = useState('');
@@ -41,11 +43,17 @@ export default function TaskPublisher() {
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
+    setJobDraftEnabled(false);
+    setJobOnly(false);
     listTasks()
       .then((list) => {
         if (active && Array.isArray(list)) setTasks(list);
       })
       .catch(() => {});
+    if (!USE_MOCK_API && session?.role === "recruiter") {
+      listRecruiterJobs(controller.signal).then(data => { if (active) setJobDraftEnabled(Boolean(data.admissionsEnabled)); }).catch(() => { if (active) setJobDraftEnabled(false); });
+    }
     const key = session?.userId || session?.email || session?.id || 'local';
     fetchRecruiterProfileApi(key)
       .then((prof) => {
@@ -54,6 +62,7 @@ export default function TaskPublisher() {
       .catch(() => {});
     return () => {
       active = false;
+      controller.abort();
     };
   }, [session?.userId, session?.email, session?.id]);
 
@@ -108,6 +117,7 @@ export default function TaskPublisher() {
         .filter(Boolean);
       const created = await createTaskApi({
         id: taskId.trim(),
+        jobOnly: jobDraftEnabled && jobOnly,
         title: title.trim(),
         role: targetRole.trim(),
         stack: cleanStack.length > 0 ? cleanStack : ['Python 3.11'],
@@ -118,14 +128,15 @@ export default function TaskPublisher() {
         requirements: ['Read input from stdin and print exact expected output.'],
         hiddenTestsPreview: cases.map((_, i) => `Hidden test case ${i + 1}`),
       });
-      setTasks((prev) => [...prev, created]);
+      if (!created.jobOnly) setTasks((prev) => [...prev, created]);
       setStatus({
         type: 'ok',
-        text: tr(
+        text: created.jobOnly ? tr(`Private draft "${created.id}" saved. Refresh Jobs above to publish it with a job.`, `निजी ड्राफ्ट "${created.id}" सहेजा गया। नौकरी प्रकाशित करने के लिए ऊपर नौकरियाँ अपडेट करें।`) : tr(
           `Approved & published "${created.id}". Candidates now see it on their Dashboard & Task Brief.`,
           `"${created.id}" स्वीकृत और प्रकाशित हो गया। यह अब उम्मीदवारों के डैशबोर्ड पर दिखाई देगा।`
         ),
       });
+      setJobOnly(false);
       setTaskId('');
       setTitle('');
       setTargetRole('');
@@ -332,12 +343,16 @@ export default function TaskPublisher() {
             </div>
             <textarea className={`code-editor ${inputClass}`} rows={5} value={casesText} onChange={(e) => setCasesText(e.target.value)} required />
           </div>
+          {jobDraftEnabled && <label className="flex items-start gap-2 sm:col-span-2 text-xs">
+            <input type="checkbox" checked={jobOnly} onChange={e=>setJobOnly(e.target.checked)} />
+            <span>{tr('Private job draft — candidates cannot see or attempt this assessment until you publish a linked job and they apply.','निजी नौकरी ड्राफ्ट — नौकरी प्रकाशित होने और आवेदन के बाद ही उम्मीदवार मूल्यांकन देख या दे सकते हैं।')}</span>
+          </label>}
           <div className="flex justify-end gap-2 sm:col-span-2">
             <button type="button" onClick={() => setOpenForm(false)} className="lg-pill h-9 px-4 text-xs font-medium">
               {tr('Cancel', 'रद्द करें')}
             </button>
             <button type="submit" disabled={pending} className="lg-pill-primary h-9 px-5 text-xs font-semibold disabled:opacity-60">
-              {pending ? tr('Publishing…', 'प्रकाशित हो रहा है…') : tr('Approve & Publish Assessment', 'स्वीकृत करें और प्रकाशित करें')}
+              {pending ? tr('Saving…', 'सहेजा जा रहा है…') : jobOnly && jobDraftEnabled ? tr('Save private job draft','निजी ड्राफ्ट सहेजें') : tr('Approve & Publish Assessment', 'स्वीकृत करें और प्रकाशित करें')}
             </button>
           </div>
         </form>

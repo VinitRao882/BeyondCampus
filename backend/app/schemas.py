@@ -103,6 +103,7 @@ class HiddenCase(BaseModel):
     expectedOutput: str = Field(max_length=2000)
 
 class TaskCreateRequest(BaseModel):
+    jobOnly: bool = False
     id: str = Field(min_length=3, max_length=64, pattern=r"^[a-z0-9-]+$")
     role: str = Field(min_length=2, max_length=120)
     title: str = Field(min_length=3, max_length=160)
