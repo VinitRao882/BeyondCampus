@@ -1,6 +1,7 @@
 import ReviewRoundPicker from '../../components/ReviewRoundPicker';
 import TeachBackEvidence from '../../components/TeachBackEvidence';
 import { useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { ShieldCheck, AlertTriangle, CheckCircle2, Lock, RotateCcw } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { USE_MOCK_API } from '../../services/api';
@@ -14,6 +15,7 @@ import RoleProvisioning from './RoleProvisioning';
 export default function Console() {
   const { t, l, lang } = useI18n();
   const r = t.reviewer;
+  const { pathname } = useLocation();
   const { role } = useAuth();
   const [error, setError] = useState('');
   const {
@@ -51,7 +53,7 @@ export default function Console() {
       <ReviewRoundPicker />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#e4e4e4]">{r.title}</h1>
+          <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#e4e4e4]">{t.shell.routes[pathname] || t.shell.navItems.reviewer}</h1>
           <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">{r.subtitle}</p>
         </div>
         <div className="flex items-center gap-2">

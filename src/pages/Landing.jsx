@@ -262,7 +262,7 @@ export default function Landing() {
             <h2 className="font-display mt-2 text-2xl font-semibold tracking-[-0.025em] text-[#000000] sm:text-3xl dark:text-[#e4e4e4]">{howItWorks.title}</h2>
             <p className="font-serif-note mt-2 text-[15px] leading-relaxed text-[#343434] dark:text-[#a7a7a7]">{howItWorks.subhead}</p>
           </div>
-          <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
             {howItWorks.steps.map((step, idx) => (
               <div key={step.num} className="lg-card group relative flex flex-col rounded-xl p-5 transition-transform duration-200 hover:-translate-y-0.5">
                 <div className="flex items-center justify-between gap-2">

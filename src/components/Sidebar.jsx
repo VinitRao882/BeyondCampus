@@ -55,23 +55,6 @@ const NAV_GROUPS = [
   },
 ];
 
-export const ROUTE_TITLES = {
-  '/': 'Overview',
-  '/verify': 'Verify Skill Credential',
-  '/profile': 'My Profile',
-  '/candidate/dashboard': 'Candidate Dashboard',
-  '/candidate/task': 'Task Brief',
-  '/candidate/workspace': 'Task Workspace',
-  '/candidate/viva': 'Live Viva',
-  '/candidate/proof-card': 'Proof Card',
-  '/candidate/teachback': 'TeachBack AI',
-  '/reviewer/console': 'Admin / Reviewer Console',
-  '/admin': 'Admin / Reviewer Console',
-  '/recruiter/dashboard': 'Recruiter Blind Shortlist',
-  '/recruiter/comparison': 'Cohort Benchmark',
-  '/recruiter/reveal': 'Reveal Gate',
-};
-
 export default function Sidebar({ open, collapsed = false, onClose, isOnline }) {
   const { t, lang } = useI18n();
   const { session, profile, signOut } = useAuth();

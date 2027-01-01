@@ -1,27 +1,22 @@
-import { TEACHBACK_ENABLED } from '../services/api';
+import { TEACHBACK_ENABLED, USE_MOCK_API } from '../services/api';
 import { Link } from 'react-router-dom';
 import { Check } from 'lucide-react';
 import { useBeyondCampus } from '../hooks/useBeyondCampusState';
-import { assessmentJourney } from '../services/workflowRules';
+import { assessmentJourney, candidateStageBlock, isPublishedAssessment } from '../services/workflowRules';
 import { useI18n } from '../hooks/useI18n';
 
-const STEPS = [
-  { key: 'task', to: '/candidate/task' },
-  { key: 'workspace', to: '/candidate/workspace' },
-  { key: 'viva', to: '/candidate/viva' },
-  { key: 'proof', to: '/candidate/proof-card' },
-  { key: 'submit', to: '/candidate/proof-card#review-submit' },
-];
+import { ASSESSMENT_STEPS as STEPS, candidateJourneyGuide } from '../services/navigationLabels';
 
 export default function StepRail({ current }) {
   const { t, lang } = useI18n();
   const activeIdx = Math.max(0, STEPS.findIndex((s) => s.key === current));
-  const { liveSession } = useBeyondCampus();
-  const completed = assessmentJourney(liveSession);
+  const { liveSession, candidates, roundReady } = useBeyondCampus();
+  const published = roundReady ? isPublishedAssessment(liveSession, candidates.find(c => c.id === liveSession.candidateId), USE_MOCK_API) : liveSession.publishedToReview;
+  const completed = assessmentJourney({ ...liveSession, publishedToReview: published });
   const progressPct = Math.max(0, completed.lastIndexOf(true)) / (STEPS.length - 1) * 100;
 
   return (
-    <nav aria-label="Candidate assessment progress" className="lg-card mb-5 rounded-xl px-2 sm:px-5 py-3.5">
+    <nav aria-label={lang === 'hi' ? 'मूल्यांकन की प्रगति' : 'Candidate assessment progress'} className="lg-card mb-5 rounded-xl px-2 sm:px-5 py-3.5">
       <div className="relative flex items-center justify-between gap-2">
         <div aria-hidden="true" className="absolute inset-x-4 top-3 h-px bg-[#e0dcd4] dark:bg-[#34312e]" />
         <div
@@ -33,10 +28,12 @@ export default function StepRail({ current }) {
         {STEPS.map((step, idx) => {
           const isComplete = completed[idx];
           const isActive = idx === activeIdx;
+          const block = candidateStageBlock(liveSession, step.to, lang);
+          const Step = block ? 'span' : Link;
           return (
-            <Link
+            <Step
               key={step.key}
-              to={step.to}
+              {...(block ? { role: 'link', 'aria-disabled': true, title: block, 'aria-label': t.shell.steps[step.key] + ' — ' + block } : { to: step.to })}
               aria-current={isActive ? 'step' : undefined}
               className="relative z-10 flex flex-col items-center gap-1.5 rounded-md px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#eb5e28]"
             >
@@ -58,11 +55,11 @@ export default function StepRail({ current }) {
               >
                 {t.shell.steps[step.key]}
               </span>
-            </Link>
+            </Step>
           );
         })}
       </div>
-      {completed[3] && <p className="mt-3 text-center text-xs font-medium" role="status">{completed[4] ? (lang === 'hi' ? 'समीक्षा के लिए भेज दिया गया' : 'Submitted for review') : (lang === 'hi' ? 'अभी भर्तीकर्ताओं को नहीं दिख रहा — समीक्षा के लिए भेजें।' : 'This assessment is not yet visible to recruiters — submit for review to finish.')}</p>}
+      <p className="mt-3 text-center text-xs font-medium" role="status">{candidateJourneyGuide(completed, lang)}</p>
       {TEACHBACK_ENABLED && completed[3] && <div className="mt-3 pt-2 border-t border-current/10 text-right"><Link to="/candidate/teachback" className="lg-pill px-3 py-1 text-xs">{lang === 'hi' ? 'वैकल्पिक TeachBack' : 'Optional TeachBack'} →</Link></div>}
     </nav>
   );

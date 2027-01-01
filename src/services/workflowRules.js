@@ -74,7 +74,7 @@ export function publishReviewBlockMessage(reason, lang = 'en') {
       hi: 'मानव समीक्षक इस भर्ती चरण की आपकी प्रविष्टि पर निर्णय ले चुके हैं। समीक्षा किए गए साक्ष्य को बदला नहीं जा सकता।',
     },
     'already-published': {
-      en: 'This assessment is already published to Blind Review.',
+      en: 'This assessment is already submitted for review.',
       hi: 'यह मूल्यांकन पहले से ब्लाइंड समीक्षा के लिए प्रकाशित है।',
     },
     'publishing': { en: 'Publishing assessment…', hi: 'मूल्यांकन प्रकाशित हो रहा है…' },
@@ -99,7 +99,7 @@ export function candidateStageBlock(session, route, lang = 'en') {
   const [ , tested, , proof] = assessmentJourney(session);
   const hi = lang === 'hi';
   if (route === '/candidate/viva' && !tested) return hi ? 'पहले कोडिंग टेस्ट चलाएँ' : 'Run coding tests first';
-  if (['/candidate/proof-card','/candidate/teachback','/candidate/proof-card#review-submit'].includes(route) && !proof) return hi ? 'पहले कोड समझाएँ' : 'Complete Live Viva first';
+  if (['/candidate/proof-card','/candidate/teachback','/candidate/proof-card#review-submit'].includes(route) && !proof) return hi ? 'पहले कोड समझाएँ' : 'Explain your code first';
   return '';
 }
 

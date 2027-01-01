@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { CheckCircle2, Copy, Check, Fingerprint, QrCode, Send } from 'lucide-react';
 import EvidenceBadge from '../../components/EvidenceBadge';
 import StepRail from '../../components/StepRail';
@@ -13,6 +13,7 @@ import { USE_MOCK_API, TEACHBACK_ENABLED, getTeachback, verifyProofApi } from '.
 
 export default function ProofCard() {
   const { lang, t } = useI18n();
+  const { hash } = useLocation();
   const { liveSession, publishLiveCandidate, scoresLocked, candidates, roundReady, workflowError, retryWorkflow } = useBeyondCampus();
   const [copied, setCopied] = useState(false);
   const [verifyState, setVerifyState] = useState('idle');
@@ -22,6 +23,9 @@ export default function ProofCard() {
   const claims = liveSession.proofClaims;
   const jwsToken = liveSession.proofToken || '';
   const hasProof = Boolean(jwsToken && claims?.submissionId && claims.submissionId === liveSession.testReport?.submissionId && (USE_MOCK_API ? claims.simulated === true : !claims.simulated));
+  useEffect(() => {
+    if (hash === '#review-submit' && hasProof) document.getElementById('review-submit')?.scrollIntoView({ block: 'start' });
+  }, [hash, hasProof]);
   const digestHex = jwsToken.split('.')[2] || '';
   useEffect(() => { setVerifyState('idle'); }, [jwsToken]);
   useEffect(() => {
@@ -63,7 +67,7 @@ export default function ProofCard() {
 
   if (!hasProof) return (
     <div className="mx-auto max-w-[1040px] px-4 py-6">
-      <h1 className="text-2xl font-semibold">Skill Proof Card</h1>
+      <h1 className="text-2xl font-semibold">{t.shell.navItems.proof}</h1>
       <StepRail current="proof" />
       <p className="mt-3 text-sm">{lang === 'hi' ? 'प्रूफ़ कार्ड पाने के लिए कोडिंग टेस्ट और कोड का स्पष्टीकरण पूरा करें।' : 'Complete the coding test and explain your code to receive your Skill Proof Card.'}</p>
       <Link to={liveSession.testReport?.submissionId ? '/candidate/viva' : '/candidate/workspace'} className="lg-pill-primary mt-4 inline-flex px-4 py-2 text-sm">{liveSession.testReport?.submissionId ? (lang === 'hi' ? 'कोड समझाएँ' : 'Explain your code') : (lang === 'hi' ? 'कोडिंग टेस्ट खोलें' : 'Open coding test')}</Link>
