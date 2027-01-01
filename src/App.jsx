@@ -24,6 +24,7 @@ import Workspace from './pages/candidate/Workspace';
 import LiveViva from './pages/candidate/LiveViva';
 import ProofCard from './pages/candidate/ProofCard';
 import TeachBack from './pages/candidate/TeachBack';
+import PracticeLab from './pages/candidate/PracticeLab';
 import Console from './pages/reviewer/Console';
 import Dashboard from './pages/recruiter/Dashboard';
 import Comparison from './pages/recruiter/Comparison';
@@ -209,6 +210,7 @@ function AppLayout() {
               }
             />
             <Route path="/candidate/teachback" element={<ProtectedRoute allowedRoles={['candidate']}><TeachBack /></ProtectedRoute>} />
+            <Route path="/candidate/practice" element={<ProtectedRoute allowedRoles={['candidate']}><PracticeLab /></ProtectedRoute>} />
             <Route
               path="/reviewer/console"
               element={

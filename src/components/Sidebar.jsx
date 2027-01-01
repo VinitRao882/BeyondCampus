@@ -15,6 +15,7 @@ import {
   X,
   UserPlus,
   LogOut,
+  Sparkles,
 } from 'lucide-react';
 import { useI18n } from '../hooks/useI18n';
 import { TEACHBACK_ENABLED } from '../services/api';
@@ -41,6 +42,7 @@ const NAV_GROUPS = [
       { to: '/candidate/viva', labelKey: 'viva', Icon: Mic },
       { to: '/candidate/proof-card', labelKey: 'proof', Icon: ShieldCheck, dot: 'bg-[#eb5e28]' },
       ...(TEACHBACK_ENABLED ? [{ to: '/candidate/teachback', labelKey: 'teachback', Icon: GraduationCap }] : []),
+      { to: '/candidate/practice', labelKey: 'practice', Icon: Sparkles },
     ],
   },
   {
@@ -65,6 +67,9 @@ export default function Sidebar({ open, collapsed = false, onClose, isOnline }) 
   const { pathname } = useLocation();
   const [query, setQuery] = useState('');
   const searchRef = useRef(null);
+  const navLabel = (item) => item.labelKey === 'practice'
+    ? (lang === 'hi' ? 'अभ्यास लैब' : 'Practice Lab')
+    : t.shell.navItems[item.labelKey];
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -91,10 +96,10 @@ export default function Sidebar({ open, collapsed = false, onClose, isOnline }) 
     return allowedGroups
       .map((group) => ({
         ...group,
-        items: group.items.filter((item) => t.shell.navItems[item.labelKey].toLowerCase().includes(q)),
+        items: group.items.filter((item) => navLabel(item).toLowerCase().includes(q)),
       }))
       .filter((group) => group.items.length > 0);
-  }, [query, t, session]);
+  }, [query, t, lang, session]);
 
   const linkClass = ({ isActive }) =>
     `group flex h-8 items-center justify-between gap-2 rounded-full px-3 text-[13px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#eb5e28] ${
@@ -146,16 +151,17 @@ export default function Sidebar({ open, collapsed = false, onClose, isOnline }) 
               <div key={group.id}>
                 <p className="mb-2 px-2.5 text-xs font-medium text-[#6a655e] dark:text-[#928c84]">{t.shell[group.labelKey]}</p>
                 <div className="flex flex-col gap-0.5">
-                  {group.items.map(({ to, labelKey, Icon, end, dot, meta }) => {
+                  {group.items.map((item) => {
+                    const { to, labelKey, Icon, end, dot, meta } = item;
                     const reason = stageBlock(to);
                     if (reason) return <div key={to} aria-disabled="true" className="px-3 py-1.5 text-xs text-[#6a655e] dark:text-[#a7a7a7]">
-                      <div className="flex items-center gap-2"><Icon className="h-4 w-4 shrink-0" aria-hidden="true"/><span>{t.shell.navItems[labelKey]}</span><Lock className="ml-auto h-3 w-3" aria-hidden="true"/></div>
+                      <div className="flex items-center gap-2"><Icon className="h-4 w-4 shrink-0" aria-hidden="true"/><span>{navLabel(item)}</span><Lock className="ml-auto h-3 w-3" aria-hidden="true"/></div>
                       <p className="pl-6 mt-0.5 text-[10px]">{reason}</p>
                     </div>;
                     return <NavLink key={to} to={to} end={end} className={linkClass}>
                       <span className="flex min-w-0 items-center gap-2.5">
                         <Icon className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-                        <span className="truncate">{t.shell.navItems[labelKey]}</span>
+                        <span className="truncate">{navLabel(item)}</span>
                       </span>
                       {meta ? (
                         <span className="font-mono-tabular text-[11px] opacity-75">{meta}</span>
