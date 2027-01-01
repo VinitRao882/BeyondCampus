@@ -99,7 +99,7 @@ export default function Sidebar({ open, collapsed = false, onClose, isOnline }) 
         items: group.items.filter((item) => navLabel(item).toLowerCase().includes(q)),
       }))
       .filter((group) => group.items.length > 0);
-  }, [query, t, session]);
+  }, [query, t, lang, session]);
 
   const linkClass = ({ isActive }) =>
     `group flex h-8 items-center justify-between gap-2 rounded-full px-3 text-[13px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#eb5e28] ${

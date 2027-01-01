@@ -21,6 +21,7 @@ const copy = {
     explanation: 'Why',
     retry: 'Try again',
     next: 'Next exercise',
+    finish: 'Finish practice',
     completed: 'Practice complete',
     completedText: 'You completed all three exercises. This practice is not a measure of hiring readiness.',
     review: 'Review answers',
@@ -45,6 +46,7 @@ const copy = {
     explanation: 'कारण',
     retry: 'फिर कोशिश करें',
     next: 'अगला अभ्यास',
+    finish: 'अभ्यास पूरा करें',
     completed: 'अभ्यास पूरा',
     completedText: 'आपने तीनों अभ्यास पूरे किए। यह अभ्यास नौकरी के लिए आपकी तैयारी का माप नहीं है।',
     review: 'उत्तर देखें',
@@ -200,6 +202,11 @@ export default function PracticeLab() {
                 </p>
                 <p className="mt-2 text-xs font-semibold text-[#403d39] dark:text-[#ccc5b9]">{text.explanation}</p>
                 <p className="mt-1 text-sm leading-6 text-[#403d39] dark:text-[#ccc5b9]">{localized(question.explanation)}</p>
+                {!state.feedback && (
+                  <p className="mt-2 text-sm leading-6 text-[#403d39] dark:text-[#ccc5b9]">
+                    {text.correctAnswer}: {localized(question.choices.find((choice) => choice.id === question.correctChoiceId).label)}
+                  </p>
+                )}
               </div>
             )}
 
@@ -213,7 +220,7 @@ export default function PracticeLab() {
                 >
                   {text.submit}
                 </button>
-                {!state.selectedChoiceId && <p className="mt-2 text-xs text-[#6a655e] dark:text-[#b6b2ad"]">{text.chooseAnswer}</p>}
+                {!state.selectedChoiceId && <p className="mt-2 text-xs text-[#6a655e] dark:text-[#b6b2ad]">{text.chooseAnswer}</p>}
               </div>
             ) : (
               <div className="mt-5">
@@ -223,7 +230,7 @@ export default function PracticeLab() {
                     onClick={() => dispatch({ type: 'next' })}
                     className="lg-pill-primary inline-flex min-h-10 items-center justify-center px-4 py-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#575757]"
                   >
-                    {state.index === PRACTICE_QUESTIONS.length - 1 ? text.completed : text.next}
+                    {state.index === PRACTICE_QUESTIONS.length - 1 ? text.finish : text.next}
                   </button>
                 ) : (
                   <button
