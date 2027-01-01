@@ -25,3 +25,10 @@ test('job clients use online no-store requests without offline/mock application 
   assert.equal((code.match(/cache: 'no-store'/g)||[]).length,7);
   assert.doesNotMatch(code,/localStorage|idb-keyval|USE_MOCK_API/);
 });
+
+test('paused admissions hide posting while existing recruiter closure remains reachable', () => {
+  const code = readFileSync(new URL('../src/components/RecruiterJobs.jsx',import.meta.url),'utf8');
+  assert.match(code,/data\?\.admissionsEnabled \? <form/);
+  assert.match(code,/New job postings and applications are paused/);
+  assert.match(code,/job\.status==='open' && <button[^>]*onClick=\{\(\)=>close\(job\)\}/);
+});

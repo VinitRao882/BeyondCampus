@@ -67,6 +67,51 @@ def task_owner(task):
     return (task.get("recruiterInfo") or {}).get("recruiterUserId")
 
 
+def has_task_submission(store, task_id, conn=None):
+    """Look for persisted attempts predating the round reservation guard."""
+    if store.backend_name == "supabase":
+        try:
+            return bool(store.client.table("submissions").select("id").eq("task_id", task_id).limit(1).execute().data)
+        except APIError as exc:
+            raise HTTPException(503, "Assessment storage is unavailable") from exc
+    if conn is not None:
+        return bool(conn.execute("select 1 from submissions where json_extract(payload,'$.taskId')=? limit 1", (task_id,)).fetchone())
+    with store._connect() as connection:
+        return has_task_submission(store, task_id, connection)
+
+
+def has_linked_jobs(store, owner=None, job_id=None):
+    """Disabled deployments without jobs must not touch the uninstalled tables."""
+    for task in store.list_tasks():
+        if owner is not None and task_owner(task) != owner:
+            continue
+        if task["id"] == rounds.LEGACY:
+            continue
+        marker = rounds.read_round(store, task["id"])[1].get("jobId")
+        if marker and (job_id is None or marker == job_id):
+            return True
+    return False
+
+
+def reserve_attempt(store, task, key):
+    """Reserve the owned assessment before invoking the evaluator, including with admissions disabled."""
+    if not task_owner(task) or task["id"] == rounds.LEGACY:
+        return
+    task_id = task["id"]
+    def check_and_mark(state):
+        require_application(store, task_id, key, state, message="Apply to this job before starting its assessment")
+        state["hasAssessmentAttempt"] = True
+
+    # A prior reservation is monotonic: no job can be attached after it.
+    state = rounds.read_round(store, task_id)[1]
+    if state.get("hasAssessmentAttempt") or state.get("jobId"):
+        require_application(store, task_id, key, state, message="Apply to this job before starting its assessment")
+        return
+    # The same versioned row is locked/bumped by job creation, so CAS retries
+    # observe the job marker before assessment work begins.
+    rounds.mutate_round(store, task_id, check_and_mark)
+
+
 def public_job(store, job):
     task = store.get_task(job["task_id"])
     info = (task or {}).get("recruiterInfo") or {}
@@ -103,8 +148,8 @@ def create(store, user, payload):
             # based on a snapshot from before the job was attached.
             versioned = conn.execute("select version,payload from recruitment_rounds where id=?", (payload.taskId,)).fetchone()
             state = json.loads(versioned["payload"]) if versioned else rounds.empty_round(store)
-            if state["scoresLocked"] or state["entries"] or state.get("jobId"):
-                raise HTTPException(409, "Use a fresh assessment with no published candidates")
+            if state["scoresLocked"] or state["entries"] or state.get("jobId") or state.get("hasAssessmentAttempt") or has_task_submission(store, payload.taskId, conn):
+                raise HTTPException(409, "Use a fresh assessment with no prior attempts or published candidates")
             state["jobId"] = row["id"]
             conn.execute("insert into jobs(id,task_id,recruiter_id,title,description,status,created_at) values (:id,:task_id,:recruiter_id,:title,:description,:status,:created_at)", row)
             if versioned:
@@ -156,10 +201,10 @@ def linked_job(store, task_id, state):
     return job
 
 
-def require_application(store, task_id, key, state):
+def require_application(store, task_id, key, state, message="Apply to this job before publishing its assessment"):
     job = linked_job(store, task_id, state)
     if job and not _table_rows(store, "applications", job_id=job["id"], candidate_key=key):
-        raise HTTPException(409, "Apply to this job before publishing its assessment")
+        raise HTTPException(409, message)
 
 
 def require_closed_for_lock(store, task_id, state):
@@ -199,14 +244,20 @@ def register_jobs(app, cfg, store, candidate_id):
         if not cfg.jobs_enabled:
             raise HTTPException(404, "Job pipeline is not enabled")
 
+    def existing_access(owner=None, job_id=None):
+        if not cfg.jobs_enabled and not has_linked_jobs(store, owner, job_id):
+            raise HTTPException(404, "Job not found")
+
     @app.get("/api/v1/jobs")
     def discover(user: AuthUser = Depends(require_roles("candidate"))):
-        enabled()
+        existing_access()
+        if not cfg.jobs_enabled:
+            return []
         return [public_job(store, j) for j in _table_rows(store, "jobs", status="open")]
 
     @app.get("/api/v1/candidate/applications")
     def mine(user: AuthUser = Depends(require_roles("candidate"))):
-        enabled()
+        existing_access()
         result = []
         for application in _table_rows(store, "applications", candidate_key=candidate_id(user)):
             job = by_id(store, application["job_id"])
@@ -216,24 +267,32 @@ def register_jobs(app, cfg, store, candidate_id):
 
     @app.post("/api/v1/jobs/{job_id}/apply")
     def submit(job_id: str, user: AuthUser = Depends(require_roles("candidate"))):
-        enabled()
+        existing_access(job_id=job_id)
         job = by_id(store, job_id)
-        application = apply(store, job, candidate_id(user))
+        key = candidate_id(user)
+        if cfg.jobs_enabled:
+            application = apply(store, job, key)
+        else:
+            # A retry is a read, not a new admission. Preserve idempotence.
+            admitted = _table_rows(store, "applications", job_id=job_id, candidate_key=key)
+            if not admitted:
+                raise HTTPException(404, "Job applications are paused")
+            application = admitted[0]
         state = rounds.read_round(store, job["task_id"])[1]
         return {"job": public_job(store, job), **application_projection(job, application, state, cfg.proof_signing_secret)}
 
     @app.get("/api/v1/recruiter/jobs")
     def recruiter_jobs(user: AuthUser = Depends(require_roles("recruiter"))):
-        enabled()
+        existing_access(owner=user.id)
         jobs = _table_rows(store, "jobs", recruiter_id=user.id)
         used = {job["task_id"] for job in jobs}
         tasks = []
-        for task in store.list_tasks():
+        for task in store.list_tasks() if cfg.jobs_enabled else []:
             if task_owner(task) == user.id and task["id"] not in used and task["id"] != rounds.LEGACY:
                 state = rounds.read_round(store, task["id"])[1]
-                if not state["scoresLocked"] and not state["entries"] and not state.get("jobId"):
+                if not state["scoresLocked"] and not state["entries"] and not state.get("jobId") and not state.get("hasAssessmentAttempt") and not has_task_submission(store, task["id"]):
                     tasks.append({"id": task["id"], "title": task["title"]})
-        return {"jobs": [public_job(store, j) for j in jobs], "eligibleTasks": tasks}
+        return {"jobs": [public_job(store, j) for j in jobs], "eligibleTasks": tasks, "admissionsEnabled": cfg.jobs_enabled}
 
     @app.post("/api/v1/recruiter/jobs", status_code=201)
     def post(payload: JobCreate, user: AuthUser = Depends(require_roles("recruiter"))):
@@ -242,12 +301,12 @@ def register_jobs(app, cfg, store, candidate_id):
 
     @app.post("/api/v1/recruiter/jobs/{job_id}/close")
     def stop(job_id: str, user: AuthUser = Depends(require_roles("recruiter"))):
-        enabled()
+        existing_access(owner=user.id, job_id=job_id)
         return public_job(store, close(store, owned_job(store, job_id, user)))
 
     @app.get("/api/v1/recruiter/jobs/{job_id}/pipeline")
     def pipeline(job_id: str, user: AuthUser = Depends(require_roles("recruiter"))):
-        enabled()
+        existing_access(owner=user.id, job_id=job_id)
         job = owned_job(store, job_id, user)
         state = rounds.read_round(store, job["task_id"])[1]
         return {"job": public_job(store, job), "scoresLocked": state["scoresLocked"],

@@ -47,7 +47,7 @@ export default function RecruiterJobs() {
 
   async function submit(event) {
     event.preventDefault();
-    if (busy || !taskId || !ctrl.current) return;
+    if (busy || !data?.admissionsEnabled || !taskId || !ctrl.current) return;
     const signal = ctrl.current.signal;
     setBusy(true); setError('');
     try {
@@ -76,7 +76,7 @@ export default function RecruiterJobs() {
       <button type="button" disabled={busy} className="lg-pill px-3 py-2 text-xs" onClick={()=>setRefresh(n=>n+1)}>{tr('Refresh jobs','नौकरियाँ अपडेट करें')}</button>
     </div>
     <div className="grid gap-4 lg:grid-cols-2 mt-4">
-      <form onSubmit={submit} className="lg-well rounded-xl p-4 flex flex-col gap-2">
+      {data?.admissionsEnabled ? <form onSubmit={submit} className="lg-well rounded-xl p-4 flex flex-col gap-2">
         <h3 className="font-semibold text-sm">{tr('Post a job','नौकरी पोस्ट करें')}</h3>
         <label className="text-xs" htmlFor="job-assessment">{tr('Fresh assessment you own','आपका नया मूल्यांकन')}</label>
         <select id="job-assessment" value={taskId} onChange={e=>setTaskId(e.target.value)} disabled={busy || !data?.eligibleTasks.length} className="lg-input rounded-lg p-2 text-sm">
@@ -89,13 +89,13 @@ export default function RecruiterJobs() {
         <label className="text-xs" htmlFor="job-description">{tr('Description and requirements','विवरण और आवश्यकताएँ')}</label>
         <textarea id="job-description" value={description} onChange={e=>setDescription(e.target.value)} minLength={10} maxLength={2000} required rows={3} className="lg-input rounded-lg p-2 text-sm"/>
         <button type="submit" disabled={busy || !taskId || title.trim().length<3 || description.trim().length<10} className="lg-pill-primary px-4 py-2 text-xs disabled:opacity-50">{tr('Publish job','नौकरी प्रकाशित करें')}</button>
-      </form>
+      </form> : <div className="lg-well rounded-xl p-4 text-sm" role="status">{tr('New job postings and applications are paused. You can still manage existing jobs and close applications.','नई नौकरियाँ और आवेदन रोक दिए गए हैं। आप मौजूदा नौकरियाँ प्रबंधित और आवेदन बंद कर सकते हैं।')}</div>}
       <div className="lg-well rounded-xl p-4 flex flex-col gap-3 min-w-0">
         <h3 className="font-semibold text-sm">{tr('Your jobs','आपकी नौकरियाँ')}</h3>
         {!data?.jobs.length && <p className="text-sm opacity-75">{tr('No jobs posted yet.','अभी कोई नौकरी प्रकाशित नहीं है।')}</p>}
         {Boolean(data?.jobs.length) && <label className="flex flex-col gap-1 text-xs">{tr('Select job','नौकरी चुनें')}<select value={selected} disabled={busy} onChange={e=>setSelected(e.target.value)} className="lg-input rounded-lg p-2 text-sm">{data.jobs.map(j=><option className="text-black" key={j.id} value={j.id}>{j.title}</option>)}</select></label>}
         {job && <>
-          <div className="flex flex-wrap gap-2 items-center justify-between"><strong className="text-sm break-words">{job.title}</strong><span className="lg-pill px-2 py-1 text-xs">{job.status==='open'?tr('Applications open','आवेदन खुले'):tr('Applications closed','आवेदन बंद')}</span></div>
+          <div className="flex flex-wrap gap-2 items-center justify-between"><strong className="text-sm break-words">{job.title}</strong><span className="lg-pill px-2 py-1 text-xs">{job.status==='open'?(data?.admissionsEnabled?tr('Applications open','आवेदन खुले'):tr('Applications paused','आवेदन रुके')):tr('Applications closed','आवेदन बंद')}</span></div>
           <p className="text-xs opacity-75">{tr('Close applications before locking scores. Existing applicants can finish before the review round locks.','स्कोर लॉक करने से पहले आवेदन बंद करें। मौजूदा आवेदक लॉक होने से पहले मूल्यांकन पूरा कर सकते हैं।')}</p>
           {job.status==='open' && <button type="button" disabled={busy} onClick={()=>close(job)} className="lg-pill px-3 py-2 text-xs">{tr('Close applications','आवेदन बंद करें')}</button>}
           <div className="flex flex-wrap gap-2">

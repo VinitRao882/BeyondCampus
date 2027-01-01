@@ -355,6 +355,7 @@ def create_app(
         task = active_store.get_task(payload.taskId)
         if not task:
             raise HTTPException(status_code=404, detail="Task not found")
+        jobs.reserve_attempt(active_store, task, candidate_id(user))
         spec = get_twist_spec(payload.taskId)
         try:
             results = evaluate_twist(
@@ -477,6 +478,7 @@ def create_app(
         task = active_store.get_task(payload.taskId)
         if not task:
             raise HTTPException(status_code=404, detail="Task not found")
+        jobs.reserve_attempt(active_store, task, candidate_id(user))
         try:
             if task.get("hiddenCases"):
                 if len(payload.code) > 16000:
@@ -817,7 +819,7 @@ def create_app(
         if user_id == _user.id:
             raise HTTPException(status_code=403, detail="You cannot change your own role")
         derived_cid = "BC-" + sha256(user_id.encode()).hexdigest()[:24].upper()
-        if active_store.has_candidate_activity(derived_cid) or (cfg.jobs_enabled and jobs.has_candidate_application(active_store, derived_cid)):
+        if active_store.has_candidate_activity(derived_cid) or ((cfg.jobs_enabled or jobs.has_linked_jobs(active_store)) and jobs.has_candidate_application(active_store, derived_cid)):
             raise HTTPException(
                 status_code=403,
                 detail="Accounts with candidate assessment or application activity cannot be promoted to Recruiter or Admin",

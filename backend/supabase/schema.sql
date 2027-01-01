@@ -223,6 +223,7 @@ create table if not exists public.applications (
   created_at timestamptz not null default now(),
   primary key (job_id, candidate_key)
 );
+create index if not exists submissions_task_id_idx on public.submissions(task_id);
 create index if not exists jobs_recruiter_idx on public.jobs(recruiter_id);
 create index if not exists jobs_status_idx on public.jobs(status);
 create index if not exists applications_candidate_idx on public.applications(candidate_key);
@@ -250,7 +251,9 @@ begin
   select r.payload into state from public.recruitment_rounds r
     where r.id = job->>'task_id' for update;
   if coalesce((state->>'scoresLocked')::boolean,false)
-     or coalesce(state->'entries','{}'::jsonb) <> '{}'::jsonb or state ? 'jobId' then
+     or coalesce(state->'entries','{}'::jsonb) <> '{}'::jsonb or state ? 'jobId'
+     or coalesce((state->>'hasAssessmentAttempt')::boolean,false)
+     or exists (select 1 from public.submissions s where s.task_id = job->>'task_id') then
     raise exception 'Fresh assessment required';
   end if;
   update public.recruitment_rounds set version = version+1,
