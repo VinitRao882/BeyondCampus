@@ -7,6 +7,7 @@ import {
   Users,
   Lock,
   ShieldCheck,
+  Eye,
   EyeOff,
   CheckCircle2,
   Loader2,
@@ -70,6 +71,7 @@ export default function Auth({ defaultMode = 'signup' }) {
 
   const switchMode = (nextMode) => {
     setForgotView(false);
+    setShowPassword(false);
     if (nextMode === mode) return;
     setMode(nextMode);
     if (nextMode === 'signup' && role !== 'candidate') {
@@ -89,6 +91,7 @@ export default function Auth({ defaultMode = 'signup' }) {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [college, setCollege] = useState('');
   const [organization, setOrganization] = useState('');
   const [specialty, setSpecialty] = useState(SPECIALTIES[0]);
@@ -491,7 +494,43 @@ export default function Auth({ defaultMode = 'signup' }) {
                     </button>
                   )}
                 </div>
-                <input id="auth-password" name="password" type="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} placeholder={a.passwordPlaceholder} className={inputClass} />
+                <div className="relative mt-1.5">
+                  <input
+                    id="auth-password"
+                    name="password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                    required
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder={a.passwordPlaceholder}
+                    className={`${inputClass.replace('mt-1.5 ', '')} pr-10`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-pressed={showPassword}
+                    aria-controls="auth-password"
+                    aria-label={
+                      showPassword
+                        ? lang === 'hi' ? 'पासवर्ड छिपाएँ' : 'Hide password'
+                        : lang === 'hi' ? 'पासवर्ड दिखाएँ' : 'Show password'
+                    }
+                    title={
+                      showPassword
+                        ? lang === 'hi' ? 'पासवर्ड छिपाएँ' : 'Hide password'
+                        : lang === 'hi' ? 'पासवर्ड दिखाएँ' : 'Show password'
+                    }
+                    className="absolute inset-y-0 right-1 inline-flex w-8 items-center justify-center rounded-md text-[#6a655e] transition-colors hover:text-[#252422] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#eb5e28] dark:text-[#928c84] dark:hover:text-[#fffcf2]"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
+                    ) : (
+                      <Eye className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
               </div>
             </div>
 
