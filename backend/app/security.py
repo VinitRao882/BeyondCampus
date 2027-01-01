@@ -9,11 +9,11 @@ from typing import Any
 _EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 _PHONE_RE = re.compile(r"(?<!\d)(?:\+91[\s-]?)?[6-9](?:[\s-]?\d){9}(?!\d)")
 _INTERNATIONAL_PHONE_RE = re.compile(
-    r"(?<![\w])\+\d{1,3}[ -]\(?\d{1,4}\)?(?:[ -]\d{1,4}){2,4}(?![\w])"
+    r"(?<![\w])(?:\+\d{8,15}(?!\d)|\+\d{1,3}[ -]\(?\d{1,4}\)?(?:[ -]\d{1,4}){2,4}(?![\w]))"
 )
 _SCHEMELESS_PROFILE_URL_RE = re.compile(
     r"(?<![\w@])(?:www\.)?(?:"
-    r"github\.com/[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?(?![\w/-])"
+    r"github\.com/[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?/?(?![\w/-])"
     r"|linkedin\.com/in/[A-Za-z0-9][A-Za-z0-9_-]*(?:/[^\s<>.,!?;:)]*)?"
     r")(?:[?#][^\s<>.,!?;:)]*)?",
     re.IGNORECASE,

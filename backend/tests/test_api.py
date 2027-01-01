@@ -70,7 +70,7 @@ def test_viva_redaction_and_jws_verification(tmp_path: Path):
             "totalCount": 5,
             "answers": {
                 "vq-1": "At IIT Bombay I use HTTPException 404 instead of KeyError 500.",
-                "vq-2": "Filter status == paid and return 0.0; github.com/ravik99, linkedin.com/in/ravik99, +1 415 555 0132; email test@example.com.",
+                "vq-2": "Filter status == paid and return 0.0; github.com/ravik99/, linkedin.com/in/ravik99, +1 415 555 0132, +14155550132; email test@example.com.",
             },
         },
     )
@@ -82,7 +82,9 @@ def test_viva_redaction_and_jws_verification(tmp_path: Path):
     assert "[REDACTED-PHONE]" in body["redactedAnswers"]["vq-2"]
     assert "github.com" not in body["redactedAnswers"]["vq-2"]
     assert "linkedin.com" not in body["redactedAnswers"]["vq-2"]
+    assert "ravik99/" not in body["redactedAnswers"]["vq-2"]
     assert "+1 415 555 0132" not in body["redactedAnswers"]["vq-2"]
+    assert "+14155550132" not in body["redactedAnswers"]["vq-2"]
     assert "status == paid" in body["redactedAnswers"]["vq-2"]
     assert "0.0" in body["redactedAnswers"]["vq-2"]
     assert body["rubricScore"] >= 90
@@ -104,6 +106,7 @@ def test_viva_redaction_and_jws_verification(tmp_path: Path):
     assert "[REDACTED-PHONE]" in transcript
     assert "github.com" not in transcript and "linkedin.com" not in transcript
     assert "+1 415 555 0132" not in transcript
+    assert "+14155550132" not in transcript
     assert "status == paid" in transcript and "0.0" in transcript
     assert client.post("/api/v1/proof/verify", json={"token": body["token"]}).json()["valid"] is True
 
@@ -501,12 +504,14 @@ def test_redact_pii_matches_formatted_international_phone_without_masking_techni
     from app.security import redact_pii
 
     result = redact_pii(
-        "Contact +1 415 555 0132 or +44 (20) 7946-0958; use x + 1, HTTP 404, "
+        "Contact +1 415 555 0132, +14155550132, or +442079460958; use +44 (20) 7946-0958; x + 1, HTTP 404, "
         "version 1.2.3, 192.0.2.1, and 4155550132."
     )
 
-    assert result.count("[REDACTED-PHONE]") == 2
+    assert result.count("[REDACTED-PHONE]") == 4
     assert "+1 415 555 0132" not in result
+    assert "+14155550132" not in result
+    assert "+442079460958" not in result
     assert "+44 (20) 7946-0958" not in result
     assert "x + 1" in result
     assert "HTTP 404" in result
@@ -519,7 +524,7 @@ def test_redact_pii_only_matches_scheme_less_profile_urls_and_preserves_punctuat
     from app.security import redact_pii
 
     result = redact_pii(
-        "Profiles: github.com/ravik99, www.linkedin.com/in/ravik99. "
+        "Profiles: github.com/ravik99/, www.linkedin.com/in/ravik99. "
         "Keep github.com/acme/repo, github.com, and github.com alone."
     )
 
