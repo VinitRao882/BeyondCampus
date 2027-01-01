@@ -49,7 +49,7 @@ from .security import create_proof_token, redact_pii, verify_proof_token, person
 from .seed import VIVA_QUESTIONS
 from .teachback import register_teachback, digest
 from .store import LocalSqliteStore, SupabaseStore, create_store
-from . import rounds
+from . import rounds, jobs
 
 
 def _utc_now() -> str:
@@ -136,6 +136,7 @@ def create_app(
         bucket.append(now)
 
     register_teachback(app, cfg, active_store, owned_submission, _enforce_rate_limit)
+    jobs.register_jobs(app, cfg, active_store, candidate_id)
 
     @app.get("/api/v1/health", response_model=HealthOut)
     def health() -> HealthOut:
@@ -679,11 +680,12 @@ def create_app(
                 candidate["reviewerDecision"]["teachbackScore"] = teachback["score"]
         if report["taskId"] == rounds.LEGACY:
             raise HTTPException(409, "Reserved assessment identifier")
-        if roundId or cfg.production:
+        if roundId or cfg.production or rounds.read_round(active_store, report["taskId"])[1].get("jobId"):
             if roundId and roundId != report["taskId"]:
                 raise HTTPException(409, "Assessment does not match review round")
             rounds.require_round(active_store, report["taskId"], user)
-            return rounds.publish(active_store, report["taskId"], candidate, cfg.proof_signing_secret)
+            return rounds.publish(active_store, report["taskId"], candidate, cfg.proof_signing_secret,
+                                  validate=lambda state: jobs.require_application(active_store, report["taskId"], candidate_id(user), state))
         try:
             return {**active_store.upsert_live_candidate(candidate), "identity": None}
         except ValueError as exc:
@@ -734,7 +736,10 @@ def create_app(
     ):
         if roundId and roundId != rounds.LEGACY:
             rounds.require_score_manager(rounds.require_round(active_store, roundId, _user), _user)
-            return change_round(roundId, _user, rounds.lock)
+            def lock_job_round(state):
+                jobs.require_closed_for_lock(active_store, roundId, state)
+                rounds.lock(state)
+            return change_round(roundId, _user, lock_job_round)
         if _user.role != "recruiter":
             raise HTTPException(403, "Historical demo controls require recruiter access")
         if cfg.production:
@@ -812,10 +817,10 @@ def create_app(
         if user_id == _user.id:
             raise HTTPException(status_code=403, detail="You cannot change your own role")
         derived_cid = "BC-" + sha256(user_id.encode()).hexdigest()[:24].upper()
-        if active_store.has_candidate_activity(derived_cid):
+        if active_store.has_candidate_activity(derived_cid) or (cfg.jobs_enabled and jobs.has_candidate_application(active_store, derived_cid)):
             raise HTTPException(
                 status_code=403,
-                detail="Accounts with candidate assessment activity cannot be promoted to Recruiter or Admin",
+                detail="Accounts with candidate assessment or application activity cannot be promoted to Recruiter or Admin",
             )
         if not hasattr(active_store, "set_user_role"):
             raise HTTPException(status_code=501, detail="User role provisioning requires Supabase store")

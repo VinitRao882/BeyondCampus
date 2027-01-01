@@ -105,10 +105,12 @@ def rank(state):
 def alias(secret, task_id, base_id):
     return "BC-" + hmac.new(secret.encode(), (task_id + ":" + base_id).encode(), hashlib.sha256).hexdigest()[:24].upper()
 
-def publish(store, task_id, candidate, secret):
+def publish(store, task_id, candidate, secret, validate=None):
     base_id = candidate["id"]
     def change(state):
         require_open(state)
+        if validate:
+            validate(state)
         existing = state["entries"].get(base_id)
         if existing and existing["reviewerDecision"].get("humanReviewed"):
             raise HTTPException(409, "A human reviewer has already decided this assessment")

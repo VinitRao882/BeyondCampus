@@ -88,6 +88,7 @@ class LocalSqliteStore:
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.db_path)
         conn.row_factory = sqlite3.Row
+        conn.execute("pragma foreign_keys=on")
         return conn
 
     def _init_schema(self) -> None:
@@ -100,6 +101,18 @@ class LocalSqliteStore:
                     payload text not null,
                     created_at text not null
                 );
+                create table if not exists jobs (
+                    id text primary key, task_id text not null unique references tasks(id),
+                    recruiter_id text not null, title text not null, description text not null,
+                    status text not null check(status in ('open','closed')), created_at text not null
+                );
+                create table if not exists applications (
+                    job_id text not null references jobs(id), candidate_key text not null,
+                    created_at text not null, primary key(job_id,candidate_key)
+                );
+                create index if not exists applications_candidate_idx on applications(candidate_key);
+                create index if not exists jobs_recruiter_idx on jobs(recruiter_id);
+                create index if not exists jobs_status_idx on jobs(status);
                 create table if not exists candidates_blind (
                     id text primary key,
                     payload text not null
