@@ -70,7 +70,7 @@ def test_viva_redaction_and_jws_verification(tmp_path: Path):
             "totalCount": 5,
             "answers": {
                 "vq-1": "At IIT Bombay I use HTTPException 404 instead of KeyError 500.",
-                "vq-2": "Filter status == paid and return 0.0 when empty; email test@example.com.",
+                "vq-2": "Filter status == paid and return 0.0; github.com/ravik99, linkedin.com/in/ravik99, +1 415 555 0132; email test@example.com.",
             },
         },
     )
@@ -78,6 +78,13 @@ def test_viva_redaction_and_jws_verification(tmp_path: Path):
     body = viva.json()
     assert "[REDACTED-INSTITUTION]" in body["redactedAnswers"]["vq-1"]
     assert "[REDACTED-EMAIL]" in body["redactedAnswers"]["vq-2"]
+    assert body["redactedAnswers"]["vq-2"].count("[REDACTED-LINK]") == 2
+    assert "[REDACTED-PHONE]" in body["redactedAnswers"]["vq-2"]
+    assert "github.com" not in body["redactedAnswers"]["vq-2"]
+    assert "linkedin.com" not in body["redactedAnswers"]["vq-2"]
+    assert "+1 415 555 0132" not in body["redactedAnswers"]["vq-2"]
+    assert "status == paid" in body["redactedAnswers"]["vq-2"]
+    assert "0.0" in body["redactedAnswers"]["vq-2"]
     assert body["rubricScore"] >= 90
 
     verify_ok = client.post("/api/v1/proof/verify", json={"token": body["token"]})
@@ -475,6 +482,18 @@ def test_production_guard_and_registered_identifier_redaction(tmp_path):
         raise AssertionError("Production accepted missing provider configuration")
     result = redact_pii("Priya Sharma, +91 98765 43210, https://github.com/example", ["Priya Sharma"])
     assert "Priya Sharma" not in result and "98765" not in result and "github.com" not in result
+
+
+def test_redact_pii_matches_formatted_international_phone_without_masking_technical_numbers():
+    from app.security import redact_pii
+
+    result = redact_pii("Contact +1 415 555 0132 or +44 (20) 7946-0958; use x + 1 and HTTP 404.")
+
+    assert result.count("[REDACTED-PHONE]") == 2
+    assert "+1 415 555 0132" not in result
+    assert "+44 (20) 7946-0958" not in result
+    assert "x + 1" in result
+    assert "HTTP 404" in result
 
 
 def test_builtin_judge0_does_not_trust_pass_flags(tmp_path):
