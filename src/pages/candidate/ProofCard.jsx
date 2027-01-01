@@ -8,6 +8,7 @@ import BrandLogo from '../../components/BrandLogo';
 import { useI18n } from '../../hooks/useI18n';
 import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
 import { verifySkillProofToken } from '../../services/proof';
+import { formatCompactId } from '../../services/profileStorage';
 import { publishReviewBlockReason, publishReviewBlockMessage, isPublishedAssessment } from '../../services/workflowRules';
 import { USE_MOCK_API, TEACHBACK_ENABLED, getTeachback, verifyProofApi } from '../../services/api';
 
@@ -145,9 +146,22 @@ export default function ProofCard() {
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-4">
               <ScoreRing score={rubricScore} max={100} size={68} strokeWidth={5} tone="emerald" />
-              <div>
+              <div className="min-w-0">
                 <p className="text-[11px] text-[#575757] dark:text-[#7a7a7a]">{t.proof.anonymousId}</p>
-                <p className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#e4e4e4]">{candidateId}</p>
+                <div className="flex items-center gap-2">
+                  <p title={candidateId} className="font-mono-tabular truncate text-xl font-semibold tracking-[-0.02em] text-[#000000] sm:text-2xl dark:text-[#e4e4e4]">{formatCompactId(candidateId)}</p>
+                  {candidateId && candidateId.length > 13 && (
+                    <button
+                      type="button"
+                      onClick={() => navigator.clipboard?.writeText(candidateId)}
+                      title={lang === 'hi' ? 'पूरी आईडी कॉपी करें' : 'Copy full ID'}
+                      aria-label={lang === 'hi' ? 'पूरी आईडी कॉपी करें' : 'Copy full ID'}
+                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#d6d0c6] bg-[#f5f3f1] text-[#6a655e] hover:border-[#eb5e28] hover:text-[#eb5e28] dark:border-[#403d39] dark:bg-[#252422] dark:text-[#928c84]"
+                    >
+                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
                 <p className="text-xs text-[#464646] dark:text-[#8f8f8f]">{claims.taskId === 'task-fastapi-001' ? t.proof.roleSubtitle : claims.taskId}</p>
               </div>
             </div>

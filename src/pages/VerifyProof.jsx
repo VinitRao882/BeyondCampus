@@ -5,6 +5,7 @@ import EvidenceBadge from '../components/EvidenceBadge';
 import { USE_MOCK_API, verifyProofApi, verifyTeachback } from '../services/api';
 import { isCredentialTokenShape, verifySkillProofToken } from '../services/proof';
 import { isTeachbackToken } from '../services/teachbackDraft';
+import { formatCompactId } from '../services/profileStorage';
 import { useI18n } from '../hooks/useI18n';
 
 export default function VerifyProof() {
@@ -117,7 +118,7 @@ export default function VerifyProof() {
 
         {claims?.kind === 'teachback-v1' && <div className="lg-well rounded-xl mt-5 p-4 space-y-2 text-sm">
           <strong>{tr('Server verified linked TeachBack credential','सर्वर ने TeachBack लिंक सत्यापित किया')}</strong>
-          <p>{tr('Anonymous ID','गुमनाम आईडी')}: {claims.sub} · {claims.teachbackScore}/100</p>
+          <p title={claims.sub}>{tr('Anonymous ID','गुमनाम आईडी')}: <span className="font-mono-tabular">{formatCompactId(claims.sub)}</span> · {claims.teachbackScore}/100</p>
           <p>{claims.environment} · Gemini · {tr('Supplementary only; original 70:30 score unchanged.','केवल पूरक; मूल 70:30 स्कोर नहीं बदलता।')}</p>
           <p className="break-all text-xs">Skill Proof SHA-256: {claims.baseDigest}</p>
         </div>}
@@ -133,7 +134,7 @@ export default function VerifyProof() {
             <dl className="mt-4 grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
               <div className="lg-well rounded-lg p-3">
                 <dt className="text-[11px] text-[#575757] dark:text-[#7a7a7a]">{tr('Anonymous ID', 'गुमनाम आईडी')}</dt>
-                <dd className="font-mono-tabular mt-1 font-semibold text-[#000000] dark:text-[#e4e4e4]">{claims.sub}</dd>
+                <dd title={claims.sub} className="font-mono-tabular mt-1 truncate font-semibold text-[#000000] dark:text-[#e4e4e4]">{formatCompactId(claims.sub)}</dd>
               </div>
               <div className="lg-well rounded-lg p-3">
                 <dt className="text-[11px] text-[#575757] dark:text-[#7a7a7a]">{tr('Rubric Score', 'रूब्रिक स्कोर')}</dt>

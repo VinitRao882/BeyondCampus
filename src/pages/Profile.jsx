@@ -671,7 +671,7 @@ export default function Profile() {
             <div className="mt-2 flex items-center gap-2">
               <p
                 title={item.rawValue || undefined}
-                className="font-display tabular-nums min-w-0 truncate text-xl font-semibold tracking-[-0.02em] text-[#252422] sm:text-2xl dark:text-[#fffcf2]"
+                className="font-mono-tabular min-w-0 truncate text-lg font-semibold tracking-[-0.02em] text-[#252422] sm:text-xl dark:text-[#fffcf2]"
               >
                 {item.value}
               </p>
@@ -1423,9 +1423,20 @@ export default function Profile() {
                 <span className="font-medium text-[#252422] dark:text-[#fffcf2]">{roleLabel}</span>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[#6a655e] dark:text-[#928c84]">{t.profile.accountId}</span>
-                <span className="font-mono-tabular font-medium text-[#252422] dark:text-[#fffcf2]">
-                  {session.id}
+                <span className="shrink-0 text-[#6a655e] dark:text-[#928c84]">{t.profile.accountId}</span>
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span title={session.id} className="font-mono-tabular truncate font-medium text-[#252422] dark:text-[#fffcf2]">
+                    {formatCompactId(session.id)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyId(session.id)}
+                    aria-label={lang === 'hi' ? 'पूरी आईडी कॉपी करें' : 'Copy full ID'}
+                    title={lang === 'hi' ? 'पूरी आईडी कॉपी करें' : 'Copy full ID'}
+                    className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#d6d0c6] bg-[#fffefc] text-[#6a655e] hover:border-[#eb5e28] hover:text-[#eb5e28] dark:border-[#403d39] dark:bg-[#252422] dark:text-[#928c84]"
+                  >
+                    {copiedId ? <Check className="h-3 w-3 text-[#16a34a]" aria-hidden="true" /> : <Copy className="h-3 w-3" aria-hidden="true" />}
+                  </button>
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">

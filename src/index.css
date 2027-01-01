@@ -803,3 +803,46 @@ html.dark .bc-field-input:is(:user-invalid, .user-invalid-fallback) {
     animation: none !important;
   }
 }
+
+/* ============================================================
+   Shimmer Skeleton Loading Blocks
+   ============================================================ */
+
+@keyframes bc-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.bc-skeleton {
+  background-color: #eae8e3;
+  background-image: linear-gradient(
+    110deg,
+    #eae8e3 15%,
+    #f7f5f2 35%,
+    #eae8e3 55%
+  );
+  background-size: 220% 100%;
+  animation: bc-shimmer 1.65s ease-in-out infinite;
+}
+
+html.dark .bc-skeleton {
+  background-color: #252422;
+  background-image: linear-gradient(
+    110deg,
+    #252422 15%,
+    #34312e 35%,
+    #252422 55%
+  );
+  background-size: 220% 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bc-skeleton {
+    animation: none !important;
+    background-image: none !important;
+  }
+}

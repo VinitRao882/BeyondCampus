@@ -8,6 +8,7 @@ import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
 import { listTasks, fetchTaskBrief, fetchCandidateProfileApi } from '../../services/api';
 import { computeSkillMatches } from '../../services/skillMatch';
 import StepRail from '../../components/StepRail';
+import { TaskBriefSkeleton } from '../../components/Skeleton';
 
 export default function TaskBrief() {
   const { lang, t } = useI18n();
@@ -48,7 +49,11 @@ export default function TaskBrief() {
     return (
       <div className="mx-auto max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8">
         <StepRail current="task" />
-        {error ? <p role="alert">{error}</p> : <div className="lg-card h-48 rounded-xl" />}
+        {error ? (
+          <p role="alert" className="lg-card rounded-xl p-4 text-sm text-[#97350e] dark:text-[#f7bfa9]">{error}</p>
+        ) : (
+          <TaskBriefSkeleton label={lang === 'hi' ? 'टास्क ब्रीफ़ लोड हो रहा है…' : 'Loading task brief…'} />
+        )}
       </div>
     );
   }

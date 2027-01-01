@@ -23,6 +23,7 @@ import { assessmentForTask, isPublishedAssessment } from '../../services/workflo
 import { USE_MOCK_API } from '../../services/api';
 import { computeSkillMatches } from '../../services/skillMatch';
 import { formatCompactId } from '../../services/profileStorage';
+import { DashboardSkeleton, SkeletonBlock } from '../../components/Skeleton';
 
 const pickText = (field, lang) => (typeof field === 'string' ? field : field?.[lang] || field?.en || '');
 
@@ -173,10 +174,10 @@ export default function CandidateDashboard() {
       <section aria-busy={loading} className="bc-enter mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
         {loading ? (
           [0, 1, 2].map((idx) => (
-            <div key={idx} className="bc-dash-card rounded-xl p-5" aria-hidden="true">
-              <div className="h-3 w-28 animate-pulse rounded bg-[#e0dcd4] motion-reduce:animate-none dark:bg-[#34312e]" />
-              <div className="mt-3 h-7 w-24 animate-pulse rounded-lg bg-[#eae8e3] motion-reduce:animate-none dark:bg-[#2a2825]" />
-              <div className="mt-3 h-3 w-40 animate-pulse rounded bg-[#e0dcd4]/80 motion-reduce:animate-none dark:bg-[#34312e]/80" />
+            <div key={idx} className="bc-dash-card rounded-xl p-5 space-y-3" aria-hidden="true">
+              <SkeletonBlock className="h-3 w-28" />
+              <SkeletonBlock className="h-7 w-24 rounded-lg" />
+              <SkeletonBlock className="h-3 w-40" />
             </div>
           ))
         ) : (
@@ -299,36 +300,7 @@ export default function CandidateDashboard() {
         )}
 
         {loading && (
-          <div role="status" aria-live="polite" className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-            <span className="sr-only">{tr('Loading available assessments…', 'उपलब्ध मूल्यांकन लोड हो रहे हैं…')}</span>
-            {[0, 1, 2].map((idx) => (
-              <div
-                key={idx}
-                aria-hidden="true"
-                className="lg-card flex flex-col justify-between rounded-2xl p-5"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="h-5 w-28 animate-pulse rounded-full bg-[#eae8e3] motion-reduce:animate-none dark:bg-[#2a2825]" />
-                    <div className="h-4 w-20 animate-pulse rounded bg-[#e0dcd4] motion-reduce:animate-none dark:bg-[#34312e]" />
-                  </div>
-                  <div className="mt-4 h-5 w-4/5 animate-pulse rounded-md bg-[#e0dcd4] motion-reduce:animate-none dark:bg-[#34312e]" />
-                  <div className="mt-2.5 h-3 w-full animate-pulse rounded bg-[#eae8e3] motion-reduce:animate-none dark:bg-[#2a2825]" />
-                  <div className="mt-1.5 h-3 w-5/6 animate-pulse rounded bg-[#eae8e3] motion-reduce:animate-none dark:bg-[#2a2825]" />
-                  <div className="lg-well mt-4 space-y-2 rounded-xl p-3">
-                    <div className="h-3.5 w-1/2 animate-pulse rounded bg-[#e0dcd4] motion-reduce:animate-none dark:bg-[#34312e]" />
-                    <div className="h-2.5 w-2/3 animate-pulse rounded bg-[#e0dcd4]/80 motion-reduce:animate-none dark:bg-[#34312e]/80" />
-                  </div>
-                  <div className="mt-4 space-y-2.5 border-t border-[#e0dcd4] pt-3 dark:border-[#34312e]">
-                    <div className="h-3 w-3/5 animate-pulse rounded bg-[#eae8e3] motion-reduce:animate-none dark:bg-[#2a2825]" />
-                    <div className="h-3 w-2/5 animate-pulse rounded bg-[#eae8e3] motion-reduce:animate-none dark:bg-[#2a2825]" />
-                    <div className="h-3 w-4/5 animate-pulse rounded bg-[#eae8e3] motion-reduce:animate-none dark:bg-[#2a2825]" />
-                  </div>
-                </div>
-                <div className="mt-5 h-9 w-full animate-pulse rounded-full bg-[#e0dcd4] motion-reduce:animate-none dark:bg-[#34312e]" />
-              </div>
-            ))}
-          </div>
+          <DashboardSkeleton label={tr('Loading available assessments…', 'उपलब्ध मूल्यांकन लोड हो रहे हैं…')} />
         )}
 
         {!loading && (

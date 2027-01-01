@@ -10,6 +10,7 @@ import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
 import { fetchTaskBrief, fetchTaskTwist, runHiddenTests, runLiveTwist, fetchBackendHealth, USE_MOCK_API } from '../../services/api';
 import EvidenceBadge from '../../components/EvidenceBadge';
 import StepRail from '../../components/StepRail';
+import { WorkspaceSkeleton } from '../../components/Skeleton';
 
 const PY_TOKEN_RE =
   /(#.*$|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|@\w+(?:\.\w+)*|\b(?:from|import|def|return|if|elif|else|for|in|not|and|or|raise|try|except|None|True|False)\b|\b(?:FastAPI|HTTPException|len|sum|round|str|int|float|dict|list)\b|\b[a-zA-Z_]\w*(?=\()|\b\d+(?:\.\d+)?\b)/;
@@ -203,7 +204,11 @@ export default function Workspace() {
     return (
       <div className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6 lg:px-8">
         <StepRail current="workspace" />
-        {runError ? <p role="alert">{runError}</p> : <div className="lg-card h-80 rounded-xl" />}
+        {runError ? (
+          <p role="alert" className="lg-card rounded-xl p-4 text-sm text-[#97350e] dark:text-[#f7bfa9]">{runError}</p>
+        ) : (
+          <WorkspaceSkeleton label={lang === 'hi' ? 'वर्कस्पेस लोड हो रहा है…' : 'Loading workspace…'} />
+        )}
       </div>
     );
   }
