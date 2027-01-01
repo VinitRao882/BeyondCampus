@@ -6,6 +6,7 @@ import { useI18n } from '../../hooks/useI18n';
 import { useAuth } from '../../context/AuthContext';
 import { useBeyondCampus } from '../../hooks/useBeyondCampusState';
 import { listTasks, fetchTaskBrief, fetchCandidateProfileApi } from '../../services/api';
+import { isApplicationRequired, applicationRequiredMessage } from '../../services/jobPipeline';
 import { computeSkillMatches } from '../../services/skillMatch';
 import StepRail from '../../components/StepRail';
 import { TaskBriefSkeleton } from '../../components/Skeleton';
@@ -17,6 +18,7 @@ export default function TaskBrief() {
   const taskId = liveSession.taskId || liveSession.testReport?.taskId || "task-fastapi-001";
   const [catalog, setCatalog] = useState([]);
   const [error, setError] = useState("");
+  const [applicationRequired, setApplicationRequired] = useState(false);
   const [task, setTask] = useState(null);
   const [cached, setCached] = useState(false);
   const [profileMissing, setProfileMissing] = useState(false);
@@ -36,12 +38,14 @@ export default function TaskBrief() {
     let active = true;
     setTask(null);
     setError("");
+    setApplicationRequired(false);
     listTasks().then(data => { if (active) setCatalog(data); }).catch(() => {});
     fetchTaskBrief(taskId).then(async (data) => {
       if (!active) return;
       setTask(data);
+      if (data.jobOnly) { setCached(false); return; }
       try { await set(`beyondcampus:brief:${data.id}`, data); if (active) setCached(true); } catch { /* ignore */ }
-    }).catch(err => { if(active) setError(err.message); });
+    }).catch(err => { if(active) { setApplicationRequired(isApplicationRequired(err)); setError(err.message); } });
     return () => { active = false; };
   }, [taskId]);
 
@@ -50,7 +54,7 @@ export default function TaskBrief() {
       <div className="mx-auto max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8">
         <StepRail current="task" />
         {error ? (
-          <p role="alert" className="lg-card rounded-xl p-4 text-sm text-[#97350e] dark:text-[#f7bfa9]">{error}</p>
+          <p role="alert" className="lg-card rounded-xl p-4 text-sm text-[#97350e] dark:text-[#f7bfa9]">{applicationRequired ? <>{applicationRequiredMessage(lang)} <Link to="/candidate/dashboard" className="underline">{lang === "hi" ? "नौकरियाँ देखें" : "Go to job opportunities"}</Link></> : error}</p>
         ) : (
           <TaskBriefSkeleton label={lang === 'hi' ? 'टास्क ब्रीफ़ लोड हो रहा है…' : 'Loading task brief…'} />
         )}
@@ -90,7 +94,7 @@ export default function TaskBrief() {
                   selectTask(e.target.value);
                 }}
               >
-                {catalog.map((item) => (
+                {(catalog.some(item=>item.id===task.id) ? catalog : [...catalog, task]).map((item) => (
                   <option key={item.id} value={item.id}>{item.title[lang] || item.title.en}</option>
                 ))}
               </select>

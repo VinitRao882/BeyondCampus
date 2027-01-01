@@ -70,6 +70,7 @@ def _task_from_row(row: dict[str, Any]) -> dict[str, Any]:
         "solutionHint": row["solution_hint"],
         "hiddenCases": row.get("hidden_cases") or [],
         "recruiterInfo": recruiter_info,
+        "jobOnly": bool(row.get("job_only", False)),
     }
 
 
@@ -151,6 +152,9 @@ class LocalSqliteStore:
                 );
                 """
             )
+            conn.execute("""update tasks set payload=json_set(payload,'$.jobOnly',json('true'))
+                where id in (select task_id from jobs)
+                  and coalesce(json_extract(payload,'$.jobOnly'),0)=0""")
 
     def _ensure_seeded(self) -> None:
         with self._connect() as conn:
@@ -625,6 +629,7 @@ class SupabaseStore:
                 "solution_hint": task["solutionHint"],
                 "hidden_cases": task.get("hiddenCases", []),
                 "recruiter_info": task.get("recruiterInfo", {}),
+                **({"job_only": True} if task.get("jobOnly") else {}),
             }
         ).execute()
         return _task_from_row(res.data[0]) if res.data else deepcopy(task)

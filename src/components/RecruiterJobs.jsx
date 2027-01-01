@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BriefcaseBusiness, ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { listRecruiterJobs, postJob, closeJob, fetchJobPipeline } from '../services/api';
-import { jobStageLabel } from '../services/jobPipeline';
+import { jobStageLabel, pipelinePhase } from '../services/jobPipeline';
 import { useI18n } from '../hooks/useI18n';
 import { useBeyondCampus } from '../hooks/useBeyondCampusState';
 
@@ -17,6 +17,9 @@ export default function RecruiterJobs() {
   const [refresh, setRefresh] = useState(0);
   const [selected, setSelected] = useState('');
   const [pipeline, setPipeline] = useState(null);
+  const [pipelineRefresh, setPipelineRefresh] = useState(0);
+  const pipelineKey = refresh + ":" + pipelineRefresh;
+  const phase = pipelinePhase(pipeline, selected, pipelineKey);
   const [taskId, setTaskId] = useState('');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -40,10 +43,10 @@ export default function RecruiterJobs() {
     const controller = new AbortController();
     setPipeline(null);
     if (selected) fetchJobPipeline(selected, controller.signal)
-      .then(result => { if (!controller.signal.aborted) setPipeline(result); })
-      .catch(() => { if (!controller.signal.aborted) setError('pipeline'); });
+      .then(result => { if (!controller.signal.aborted) setPipeline({jobId:selected, refresh:pipelineKey, status:'ready', data:result}); })
+      .catch(() => { if (!controller.signal.aborted) setPipeline({jobId:selected, refresh:pipelineKey, status:'error'}); });
     return () => controller.abort();
-  }, [selected, refresh]);
+  }, [selected, pipelineKey]);
 
   async function submit(event) {
     event.preventDefault();
@@ -78,12 +81,12 @@ export default function RecruiterJobs() {
     <div className="grid gap-4 lg:grid-cols-2 mt-4">
       {data?.admissionsEnabled ? <form onSubmit={submit} className="lg-well rounded-xl p-4 flex flex-col gap-2">
         <h3 className="font-semibold text-sm">{tr('Post a job','नौकरी पोस्ट करें')}</h3>
-        <label className="text-xs" htmlFor="job-assessment">{tr('Fresh assessment you own','आपका नया मूल्यांकन')}</label>
+        <label className="text-xs" htmlFor="job-assessment">{tr('Private job assessment draft','नौकरी के लिए निजी मूल्यांकन ड्राफ्ट')}</label>
         <select id="job-assessment" value={taskId} onChange={e=>setTaskId(e.target.value)} disabled={busy || !data?.eligibleTasks.length} className="lg-input rounded-lg p-2 text-sm">
           {!data?.eligibleTasks.length && <option value="">{tr('No eligible assessment','कोई योग्य मूल्यांकन नहीं')}</option>}
           {data?.eligibleTasks.map(t=><option className="text-black" value={t.id} key={t.id}>{l(t.title)}</option>)}
         </select>
-        {!data?.eligibleTasks.length && <a className="text-xs underline" href="#create-assessment">{tr('Create a new assessment below, then refresh jobs.','नीचे नया मूल्यांकन बनाएँ, फिर नौकरियाँ अपडेट करें।')}</a>}
+        {!data?.eligibleTasks.length && <a className="text-xs underline" href="#create-assessment">{tr('Create an assessment below with “Private job draft” selected, then refresh jobs.','नीचे निजी नौकरी ड्राफ्ट चुनकर मूल्यांकन बनाएँ, फिर नौकरियाँ अपडेट करें।')}</a>}
         <label className="text-xs" htmlFor="job-title">{tr('Job title','नौकरी का शीर्षक')}</label>
         <input id="job-title" value={title} onChange={e=>setTitle(e.target.value)} minLength={3} maxLength={160} required className="lg-input rounded-lg p-2 text-sm"/>
         <label className="text-xs" htmlFor="job-description">{tr('Description and requirements','विवरण और आवश्यकताएँ')}</label>
@@ -102,9 +105,12 @@ export default function RecruiterJobs() {
             <button type="button" onClick={()=>{setStaffRound(job.taskId);retryWorkflow();}} className="lg-pill px-3 py-2 text-xs">{tr('Review assessment','मूल्यांकन देखें')}</button>
             <Link to="/recruiter/reveal" onClick={()=>setStaffRound(job.taskId)} className="lg-pill px-3 py-2 text-xs inline-flex gap-1 items-center">{tr('Interview invitations','साक्षात्कार निमंत्रण')}<ArrowRight className="h-3 w-3"/></Link>
           </div>
-          {pipeline ? <div aria-live="polite" className="space-y-2">
-            <strong className="text-sm">{pipeline.applications.length} {tr('applicants','आवेदक')}</strong>
-            {pipeline.applications.map(a=><div className="flex flex-wrap gap-2 justify-between border-t border-current/10 pt-2 text-xs" key={a.candidateAlias}><span className="font-mono break-all">{a.candidateAlias}</span><span>{jobStageLabel(a.stage,lang)}{a.evidenceStatus==='flagged' ? ' · '+tr('Flagged','फ्लैग') : ''}</span></div>)}
+          {phase === 'ready' ? <div aria-live="polite" className="space-y-2">
+            <strong className="text-sm">{pipeline.data.applications.length} {tr('applicants','आवेदक')}</strong>
+            {pipeline.data.applications.map(a=><div className="flex flex-wrap gap-2 justify-between border-t border-current/10 pt-2 text-xs" key={a.candidateAlias}><span className="font-mono break-all">{a.candidateAlias}</span><span>{jobStageLabel(a.stage,lang)}{a.evidenceStatus==='flagged' ? ' · '+tr('Flagged','फ्लैग') : ''}</span></div>)}
+          </div> : phase === 'error' ? <div role="alert" className="text-sm">
+            <p>{tr('Could not load the applicant pipeline.','आवेदक स्थिति लोड नहीं हो सकी।')}</p>
+            <button type="button" className="lg-pill px-3 py-2 mt-2 text-xs" onClick={()=>setPipelineRefresh(n=>n+1)}>{tr('Retry pipeline','फिर प्रयास करें')}</button>
           </div> : <p role="status" className="text-xs">{tr('Loading pipeline…','आवेदक स्थिति लोड हो रही है…')}</p>}
         </>}
       </div>

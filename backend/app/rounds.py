@@ -18,6 +18,8 @@ def require_round(store, task_id, user):
     task = store.get_task(task_id)
     if not task:
         raise HTTPException(404, "Assessment not found")
+    if task.get("jobOnly") and not read_round(store, task_id)[1].get("jobId"):
+        raise HTTPException(404, "Assessment not found")
     owner = (task.get("recruiterInfo") or {}).get("recruiterUserId")
     if user.role == "recruiter" and owner and owner != user.id:
         raise HTTPException(404, "Assessment not found")

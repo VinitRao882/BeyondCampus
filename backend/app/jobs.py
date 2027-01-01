@@ -81,35 +81,43 @@ def has_task_submission(store, task_id, conn=None):
 
 
 def has_linked_jobs(store, owner=None, job_id=None):
-    """Disabled deployments without jobs must not touch the uninstalled tables."""
-    for task in store.list_tasks():
-        if owner is not None and task_owner(task) != owner:
-            continue
-        if task["id"] == rounds.LEGACY:
-            continue
-        marker = rounds.read_round(store, task["id"])[1].get("jobId")
-        if marker and (job_id is None or marker == job_id):
-            return True
-    return False
+    """One indexed existence check. A pre-jobs database may lack the table."""
+    filters = {k: v for k, v in {"recruiter_id": owner, "id": job_id}.items() if v is not None}
+    if store.backend_name == "supabase":
+        query = store.client.table("jobs").select("id")
+        for key, value in filters.items():
+            query = query.eq(key, value)
+        try:
+            return bool(query.limit(1).execute().data)
+        except APIError as exc:
+            # Only missing relation/schema-cache errors indicate an uninstalled
+            # optional migration. Permission/network errors must fail closed.
+            if exc.code in {"42P01", "PGRST205"}:
+                # A stale PostgREST schema cache must not hide existing jobs
+                # (especially from the candidate role-change guard).
+                try:
+                    markers = store.client.table("recruitment_rounds").select("id").filter(
+                        "payload->>jobId", "not.is", "null").limit(1).execute().data
+                except APIError as marker_error:
+                    raise HTTPException(503, "Job storage is unavailable") from marker_error
+                if not markers:
+                    return False
+            raise HTTPException(503, "Job storage is unavailable") from exc
+    with store._connect() as conn:
+        where = " and ".join(key + "=?" for key in filters)
+        return bool(conn.execute("select 1 from jobs" + (" where " + where if where else "") + " limit 1",
+                                 list(filters.values())).fetchone())
 
 
-def reserve_attempt(store, task, key):
-    """Reserve the owned assessment before invoking the evaluator, including with admissions disabled."""
-    if not task_owner(task) or task["id"] == rounds.LEGACY:
+def authorize_attempt(store, task, key):
+    """Only immutable job-only drafts can be attached; no candidate writes a reservation."""
+    if not task_owner(task) and not task.get("jobOnly"):
         return
-    task_id = task["id"]
-    def check_and_mark(state):
-        require_application(store, task_id, key, state, message="Apply to this job before starting its assessment")
-        state["hasAssessmentAttempt"] = True
-
-    # A prior reservation is monotonic: no job can be attached after it.
-    state = rounds.read_round(store, task_id)[1]
-    if state.get("hasAssessmentAttempt") or state.get("jobId"):
-        require_application(store, task_id, key, state, message="Apply to this job before starting its assessment")
-        return
-    # The same versioned row is locked/bumped by job creation, so CAS retries
-    # observe the job marker before assessment work begins.
-    rounds.mutate_round(store, task_id, check_and_mark)
+    state = rounds.read_round(store, task["id"])[1]
+    if task.get("jobOnly") and not state.get("jobId"):
+        raise HTTPException(404, "Assessment not found")
+    require_application(store, task["id"], key, state,
+                        message="Apply to this job before starting its assessment")
 
 
 def public_job(store, job):
@@ -137,6 +145,8 @@ def create(store, user, payload):
     task = store.get_task(payload.taskId)
     if not task or task_owner(task) != user.id or payload.taskId == rounds.LEGACY:
         raise HTTPException(404, "Owned assessment not found")
+    if not task.get("jobOnly"):
+        raise HTTPException(409, "Create a private job assessment draft before posting a job")
     row = dict(id="job-"+uuid4().hex, task_id=payload.taskId, recruiter_id=user.id,
                title=payload.title, description=payload.description, status="open", created_at=_utc_now())
     if store.backend_name == "supabase":
@@ -288,7 +298,7 @@ def register_jobs(app, cfg, store, candidate_id):
         used = {job["task_id"] for job in jobs}
         tasks = []
         for task in store.list_tasks() if cfg.jobs_enabled else []:
-            if task_owner(task) == user.id and task["id"] not in used and task["id"] != rounds.LEGACY:
+            if task.get("jobOnly") and task_owner(task) == user.id and task["id"] not in used and task["id"] != rounds.LEGACY:
                 state = rounds.read_round(store, task["id"])[1]
                 if not state["scoresLocked"] and not state["entries"] and not state.get("jobId") and not state.get("hasAssessmentAttempt") and not has_task_submission(store, task["id"]):
                     tasks.append({"id": task["id"], "title": task["title"]})

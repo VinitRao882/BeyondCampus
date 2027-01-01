@@ -14,3 +14,16 @@ export function mergeJobCatalog(jobs, applications) {
   return [...new Map([...jobs, ...applications.map(a => a.job)].map(job => [job.id, job])).values()]
     .map(job => ({ job, application: own.get(job.id) || null }));
 }
+
+// The selected job and refresh key identify the result; never show an old job's applicants.
+export function pipelinePhase(result, selected, refresh) {
+  if (!selected) return 'idle';
+  return result?.jobId === selected && result.refresh === refresh ? result.status : 'loading';
+}
+
+export function isApplicationRequired(error) {
+  return error?.status === 409 && /^Apply to this job before /.test(error.message || '');
+}
+export function applicationRequiredMessage(lang) {
+  return lang === 'hi' ? 'मूल्यांकन शुरू करने से पहले इस नौकरी के लिए आवेदन करें।' : 'Apply to this job before starting its assessment.';
+}

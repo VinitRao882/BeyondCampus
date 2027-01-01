@@ -12,6 +12,7 @@ from app.auth import AuthUser
 from app.config import Settings
 from app.main import create_app
 from app.seed import TASK_BRIEF
+from app.remote_runner import EvaluatorUnavailable
 from app.store import LocalSqliteStore
 
 TASK = "owned-job-task"
@@ -37,8 +38,8 @@ def setup(tmp_path, monkeypatch):
     monkeypatch.setattr(auth, "_verify_supabase_jwt", lambda token, _: AuthUser(token, token+"@example.test", roles[token], token+" Public"))
     monkeypatch.setattr("app.remote_runner.execute_remote", lambda *a, **kw: (3, "6"))
     store = LocalSqliteStore(settings.sqlite_path)
-    for tid, owner in [(TASK,"r1"), ("other-job-task","r2"), ("fresh-r1-task","r1")]:
-        store.create_task(dict(TASK_BRIEF, id=tid, hiddenCases=[{"stdin":"3","expectedOutput":"6"}],
+    for tid, owner in [(TASK,"r1"), ("other-job-task","r2"), ("fresh-r1-task","r1"), ("standalone-task","r1")]:
+        store.create_task(dict(TASK_BRIEF, id=tid, jobOnly=tid!="standalone-task", hiddenCases=[{"stdin":"3","expectedOutput":"6"}],
                                recruiterInfo={"companyName":"Synthetic", "recruiterUserId":owner}))
     return TestClient(create_app(settings,store)), store, settings
 
@@ -119,12 +120,12 @@ def test_full_job_application_assessment_and_consent(setup):
     assert client.post("/api/v1/submissions/run", headers=h("bob"), json={"taskId":TASK,"code":"print(6)"}).status_code == 409
     # Simulate an old-version standalone proof created after job attachment;
     # publication still independently enforces applicant membership.
-    original_reserve = jobs.reserve_attempt
+    original_reserve = jobs.authorize_attempt
     try:
-        jobs.reserve_attempt = lambda *a: None
+        jobs.authorize_attempt = lambda *a: None
         bob_sid, _ = assessment("bob")
     finally:
-        jobs.reserve_attempt = original_reserve
+        jobs.authorize_attempt = original_reserve
     assert client.post("/api/v1/candidates/publish-live"+Q, headers=h("bob"), json={"submissionId":bob_sid}).status_code == 409
     assert client.post("/api/v1/candidates/publish-live", headers=h("bob"), json={"submissionId":bob_sid}).status_code == 409
     sid, token = assessment("alice")
@@ -162,14 +163,14 @@ def test_full_job_application_assessment_and_consent(setup):
 
 def test_reject_existing_round_and_unrelated_round_unchanged(setup):
     client, store, cfg = setup
-    row = dict(id=base("alice"),label="Candidate",taskId=TASK,identity={"realName":"Private"},
+    tid = "standalone-task"
+    row = dict(id=base("alice"),label="Candidate",taskId=tid,identity={"realName":"Private"},
                rubricScore=80,evidenceStatus="verified",reviewerDecision={})
-    rounds.publish(store,TASK,row,cfg.proof_signing_secret)
-    before = rounds.read_round(store,TASK)
-    assert post(client).status_code == 409
-    assert rounds.read_round(store,TASK) == before
-    # No job attached: existing independently published assessment can lock normally.
-    assert client.post("/api/v1/recruiter/lock-scores"+Q, headers=h("r1")).status_code == 200
+    rounds.publish(store,tid,row,cfg.proof_signing_secret)
+    before = rounds.read_round(store,tid)
+    assert post(client, dict(PAYLOAD,taskId=tid)).status_code == 409
+    assert rounds.read_round(store,tid) == before
+    assert client.post("/api/v1/recruiter/lock-scores?roundId="+tid, headers=h("r1")).status_code == 200
 
 
 def test_concurrent_duplicate_and_close_are_serialized(setup):
@@ -222,7 +223,8 @@ def test_feature_disabled_does_not_query_jobs(setup,monkeypatch):
     monkeypatch.setattr(jobs,"_table_rows",lambda *a,**kw: pytest.fail("disabled jobs accessed storage"))
     assert client.get("/api/v1/jobs",headers=h("alice")).status_code == 404
     assert client.get("/api/v1/recruiter/jobs",headers=h("r1")).status_code == 404
-    assert client.get("/api/v1/state"+Q,headers=h("r1")).status_code == 200
+    assert client.get("/api/v1/state?roundId=standalone-task",headers=h("r1")).status_code == 200
+    assert client.get("/api/v1/state"+Q,headers=h("r1")).status_code == 404
 
 
 def test_disabling_ui_does_not_bypass_linked_round_guards(setup):
@@ -263,28 +265,27 @@ def test_disabling_ui_does_not_bypass_linked_round_guards(setup):
     assert mine(client)[0]["scoresLocked"] is True
 
 
-def test_prior_persisted_unpublished_attempt_blocks_job_without_changing_proof(setup,monkeypatch):
+def test_prior_persisted_unpublished_attempt_blocks_job_without_changing_proof(setup):
     client, store, cfg = setup
-    # Simulate a saved attempt from before the new reservation marker existed.
-    with monkeypatch.context() as m:
-        m.setattr(jobs,"reserve_attempt",lambda *a: None)
-        r = client.post("/api/v1/submissions/run",headers=h("alice"),json={"taskId":TASK,"code":"print(6)"})
+    tid = "standalone-task"
+    r = client.post("/api/v1/submissions/run",headers=h("alice"),json={"taskId":tid,"code":"print(6)"})
     assert r.status_code == 200
     sid = r.json()["submissionId"]
     viva = client.post("/api/v1/viva/submit",headers=h("alice"),json={"submissionId":sid,"answers":{}})
     assert viva.status_code == 200
     token = viva.json()["token"]
-    assert not rounds.read_round(store,TASK)[1].get("hasAssessmentAttempt")
-    before = rounds.read_round(store,TASK)
-    assert post(client).status_code == 409
-    assert rounds.read_round(store,TASK) == before
-    assert TASK not in {t["id"] for t in client.get("/api/v1/recruiter/jobs",headers=h("r1")).json()["eligibleTasks"]}
-    assert client.post("/api/v1/candidates/publish-live"+Q,headers=h("alice"),json={"submissionId":sid}).status_code == 200
+    before = rounds.read_round(store,tid)
+    assert not before[1].get("hasAssessmentAttempt")
+    assert post(client,dict(PAYLOAD,taskId=tid)).status_code == 409
+    assert rounds.read_round(store,tid) == before
+    assert tid not in {t["id"] for t in client.get("/api/v1/recruiter/jobs",headers=h("r1")).json()["eligibleTasks"]}
+    assert client.post("/api/v1/candidates/publish-live?roundId="+tid,headers=h("alice"),json={"submissionId":sid}).status_code == 200
     assert store.get_submission(sid)["proofToken"] == token
     assert client.post("/api/v1/proof/verify",json={"token":token}).json()["valid"]
 
 
-def test_attempt_reservation_blocks_job_while_evaluation_in_flight(setup,monkeypatch):
+def test_standalone_task_cannot_attach_while_evaluation_in_flight(setup,monkeypatch):
+    # A public/standalone assessment is never eligible, including during evaluation.
     client, store, cfg = setup
     entered, resume = Event(), Event()
     original = __import__("app.main",fromlist=["grade_stdout"]).grade_stdout
@@ -295,30 +296,27 @@ def test_attempt_reservation_blocks_job_while_evaluation_in_flight(setup,monkeyp
     monkeypatch.setattr("app.main.grade_stdout",pause)
     with ThreadPoolExecutor(max_workers=1) as pool:
         future = pool.submit(client.post,"/api/v1/submissions/run",headers=h("alice"),
-                             json={"taskId":TASK,"code":"print(6)"})
+                             json={"taskId":"standalone-task","code":"print(6)"})
         try:
             assert entered.wait(5)
-            assert not jobs.has_task_submission(store,TASK)
-            assert rounds.read_round(store,TASK)[1]["hasAssessmentAttempt"] is True
-            assert post(client).status_code == 409
+            assert not jobs.has_task_submission(store,"standalone-task")
+            assert post(client,dict(PAYLOAD,taskId="standalone-task")).status_code == 409
         finally:
             resume.set()
         assert future.result(timeout=5).status_code == 200
 
 
-def test_job_attachment_wins_attempt_cas_and_blocks_nonapplicant_before_evaluation(setup,monkeypatch):
+def test_job_attachment_wins_attempt_race_and_blocks_nonapplicant_before_evaluation(setup,monkeypatch):
     client, store, cfg = setup
-    original = rounds.mutate_round
+    original = rounds.read_round
     injected = False
-    def overlapping(store_arg, task_id, change):
-        def wrapped(state):
-            nonlocal injected
-            change(state)
-            if not injected:
-                injected = True
-                assert post(client).status_code == 201
-        return original(store_arg,task_id,wrapped)
-    monkeypatch.setattr(rounds,"mutate_round",overlapping)
+    def overlapping(store_arg, task_id):
+        nonlocal injected
+        if task_id == TASK and not injected:
+            injected = True
+            assert post(client).status_code == 201
+        return original(store_arg,task_id)
+    monkeypatch.setattr(rounds,"read_round",overlapping)
     monkeypatch.setattr("app.main.grade_stdout",lambda *a: pytest.fail("nonapplicant evaluated"))
     result = client.post("/api/v1/submissions/run",headers=h("alice"),json={"taskId":TASK,"code":"print(6)"})
     assert result.status_code == 409
@@ -326,13 +324,74 @@ def test_job_attachment_wins_attempt_cas_and_blocks_nonapplicant_before_evaluati
     assert not jobs.has_task_submission(store,TASK)
 
 
-def test_attempt_is_reserved_even_when_job_admissions_disabled(setup):
-    client, store, cfg = setup
-    cfg.jobs_enabled = False
-    assert client.post("/api/v1/submissions/run",headers=h("alice"),json={"taskId":TASK,"code":"print(6)"}).status_code == 200
-    assert rounds.read_round(store,TASK)[1]["hasAssessmentAttempt"] is True
-    cfg.jobs_enabled = True
-    assert post(client).status_code == 409
+@pytest.mark.parametrize("kind", ["outage","oversize","twist","paused"])
+def test_private_draft_cannot_be_poisoned(setup,monkeypatch,kind):
+    client,store,cfg=setup
+    monkeypatch.setattr("app.main.grade_stdout",lambda *a: pytest.fail("draft evaluator called"))
+    monkeypatch.setattr("app.main.evaluate_twist",lambda *a,**k: pytest.fail("draft twist called"))
+    if kind=="paused":
+        cfg.jobs_enabled=False
+    url="/api/v1/submissions/"+("twist" if kind=="twist" else "run")
+    result=client.post(url,headers=h("alice"),json={"taskId":TASK,"code":"x"*16001 if kind=="oversize" else "print(6)"})
+    assert result.status_code == (422 if kind=="oversize" else 404)
+    assert rounds.read_round(store,TASK)[0] is None
+    assert not jobs.has_task_submission(store,TASK)
+    cfg.jobs_enabled=True
+    assert post(client).status_code == 201
+
+
+def test_job_draft_create_access_and_publish(setup):
+    client,store,cfg=setup
+    payload={"id":"new-private-task","title":"Private task","role":"Python intern","summary":"Read and double input.","starterCode":"print(6)","hiddenCases":[{"stdin":"3","expectedOutput":"6"}],"jobOnly":True}
+    assert client.post("/api/v1/tasks",headers=h("reviewer"),json=payload).status_code==403
+    cfg.jobs_enabled=False
+    assert client.post("/api/v1/tasks",headers=h("r1"),json=payload).status_code==403
+    cfg.jobs_enabled=True
+    r=client.post("/api/v1/tasks",headers=h("r1"),json=payload)
+    assert r.status_code==201 and r.json()["jobOnly"] is True
+    tid=payload["id"]
+    path="/api/v1/tasks/"+tid
+    assert tid not in {t["id"] for t in client.get("/api/v1/tasks").json()}
+    assert client.get(path,headers=h("alice")).status_code==404
+    assert client.get(path+"/twist",headers=h("alice")).status_code==404
+    assert client.get("/api/v1/state?roundId="+tid,headers=h("r1")).status_code==404
+    assert client.post("/api/v1/recruiter/lock-scores?roundId="+tid,headers=h("r1")).status_code==404
+    jid=post(client,dict(PAYLOAD,taskId=tid)).json()["id"]
+    assert client.get(path).status_code==401
+    assert client.get(path,headers=h("alice")).status_code==409
+    assert client.get(path+"/twist",headers=h("alice")).status_code==409
+    assert apply(client,jid).status_code==200
+    assert tid not in {t["id"] for t in client.get("/api/v1/tasks").json()}
+    r=client.get(path,headers=h("alice"))
+    assert r.status_code==200 and "hiddenCases" not in r.json() and r.headers["cache-control"]=="no-store"
+    assert client.get(path,headers=h("bob")).status_code==409
+    cfg.jobs_enabled=False
+    assert client.get(path,headers=h("alice")).status_code==200
+    assert client.get(path+"/twist",headers=h("alice")).status_code==200
+    assert client.get(path,headers=h("bob")).status_code==409
+
+
+def test_public_assessment_outage_has_no_reservation_side_effect(setup,monkeypatch):
+    client,store,cfg=setup
+    def fail(*a,**k): raise EvaluatorUnavailable("offline")
+    monkeypatch.setattr("app.main.grade_stdout",fail)
+    r=client.post("/api/v1/submissions/run",headers=h("alice"),json={"taskId":"standalone-task","code":"print(6)"})
+    assert r.status_code==503
+    assert rounds.read_round(store,"standalone-task")[0] is None
+    assert not jobs.has_task_submission(store,"standalone-task")
+
+
+def test_paused_lookup_does_not_scan_catalog_or_rounds(setup,monkeypatch):
+    client,store,cfg=setup
+    jid=post(client).json()["id"]
+    assert apply(client,jid).status_code==200
+    cfg.jobs_enabled=False
+    monkeypatch.setattr(store,"list_tasks",lambda: pytest.fail("catalog scan"))
+    assert client.get("/api/v1/jobs",headers=h("alice")).json()==[]
+    assert client.get("/api/v1/recruiter/jobs",headers=h("r1")).status_code==200
+    assert client.get("/api/v1/recruiter/jobs",headers=h("r2")).status_code==404
+    assert close(client,jid).status_code==200
+    assert len(mine(client))==1
 
 
 def test_sql_migration_and_schema_have_matching_attempt_guard_and_private_grants():
@@ -348,3 +407,59 @@ def test_sql_migration_and_schema_have_matching_attempt_guard_and_private_grants
     assert "revoke execute on function public.bc_create_job(jsonb,jsonb) from public, anon, authenticated" in migration
     assert "revoke execute on function public.bc_apply_job(jsonb) from public, anon, authenticated" in migration
     assert "security invoker set search_path = ''" in migration
+
+def test_job_only_migration_uses_private_invoker_rpc():
+    from pathlib import Path
+    root=Path(__file__).resolve().parents[1]/"supabase"
+    migration=(root/"migrations/20270101173000_job_bound_task_publication.sql").read_text()
+    assert migration.strip() in (root/"schema.sql").read_text()
+    assert "and t.job_only" in migration
+    assert "security invoker set search_path = ''" in migration
+    assert "for update" in migration
+    assert "revoke execute on function public.bc_create_job(jsonb,jsonb) from public, anon, authenticated" in migration
+
+def test_job_draft_existing_submission_is_still_rejected(setup,monkeypatch):
+    client,store,cfg=setup
+    # Historical/corrupt data must not become a job just because it has the draft flag.
+    monkeypatch.setattr(jobs,"authorize_attempt",lambda *a: None)
+    r=client.post("/api/v1/submissions/run",headers=h("alice"),json={"taskId":TASK,"code":"print(6)"})
+    assert r.status_code==200
+    sid=r.json()["submissionId"]
+    assert post(client).status_code==409
+    assert store.get_submission(sid)["submissionId"]==sid
+
+
+def test_missing_optional_table_only_is_tolerated_while_paused():
+    from postgrest.exceptions import APIError
+    from types import SimpleNamespace
+    class Query:
+        def __init__(self, code, markers=False): self.code=code; self.markers=markers
+        def table(self,name): self.name=name; return self
+        def select(self,name): assert name=="id"; return self
+        def eq(self,*args): return self
+        def filter(self,*args): assert args==("payload->>jobId","not.is","null"); return self
+        def limit(self,value): assert value==1; return self
+        def execute(self):
+            if self.name=="recruitment_rounds":
+                return SimpleNamespace(data=[{"id":"existing"}] if self.markers else [])
+            raise APIError({"code":self.code,"message":"synthetic"})
+    for code in ["42P01","PGRST205"]:
+        assert jobs.has_linked_jobs(SimpleNamespace(backend_name="supabase",client=Query(code))) is False
+        with pytest.raises(HTTPException) as e:
+            jobs.has_linked_jobs(SimpleNamespace(backend_name="supabase",client=Query(code,True)))
+        assert e.value.status_code==503
+    with pytest.raises(HTTPException) as e:
+        jobs.has_linked_jobs(SimpleNamespace(backend_name="supabase",client=Query("42501")))
+    assert e.value.status_code==503
+
+
+def test_local_upgrade_keeps_existing_job_and_marks_task_private(setup):
+    client,store,cfg=setup
+    jid=post(client).json()["id"]
+    assert apply(client,jid).status_code==200
+    with store._connect() as conn:
+        conn.execute("update tasks set payload=json_remove(payload,'$.jobOnly') where id=?", (TASK,))
+    upgraded=LocalSqliteStore(cfg.sqlite_path)
+    assert upgraded.get_task(TASK)["jobOnly"] is True
+    assert jobs.by_id(upgraded,jid)["id"]==jid
+    assert jobs.has_candidate_application(upgraded,base("alice"))
