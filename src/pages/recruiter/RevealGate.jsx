@@ -17,7 +17,7 @@ export default function RevealGate() {
   const rc = t.recruiter;
   const {
     candidates,
-    scoresLocked,
+    scoresLocked, canManageScores,
     identitiesRevealed,
     auditLog,
     lockScores,
@@ -42,7 +42,7 @@ export default function RevealGate() {
     const action = live && scoresLocked
       ? (hiddenAccepted && confirmedLock && role === 'recruiter' && !busy ? 'reveal' : null)
       : nextRevealAction({scoresLocked, identitiesRevealed, confirmed: confirmedLock, role, busy});
-    if (!action) return;
+    if (!action || (action === 'lock' && !canManageScores)) return;
     setBusy(true); setError('');
     try {
       if (action === 'lock') {
@@ -85,7 +85,7 @@ export default function RevealGate() {
             {(!live || !scoresLocked || hiddenAccepted) && <button
               type="button"
               onClick={handleUnlock}
-              disabled={busy || !roundReady || historical || role !== 'recruiter' || (!live && identitiesRevealed) || !confirmedLock}
+              disabled={busy || !roundReady || historical || (!scoresLocked && !canManageScores) || role !== 'recruiter' || (!live && identitiesRevealed) || !confirmedLock}
               className="lg-pill-primary inline-flex h-9 items-center gap-1.5 px-5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Unlock className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
@@ -97,6 +97,7 @@ export default function RevealGate() {
         <p className="mt-4 text-xs font-medium" role="status">{scoresLocked
           ? (live ? tr('Scores are locked. Send interview invitations below. Pending, declined and expired invitations stay anonymous.', 'स्कोर लॉक हैं। नीचे साक्षात्कार निमंत्रण भेजें। लंबित, अस्वीकृत और समाप्त निमंत्रणों की पहचान गोपनीय रहेगी।') : tr('Scores are locked. Revealing identities is a separate action.', 'स्कोर लॉक हैं। पहचान दिखाना एक अलग कार्रवाई है।'))
           : (lang === 'hi' ? 'पहचान दिखाने से पहले स्कोर और चयन सूची तय करें।' : 'Finalize scores and shortlist before revealing identities.')}</p>
+        {live && !scoresLocked && !canManageScores && <p role="status" className="mt-3 text-sm">{tr('A reviewer must lock this shared assessment before invitations can be sent.', 'निमंत्रण भेजने से पहले समीक्षक को यह साझा मूल्यांकन लॉक करना होगा।')}</p>}
         <p role="status" className="mt-3 rounded-lg bg-[#fbdfd4]/60 p-3 text-sm text-[#652309] dark:bg-[#321205] dark:text-[#f7bfa9]">{lang === 'hi' ? 'चेतावनी: स्कोर लॉक करने पर इस मूल्यांकन में सभी उम्मीदवारों के नए समीक्षा सबमिशन और समीक्षकों के निर्णय बंद हो जाते हैं। पहचान फिर लॉक करने से स्कोर नहीं खुलते।' : 'Important: locking scores closes this assessment only for all new review submissions and reviewer decisions. Re-locking identities does not reopen the round.'}</p>
         {(live ? (!scoresLocked || hiddenAccepted) : !identitiesRevealed) && (
           <label className="lg-well mt-5 flex cursor-pointer items-start gap-3 rounded-lg p-3.5 text-xs text-[#343434] dark:text-[#a7a7a7]">

@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 
 from .auth import AuthUser, require_roles
 from .ai_viva import _call_gemini_json
-from .security import create_proof_token, verify_proof_token, redact_pii
+from .security import create_proof_token, verify_proof_token, redact_pii, person_identifiers
 
 ROUNDS = ("Teach", "Correct", "Apply")
 CRITERIA = (
@@ -259,7 +259,7 @@ def register_teachback(app, cfg, store, owned_submission, limiter):
 
     def get_context(report, user):
         profile = store.get_candidate_profile(user.id)
-        identifiers = [user.full_name, user.college, user.email, profile.get("fullName"), profile.get("college"),
+        identifiers = [*person_identifiers(user.full_name, profile.get("fullName")), user.college, user.email, profile.get("college"),
                        profile.get("city"), profile.get("portfolioUrl")]
         clean = lambda value: redact_pii(value, identifiers)
         task = store.get_task(report["taskId"]) or {}
@@ -412,6 +412,10 @@ def register_teachback(app, cfg, store, owned_submission, limiter):
             rounds.require_round(store, round_id, user)
             snapshot = rounds.read_round(store, round_id)[1]
             return next(((base, c) for base, c in snapshot["entries"].items() if c["id"] == candidate_id), (None, None))
+        if user.role == "recruiter" and user.id != "local-demo":
+            return next(((c["id"], c) for c in store.list_candidates()
+                         if (c["id"] if c["id"] in {"BC-101", "BC-102", "BC-103"} else
+                             rounds.alias(cfg.proof_signing_secret, rounds.LEGACY, c["id"])) == candidate_id), (None, None))
         return candidate_id, next((c for c in store.list_candidates() if c["id"] == candidate_id), None)
 
     @app.get("/api/v1/teachback/published/{candidate_id}")

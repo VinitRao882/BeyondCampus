@@ -45,7 +45,7 @@ from .schemas import (
     VivaSubmitOut,
     VivaSubmitRequest,
 )
-from .security import create_proof_token, redact_pii, verify_proof_token
+from .security import create_proof_token, redact_pii, verify_proof_token, person_identifiers
 from .seed import VIVA_QUESTIONS
 from .teachback import register_teachback, digest
 from .store import LocalSqliteStore, SupabaseStore, create_store
@@ -76,6 +76,11 @@ def create_app(
         if user.id == "local-demo":
             return "BC-104"
         return "BC-" + sha256(user.id.encode()).hexdigest()[:24].upper()
+
+    def candidate_identifiers(user):
+        profile = active_store.get_candidate_profile(user.id)
+        return [*person_identifiers(user.full_name, profile.get("fullName")),
+                user.college, user.email, profile.get("college"), profile.get("portfolioUrl")]
 
     def owned_submission(submission_id: str, user: AuthUser) -> dict:
         report = active_store.get_submission(submission_id)
@@ -275,6 +280,8 @@ def create_app(
         payload: TaskCreateRequest,
         _user: AuthUser = Depends(require_roles("recruiter", "reviewer")),
     ):
+        if payload.id == rounds.LEGACY:
+            raise HTTPException(422, "Reserved assessment identifier")
         saved_rec = active_store.get_candidate_profile(_user.id) if _user.role == "recruiter" else {}
         recruiter_info = _recruiter_public_info(_user, saved_rec) if _user.role == "recruiter" else {
             "companyName": cfg.brand_name,
@@ -375,7 +382,7 @@ def create_app(
     def questions_for(report, user):
         if report.get("questions"):
             return report["questions"]
-        identifiers = [user.full_name, user.college, user.email]
+        identifiers = candidate_identifiers(user)
         generated = generate_viva_questions_with_gemini(redact_pii(report.get("code",""), identifiers), report.get("results"), report.get("telemetryLogs"), cfg)
         if generated:
             questions = [{**q, "prompt": {lang: redact_pii(text, identifiers) for lang, text in q["prompt"].items()}} for q in generated]
@@ -403,11 +410,19 @@ def create_app(
             own_id = candidate_id(user)
             return [{**c, "identity": None} for c in all_candidates if c["id"] == own_id]
         if user.role != "recruiter":
-            return [{**c, "identity": None} for c in all_candidates]
+            return [rounds.blind_projection(c) for c in all_candidates]
         # Historical seed identities are fictional. Never disclose legacy live
         # candidate identities via the old round-wide flag.
-        return [{**c, "identity": c["identity"] if c["id"] in {"BC-101", "BC-102", "BC-103"}
-                 else None} for c in all_candidates]
+        result = []
+        for c in all_candidates:
+            projected = rounds.blind_projection(c)
+            if c["id"] in {"BC-101", "BC-102", "BC-103"}:
+                projected["identity"] = c["identity"]
+            elif user.id != "local-demo":
+                projected["id"] = rounds.alias(cfg.proof_signing_secret, rounds.LEGACY, c["id"])
+                projected["label"] = "Candidate " + projected["id"][3:11]
+            result.append(projected)
+        return result
 
     @app.get("/api/v1/rounds")
     def list_rounds(user: AuthUser = Depends(require_roles("reviewer", "recruiter"))):
@@ -416,13 +431,15 @@ def create_app(
                 or t["recruiterInfo"]["recruiterUserId"] == user.id]
 
     def scoped_round(round_id, user):
-        rounds.require_round(active_store, round_id, user)
-        return rounds.view(rounds.read_round(active_store, round_id)[1], user,
-                           candidate_id(user) if user.role == "candidate" else None)
+        task = rounds.require_round(active_store, round_id, user)
+        return {**rounds.view(rounds.read_round(active_store, round_id)[1], user,
+                           candidate_id(user) if user.role == "candidate" else None),
+                "canManageScores": rounds.can_manage_scores(task, user)}
 
     def change_round(round_id, user, change):
-        rounds.require_round(active_store, round_id, user)
-        return rounds.view(rounds.mutate_round(active_store, round_id, change), user)
+        task = rounds.require_round(active_store, round_id, user)
+        return {**rounds.view(rounds.mutate_round(active_store, round_id, change), user),
+                "canManageScores": rounds.can_manage_scores(task, user)}
 
     @app.get("/api/v1/state")
     def get_workflow_state(
@@ -435,7 +452,7 @@ def create_app(
         return {
             **reveal_state,
             "candidates": _scoped_candidates(user),
-            "auditLog": [] if user.role == "candidate" else active_store.list_audit_log(),
+            "auditLog": [] if user.role == "candidate" or (user.role == "recruiter" and user.id != "local-demo") else active_store.list_audit_log(),
             "storeBackend": active_store.backend_name,
         }
 
@@ -506,12 +523,12 @@ def create_app(
                     token=report["proofToken"], claims=existing["claims"], engine=saved.get("engine", "server-rubric"))
         question_data = questions_for(report, user)
         questions = question_data["questions"]
-        redacted = {q["id"]: redact_pii(payload.answers.get(q["id"], "")[:6000], [user.full_name, user.college]) for q in questions}
+        redacted = {q["id"]: redact_pii(payload.answers.get(q["id"], "")[:6000], candidate_identifiers(user)) for q in questions}
         if cfg.production and any(not answer.strip() for answer in redacted.values()):
             raise HTTPException(status_code=422, detail="Answer each viva question before submitting")
         if cfg.production and question_data["engine"] != "gemini":
             raise HTTPException(status_code=409, detail="Run a fresh assessment to obtain Gemini questions")
-        grade = evaluate_viva_with_gemini(redact_pii(report.get("code",""), [user.full_name, user.college, user.email]), redacted, cfg, questions)
+        grade = evaluate_viva_with_gemini(redact_pii(report.get("code",""), candidate_identifiers(user)), redacted, cfg, questions)
         if grade is not None:
             viva_score, defense_rating = grade
             engine = "gemini"
@@ -660,6 +677,8 @@ def create_app(
             if teachback and teachback["complete"] and teachback["baseDigest"] == digest(proof_token):
                 candidate["reviewerDecision"]["teachbackSubmissionId"] = report["submissionId"]
                 candidate["reviewerDecision"]["teachbackScore"] = teachback["score"]
+        if report["taskId"] == rounds.LEGACY:
+            raise HTTPException(409, "Reserved assessment identifier")
         if roundId or cfg.production:
             if roundId and roundId != report["taskId"]:
                 raise HTTPException(409, "Assessment does not match review round")
@@ -693,25 +712,31 @@ def create_app(
     def update_cutoff(
         payload: CutoffUpdateRequest,
         roundId: str | None = None,
-        _user: AuthUser = Depends(require_roles("recruiter")),
+        _user: AuthUser = Depends(require_roles("recruiter", "reviewer")),
     ):
         if roundId and roundId != rounds.LEGACY:
+            rounds.require_score_manager(rounds.require_round(active_store, roundId, _user), _user)
             return change_round(roundId, _user, lambda st: rounds.cutoff(st, payload.cutoff))
+        if _user.role != "recruiter":
+            raise HTTPException(403, "Historical demo controls require recruiter access")
         if cfg.production:
             raise HTTPException(409, "Historical cohort is read-only")
         try:
-            candidates = active_store.update_cutoff(payload.cutoff)
-            return {"shortlistCutoff": payload.cutoff, "candidates": candidates}
+            active_store.update_cutoff(payload.cutoff)
+            return {"shortlistCutoff": payload.cutoff, "candidates": _scoped_candidates(_user)}
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     @app.post("/api/v1/recruiter/lock-scores")
     def lock_scores(
         roundId: str | None = None,
-        _user: AuthUser = Depends(require_roles("recruiter")),
+        _user: AuthUser = Depends(require_roles("recruiter", "reviewer")),
     ):
         if roundId and roundId != rounds.LEGACY:
+            rounds.require_score_manager(rounds.require_round(active_store, roundId, _user), _user)
             return change_round(roundId, _user, rounds.lock)
+        if _user.role != "recruiter":
+            raise HTTPException(403, "Historical demo controls require recruiter access")
         if cfg.production:
             raise HTTPException(409, "Historical cohort is read-only")
         return active_store.lock_scores()
@@ -731,7 +756,7 @@ def create_app(
             return {
                 **state,
                 "candidates": _scoped_candidates(_user),
-                "auditLog": active_store.list_audit_log(),
+                "auditLog": active_store.list_audit_log() if _user.id == "local-demo" else [],
             }
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -743,7 +768,7 @@ def create_app(
         if cfg.production:
             raise HTTPException(409, "Historical cohort is read-only")
         state = active_store.relock_identities()
-        return {**state, "candidates": _scoped_candidates(_user), "auditLog": active_store.list_audit_log()}
+        return {**state, "candidates": _scoped_candidates(_user), "auditLog": active_store.list_audit_log() if _user.id == "local-demo" else []}
 
     @app.post("/api/v1/recruiter/invitations")
     def send_invitation(payload: InterviewInviteRequest, roundId: str,

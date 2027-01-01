@@ -43,7 +43,7 @@ function MiniRing({ value = 0, max = 100, tone = 'emerald' }) {
 export default function Dashboard() {
   const { t, l, lang } = useI18n();
   const rc = t.recruiter;
-  const { candidates, shortlistCutoff: cutoff, workflowError, scoresLocked, setShortlistCutoff } = useBeyondCampus();
+  const { candidates, shortlistCutoff: cutoff, workflowError, scoresLocked, canManageScores, setShortlistCutoff } = useBeyondCampus();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const [draftCutoff, setDraftCutoff] = useState(cutoff);
@@ -52,6 +52,7 @@ export default function Dashboard() {
   useEffect(() => setDraftCutoff(cutoff), [cutoff]);
   const saveCutoff = async (event) => {
     event.preventDefault();
+    if (!canManageScores || scoresLocked) return;
     setSavingCutoff(true); setCutoffError('');
     try { await setShortlistCutoff(draftCutoff); }
     catch { setCutoffError(lang === 'hi' ? 'कटऑफ सेव नहीं हो सका। पेज रीफ़्रेश करके फिर प्रयास करें।' : 'Could not save the cutoff. Refresh to check the current cutoff and try again.'); }
@@ -163,9 +164,10 @@ export default function Dashboard() {
               </div>
               <form onSubmit={saveCutoff} className="p-4 border-b border-current/10 space-y-2">
                 <label htmlFor="shortlist-cutoff" className="text-xs font-semibold">{lang === 'hi' ? 'चयन के लिए न्यूनतम स्कोर' : 'Minimum shortlist score'}: {draftCutoff}/100</label>
-                <input id="shortlist-cutoff" type="range" min="40" max="95" step="1" value={draftCutoff} onChange={e => setDraftCutoff(Number(e.target.value))} disabled={scoresLocked || savingCutoff || Boolean(workflowError)} className="w-full accent-[#eb5e28]" />
-                <button type="submit" className="lg-pill px-3 py-1 text-xs disabled:opacity-50" disabled={scoresLocked || savingCutoff || Boolean(workflowError) || draftCutoff === cutoff}>{savingCutoff ? (lang === 'hi' ? 'सेव हो रहा है…' : 'Saving…') : (lang === 'hi' ? 'कटऑफ सेव करें' : 'Save cutoff')}</button>
+                <input id="shortlist-cutoff" type="range" min="40" max="95" step="1" value={draftCutoff} onChange={e => setDraftCutoff(Number(e.target.value))} disabled={!canManageScores || scoresLocked || savingCutoff || Boolean(workflowError)} className="w-full accent-[#eb5e28]" />
+                <button type="submit" className="lg-pill px-3 py-1 text-xs disabled:opacity-50" disabled={!canManageScores || scoresLocked || savingCutoff || Boolean(workflowError) || draftCutoff === cutoff}>{savingCutoff ? (lang === 'hi' ? 'सेव हो रहा है…' : 'Saving…') : (lang === 'hi' ? 'कटऑफ सेव करें' : 'Save cutoff')}</button>
                 {scoresLocked && <p role="status" className="text-xs">{lang === 'hi' ? 'स्कोर लॉक हैं; कटऑफ नहीं बदल सकता।' : 'Scores are locked; the cutoff cannot change.'}</p>}
+                {!scoresLocked && !canManageScores && <p role="status" className="text-xs">{lang === 'hi' ? 'साझा मूल्यांकन का कटऑफ समीक्षक तय करते हैं।' : 'A reviewer manages the cutoff for shared assessments.'}</p>}
                 {cutoffError && <p role="alert" className="text-xs text-red-600">{cutoffError}</p>}
               </form>
               <div className="divide-y divide-[#e0dcd4] dark:divide-[#34312e]">

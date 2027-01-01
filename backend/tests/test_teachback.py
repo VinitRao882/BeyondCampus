@@ -76,15 +76,20 @@ def test_full_rounds_publication_and_credential(setup, scoped):
     r = client.post(published_api, headers=H, json={"submissionId": ID})
     assert r.status_code == 200, r.text
     assert r.json()["rubricScore"] == 88 and r.json()["evidenceStatus"] == "flagged"
-    candidate_id = client.get("/api/v1/state"+query, headers=RECRUITER).json()["candidates"][0]["id"] if scoped else CID
-    if scoped: assert candidate_id != CID
+    staff = client.get("/api/v1/state"+query, headers=RECRUITER).json()["candidates"]
+    published = next(c for c in staff if c["reviewerDecision"].get("hasTeachback"))
+    candidate_id = published["id"]
+    assert candidate_id != CID
+    assert "teachbackSubmissionId" not in published["reviewerDecision"]
+    assert "assessmentSubmissionId" not in published["reviewerDecision"]
+    reviewer_id = candidate_id if scoped else CID
     url = "/api/v1/teachback/published/"+candidate_id
     recruiter = client.get(url+query, headers=RECRUITER).json()["evidence"]
     assert recruiter["score"] == 74 and "quote" not in str(recruiter) and "answer" not in str(recruiter)
-    reviewer = client.get(url+query, headers=REVIEWER).json()["evidence"]
+    reviewer = client.get("/api/v1/teachback/published/"+reviewer_id+query, headers=REVIEWER).json()["evidence"]
     assert reviewer["score"] == 74 and "checks the input" in str(reviewer)
     assert client.get(url+query, headers=H).status_code == 403
-    review_url = url + "/review" + query
+    review_url = "/api/v1/teachback/published/"+reviewer_id + "/review" + query
     decision = {"version": reviewer["version"],"roundIndex":0,"criterionIndex":0,"agree":False}
     assert client.patch(review_url, headers=RECRUITER, json=decision).status_code == 403
     saved = client.patch(review_url, headers=REVIEWER, json=decision)
@@ -95,7 +100,7 @@ def test_full_rounds_publication_and_credential(setup, scoped):
     cfg.gemini_api_key = ""
     assert client.post("/api/v1/teachback/verify", json={"token": state["token"]}).json()["valid"]
     cfg.teachback_enabled = True
-    assert client.patch("/api/v1/reviewer/candidates/"+candidate_id+query, headers=REVIEWER, json={"status":"cleared","note":"Reviewed"}).status_code == 200
+    assert client.patch("/api/v1/reviewer/candidates/"+reviewer_id+query, headers=REVIEWER, json={"status":"cleared","note":"Reviewed"}).status_code == 200
     assert client.get(url+query, headers=RECRUITER).json()["evidence"]["score"] == 74
     # Changes to the stored evidence invalidate the linked signature.
     state["rounds"][0]["answer"] = "changed"

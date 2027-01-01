@@ -30,6 +30,27 @@ def redact_pii(text: str = "", identifiers=None) -> str:
     return cleaned
 
 
+def person_identifiers(*names):
+    """Include known name components, not arbitrary words from college names."""
+    result = []
+    for name in names:
+        if isinstance(name, str) and name.strip():
+            result.append(name.strip())
+            result.extend(part for part in re.findall(r"[^\W\d_]+", name) if len(part) >= 3)
+    return list(dict.fromkeys(result))
+
+
+def redact_identity_text(value, identifiers):
+    """Redact text projections without rewriting stored evidence or signatures."""
+    if isinstance(value, str):
+        return redact_pii(value, identifiers)
+    if isinstance(value, list):
+        return [redact_identity_text(item, identifiers) for item in value]
+    if isinstance(value, dict):
+        return {key: redact_identity_text(item, identifiers) for key, item in value.items()}
+    return value
+
+
 def _b64url_encode(raw: bytes) -> str:
     return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
 

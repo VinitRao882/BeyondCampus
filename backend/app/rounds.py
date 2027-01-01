@@ -8,10 +8,13 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 from .store import _utc_now, recompute_blind_ranks, recompute_decision_label
+from .security import person_identifiers, redact_identity_text
 
 LEGACY = "legacy"
 
 def require_round(store, task_id, user):
+    if task_id == LEGACY:
+        raise HTTPException(404, "Assessment not found")
     task = store.get_task(task_id)
     if not task:
         raise HTTPException(404, "Assessment not found")
@@ -19,6 +22,37 @@ def require_round(store, task_id, user):
     if user.role == "recruiter" and owner and owner != user.id:
         raise HTTPException(404, "Assessment not found")
     return task
+
+def can_manage_scores(task, user):
+    owner = (task.get("recruiterInfo") or {}).get("recruiterUserId")
+    # Shared cohorts are controlled by human platform reviewers, not whichever
+    # recruiter happens to arrive first. The unauthenticated local demo remains usable.
+    if owner:
+        return user.role == "recruiter" and user.id == owner
+    return user.role == "reviewer" or (user.role == "recruiter" and user.id == "local-demo")
+
+
+def require_score_manager(task, user):
+    if not can_manage_scores(task, user):
+        raise HTTPException(403, "Shared assessment scores are managed by a reviewer")
+
+
+def blind_projection(row):
+    candidate = deepcopy(row)
+    identity = candidate.pop("identity", None) or {}
+    identifiers = [*person_identifiers(identity.get("realName")), identity.get("college"),
+                   identity.get("portfolioUrl"), identity.get("city")]
+    decision = candidate.get("reviewerDecision", {})
+    # Submission linkage is private. TeachBack is fetched by the round alias.
+    decision.pop("assessmentSubmissionId", None)
+    if decision.pop("teachbackSubmissionId", None):
+        decision["hasTeachback"] = True
+    for field in ("vivaSummary", "vivaTranscript", "reviewerDecision"):
+        if field in candidate:
+            candidate[field] = redact_identity_text(candidate[field], identifiers)
+    candidate["identity"] = None
+    return candidate
+
 
 def empty_round(store):
     return dict(scoresLocked=False, lockedAt=None, identitiesRevealed=False,
@@ -79,6 +113,18 @@ def publish(store, task_id, candidate, secret):
         if existing and existing["reviewerDecision"].get("humanReviewed"):
             raise HTTPException(409, "A human reviewer has already decided this assessment")
         row = deepcopy(candidate)
+        if existing and existing.get("evidenceStatus") == "flagged":
+            # Retakes may update the assessment and proof, never clear a published flag.
+            row["evidenceStatus"] = "flagged"
+            row["reviewerDecision"].update(status="flagged", note="Prior published integrity flag retained; human review required.")
+            previous_telemetry = existing.get("telemetry") or {}
+            old_events = previous_telemetry.get("flaggedEvents", [])
+            current_telemetry = row.setdefault("telemetry", {})
+            for field in ("pasteBursts", "maxPasteLength"):
+                current_telemetry[field] = max(current_telemetry.get(field, 0), previous_telemetry.get(field, 0))
+            new_events = current_telemetry.setdefault("flaggedEvents", [])
+            seen = {event.get("id") for event in new_events}
+            new_events.extend(deepcopy(event) for event in old_events if event.get("id") not in seen)
         row["id"] = alias(secret, task_id, base_id)
         row["label"] = "Candidate " + row["id"][3:11] + (" · " + row["label"].split(" · ", 1)[1] if " · " in row["label"] else "")
         state["entries"][base_id] = row
@@ -173,7 +219,7 @@ def view(state, user, base_id=None):
     for key, row in entries.items():
         if user.role == "candidate" and key != base_id:
             continue
-        candidate = {**row, "identity": None}
+        candidate = {**row, "identity": None} if user.role == "candidate" else blind_projection(row)
         if user.role == "candidate":
             candidate["id"] = base_id
         elif user.role == "recruiter":

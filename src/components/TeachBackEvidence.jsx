@@ -35,8 +35,9 @@ export function TeachBackReport({ evidence, detailed = false, onReview, reviewBu
 }
 
 export default function TeachBackEvidence({ candidate, detailed = false }) {
-  if (!TEACHBACK_ENABLED || !candidate?.reviewerDecision?.teachbackSubmissionId) return null;
-  return <EvidenceLoader summary={candidate.reviewerDecision.teachbackScore} key={candidate.id + ':' + candidate.reviewerDecision.teachbackSubmissionId} id={candidate.id} detailed={detailed} />;
+  const decision = candidate?.reviewerDecision;
+  if (!TEACHBACK_ENABLED || !(decision?.hasTeachback || decision?.teachbackSubmissionId)) return null;
+  return <EvidenceLoader summary={candidate.reviewerDecision.teachbackScore} key={candidate.id + ':' + (decision.teachbackSubmissionId || decision.reviewedAt || decision.teachbackScore)} id={candidate.id} detailed={detailed} />;
 }
 function EvidenceLoader({ id, detailed, summary }) {
   const { lang } = useI18n();

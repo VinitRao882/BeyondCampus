@@ -4,6 +4,7 @@ from hashlib import sha256
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from app import auth, rounds
@@ -57,7 +58,7 @@ def invite(client, alias, recruiter="r1", q=Q):
 
 
 def lock(client):
-    assert client.post("/api/v1/recruiter/lock-scores"+Q, headers=h("r1")).status_code == 200
+    assert client.post("/api/v1/recruiter/lock-scores"+Q, headers=h("reviewer")).status_code == 200
 
 
 def row(client, alias, recruiter="r1", q=Q):
@@ -193,5 +194,67 @@ def test_legacy_live_identity_stays_sealed_but_seed_demo_remains(setup):
     for path in ("/api/v1/candidates", "/api/v1/state?roundId=legacy"):
         payload = client.get(path, headers=h("r1")).json()
         candidates = payload["candidates"] if isinstance(payload, dict) else payload
-        assert next(c for c in candidates if c["id"] == base("alice"))["identity"] is None
+        assert all(c["id"] != base("alice") for c in candidates)
+        assert next(c for c in candidates if c["id"] not in {"BC-101", "BC-102", "BC-103"})["identity"] is None
         assert next(c for c in candidates if c["id"] == "BC-101")["identity"] is not None
+
+
+def test_shared_controls_and_owned_controls_are_isolated(setup):
+    client, store, aliases = setup
+    for who in ("r1", "r2"):
+        assert not client.get("/api/v1/state"+Q, headers=h(who)).json()["canManageScores"]
+        assert client.patch("/api/v1/recruiter/cutoff"+Q, headers=h(who), json={"cutoff": 40}).status_code == 403
+        assert client.post("/api/v1/recruiter/lock-scores"+Q, headers=h(who)).status_code == 403
+    assert client.get("/api/v1/state"+Q, headers=h("reviewer")).json()["canManageScores"]
+    owned = "?roundId="+OTHER
+    assert client.get("/api/v1/state"+owned, headers=h("r1")).json()["canManageScores"]
+    assert client.post("/api/v1/recruiter/lock-scores"+owned, headers=h("r2")).status_code == 404
+    assert client.post("/api/v1/recruiter/lock-scores"+owned, headers=h("reviewer")).status_code == 403
+    assert client.patch("/api/v1/recruiter/cutoff"+owned, headers=h("r1"), json={"cutoff": 40}).status_code == 200
+    owned_row = dict(rounds.read_round(store, TASK)[1]["entries"][base("alice")], id=base("alice"), taskId=OTHER)
+    rounds.publish(store, OTHER, owned_row, Settings(_env_file=None).proof_signing_secret)
+    assert client.post("/api/v1/recruiter/lock-scores"+owned, headers=h("r1")).status_code == 200
+    assert not rounds.read_round(store, TASK)[1]["scoresLocked"]
+    lock(client)
+    assert invite(client, aliases["alice"]).status_code == 200
+    assert client.patch("/api/v1/recruiter/cutoff"+Q, headers=h("reviewer"), json={"cutoff": 40}).status_code == 409
+
+
+def test_flag_sticky_and_staff_projection_preserves_private_evidence(setup):
+    client, store, aliases = setup
+    _, before = rounds.read_round(store, TASK)
+    previous = before["entries"][base("eve")]
+    clean = dict(previous, id=base("eve"), evidenceStatus="verified",
+                 identity={"realName": "Eve Synthetic", "college": "Example College"},
+                 vivaTranscript=[{"q": "Explain", "a": "I am Eve from Example College"}],
+                 reviewerDecision={"status":"verified", "assessmentSubmissionId":"private-proof-id",
+                                   "teachbackSubmissionId":"private-proof-id", "teachbackScore":80})
+    secret = Settings(_env_file=None).proof_signing_secret
+    rounds.publish(store, TASK, clean, secret)
+    actual = rounds.read_round(store, TASK)[1]["entries"][base("eve")]
+    aid = actual["id"]
+    assert actual["evidenceStatus"] == "flagged" and not actual["shortlisted"]
+    assert actual["reviewerDecision"]["assessmentSubmissionId"] == "private-proof-id"
+    for who in ("r1", "reviewer"):
+        projected = row(client, aid, who)
+        assert projected["identity"] is None and projected["reviewerDecision"]["hasTeachback"]
+        assert "private-proof-id" not in str(projected)
+        assert "Eve" not in str(projected["vivaTranscript"])
+        assert "Example College" not in str(projected["vivaTranscript"])
+    own = client.get("/api/v1/state"+Q, headers=h("eve")).json()["candidates"][0]
+    assert own["reviewerDecision"]["assessmentSubmissionId"] == "private-proof-id"
+    assert client.patch("/api/v1/reviewer/candidates/"+aid+Q, headers=h("reviewer"), json={"status":"cleared","note":"Human reviewed"}).status_code == 200
+    with pytest.raises(HTTPException) as e:
+        rounds.publish(store, TASK, clean, secret)
+    assert e.value.status_code == 409
+    lock(client)
+    with pytest.raises(HTTPException) as e:
+        rounds.publish(store, TASK, dict(clean, id=base("new")), secret)
+    assert e.value.status_code == 409
+
+
+def test_legacy_reserved_identifier(setup):
+    client, store, _ = setup
+    payload = dict(TASK_BRIEF, id="legacy")
+    assert client.post("/api/v1/tasks", headers=h("r1"), json=payload).status_code == 422
+    assert store.get_task("legacy") is None
