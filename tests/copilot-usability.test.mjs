@@ -25,7 +25,7 @@ test('candidate navigation explains prerequisites without hiding eligible steps'
   assert.match(candidateStageBlock({},'/candidate/viva'), /Run coding/);
   const submitted = {testReport:{submissionId:'s1'}};
   assert.equal(candidateStageBlock(submitted,'/candidate/viva'),'');
-  assert.match(candidateStageBlock(submitted,'/candidate/teachback'),/Complete Live Viva/);
+  assert.match(candidateStageBlock(submitted,'/candidate/teachback'),/Explain your code/);
   const issued = {...submitted, vivaCompletedAt:'now',proofClaims:{submissionId:'s1'},proofToken:'token'};
   assert.equal(candidateStageBlock(issued,'/candidate/teachback'),'');
   assert.match(candidateStageBlock({...issued,testReport:{submissionId:'s2'}},'/candidate/teachback','hi'), /पहले/);

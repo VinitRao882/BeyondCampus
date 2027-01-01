@@ -27,7 +27,7 @@ const pickText = (field, lang) => (typeof field === 'string' ? field : field?.[l
 
 export default function CandidateDashboard() {
   const { session } = useAuth();
-  const { lang } = useI18n();
+  const { lang, t } = useI18n();
   const navigate = useNavigate();
   const { liveSession, taskSessions, selectTask, candidates, scoresLocked } = useBeyondCampus();
   const tr = (en, hi) => (lang === 'hi' ? hi : en);
@@ -103,16 +103,16 @@ export default function CandidateDashboard() {
       return {
         label: own || USE_MOCK_API ? tr('Submitted to Review', 'समीक्षा के लिए सबमिट') : tr('Previously submitted · open to check', 'पहले सबमिट किया · जाँचें'),
         tone: 'border-[#f39f7e] bg-[#fbdfd4] text-[#97350e] dark:border-[#97350e] dark:bg-[#321205] dark:text-[#f7bfa9]',
-        cta: tr('View Scorecard', 'प्रूफ़ कार्ड देखें'),
+        cta: t.shell.navItems.proof,
         target: '/candidate/proof-card',
       };
     }
     if (liveSessionForTask.proofToken && liveSessionForTask.proofClaims?.taskId === id) {
       return {
-        label: tr('Credential Issued', 'प्रमाणपत्र जारी'),
+        label: scoresLocked ? tr('Scorecard ready · review closed', 'स्कोरकार्ड तैयार · समीक्षा बंद') : tr('Scorecard ready · not submitted', 'स्कोरकार्ड तैयार · अभी नहीं भेजा'),
         tone: 'border-[#f39f7e] bg-[#fbdfd4] text-[#97350e] dark:border-[#97350e] dark:bg-[#321205] dark:text-[#f7bfa9]',
-        cta: tr('Open Scorecard', 'प्रूफ़ कार्ड खोलें'),
-        target: '/candidate/proof-card',
+        cta: scoresLocked ? t.shell.navItems.proof : t.shell.steps.submit,
+        target: scoresLocked ? '/candidate/proof-card' : '/candidate/proof-card#review-submit',
       };
     }
     if (liveSessionForTask.testReport?.taskId === id) {
@@ -122,14 +122,14 @@ export default function CandidateDashboard() {
           `टेस्ट ${liveSessionForTask.testReport.passedCount}/${liveSessionForTask.testReport.totalCount} · वाइवा शेष`
         ),
         tone: 'border-[#ccc5b9] bg-[#eae8e3] text-[#403d39] dark:border-[#5c5852] dark:bg-[#272523] dark:text-[#dbd9d6]',
-        cta: tr('Explain your code', 'वाइवा जारी रखें'),
+        cta: t.shell.navItems.viva,
         target: '/candidate/viva',
       };
     }
     return {
       label: tr('Available · Ready', 'उपलब्ध · तैयार'),
       tone: 'border-[#e0dcd4] bg-[#f5f3f1] text-[#403d39] dark:border-[#34312e] dark:bg-[#161615] dark:text-[#ccc5b9]',
-      cta: tr('View assessment brief', 'मूल्यांकन निर्देश देखें'),
+      cta: t.shell.navItems.task,
       target: '/candidate/task',
     };
   };
@@ -146,12 +146,12 @@ export default function CandidateDashboard() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#e4e4e4]">
-            {tr('Candidate Dashboard', 'उम्मीदवार डैशबोर्ड')}
+            {t.shell.navItems.candidateDashboard}
           </h1>
           <p className="mt-1 text-xs text-[#464646] dark:text-[#8f8f8f]">
             {tr(
-              'View available practical assessments, track your evaluation progress, and manage your sealed profile.',
-              'असाइन किए गए व्यावहारिक टास्क देखें, अपनी प्रगति ट्रैक करें और गोपनीय प्रोफ़ाइल प्रबंधित करें।'
+              'Choose an assessment below. Read the task, write code, explain it, then submit your scorecard for review.',
+              'नीचे मूल्यांकन चुनें। टास्क पढ़ें, कोड लिखें, समझाएँ और स्कोरकार्ड समीक्षा के लिए भेजें।'
             )}
           </p>
         </div>
@@ -223,7 +223,7 @@ export default function CandidateDashboard() {
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-display text-base font-semibold text-[#000000] dark:text-[#e4e4e4]">
-              {tr('Your Available Assessments', 'आपके असाइन किए गए असेसमेंट')}
+              {tr('Your Available Assessments', 'आपके उपलब्ध मूल्यांकन')}
             </h2>
             <p className="mt-0.5 text-xs text-[#575757] dark:text-[#8f8f8f]">
               {candidateSkills.length > 0

@@ -6,13 +6,12 @@ import LangToggle from './LangToggle';
 import ThemeToggle from './ThemeToggle';
 import ProfileMenu from './ProfileMenu';
 import { BrandMark } from './BrandLogo';
-import { ROUTE_TITLES } from './Sidebar';
 
 export default function Navbar({ sidebarOpen, sidebarCollapsed, onToggleSidebar }) {
   const { t } = useI18n();
   const { session } = useAuth();
   const { pathname } = useLocation();
-  const pageTitle = t.shell.routes[pathname] || ROUTE_TITLES[pathname] || t.shell.routes['/'];
+  const pageTitle = t.shell.routes[pathname] || t.shell.routes['/'];
   const toggleLabel = sidebarCollapsed ? t.shell.expandSidebar : t.shell.collapseSidebar;
 
   return (
