@@ -487,13 +487,33 @@ def test_production_guard_and_registered_identifier_redaction(tmp_path):
 def test_redact_pii_matches_formatted_international_phone_without_masking_technical_numbers():
     from app.security import redact_pii
 
-    result = redact_pii("Contact +1 415 555 0132 or +44 (20) 7946-0958; use x + 1 and HTTP 404.")
+    result = redact_pii(
+        "Contact +1 415 555 0132 or +44 (20) 7946-0958; use x + 1, HTTP 404, "
+        "version 1.2.3, 192.0.2.1, and 4155550132."
+    )
 
     assert result.count("[REDACTED-PHONE]") == 2
     assert "+1 415 555 0132" not in result
     assert "+44 (20) 7946-0958" not in result
     assert "x + 1" in result
     assert "HTTP 404" in result
+    assert "1.2.3" in result
+    assert "192.0.2.1" in result
+    assert "4155550132" in result
+
+
+def test_redact_pii_only_matches_scheme_less_profile_urls_and_preserves_punctuation():
+    from app.security import redact_pii
+
+    result = redact_pii(
+        "Profiles: github.com/ravik99, www.linkedin.com/in/ravik99. "
+        "Keep github.com/acme/repo, github.com, and github.com alone."
+    )
+
+    assert result.count("[REDACTED-LINK]") == 2
+    assert result.startswith("Profiles: [REDACTED-LINK], [REDACTED-LINK].")
+    assert "github.com/acme/repo" in result
+    assert "github.com alone" in result
 
 
 def test_builtin_judge0_does_not_trust_pass_flags(tmp_path):

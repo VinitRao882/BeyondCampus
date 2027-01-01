@@ -11,9 +11,12 @@ _PHONE_RE = re.compile(r"(?<!\d)(?:\+91[\s-]?)?[6-9](?:[\s-]?\d){9}(?!\d)")
 _INTERNATIONAL_PHONE_RE = re.compile(
     r"(?<![\w])\+\d{1,3}[ -]\(?\d{1,4}\)?(?:[ -]\d{1,4}){2,4}(?![\w])"
 )
-_SCHEMELESS_URL_RE = re.compile(
-    r"(?<![\w@])(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}"
-    r"(?::\d{1,5})?(?:/[^\s<>.,!?;:)]*)+"
+_SCHEMELESS_PROFILE_URL_RE = re.compile(
+    r"(?<![\w@])(?:www\.)?(?:"
+    r"github\.com/[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?(?![\w/-])"
+    r"|linkedin\.com/in/[A-Za-z0-9][A-Za-z0-9_-]*(?:/[^\s<>.,!?;:)]*)?"
+    r")(?:[?#][^\s<>.,!?;:)]*)?",
+    re.IGNORECASE,
 )
 _ACRONYM_INST_RE = re.compile(r"\b(IIT|NIT|IIIT|BITS|VIT|SRM|COEP|PICT|MIT|Stanford|Harvard)\b", re.IGNORECASE)
 _NAMED_INST_RE = re.compile(
@@ -30,13 +33,18 @@ def redact_pii(text: str = "", identifiers=None) -> str:
         if value and len(value.strip()) >= 3:
             cleaned = re.sub(r"(?<!\w)" + re.escape(value.strip()) + r"(?!\w)", "[REDACTED-IDENTITY]", cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r"https?://[^\s<>]+", "[REDACTED-LINK]", cleaned)
-    cleaned = _SCHEMELESS_URL_RE.sub("[REDACTED-LINK]", cleaned)
+    cleaned = _SCHEMELESS_PROFILE_URL_RE.sub("[REDACTED-LINK]", cleaned)
     cleaned = _EMAIL_RE.sub("[REDACTED-EMAIL]", cleaned)
-    cleaned = _INTERNATIONAL_PHONE_RE.sub("[REDACTED-PHONE]", cleaned)
+    cleaned = _INTERNATIONAL_PHONE_RE.sub(_redact_international_phone, cleaned)
     cleaned = _PHONE_RE.sub("[REDACTED-PHONE]", cleaned)
     cleaned = _ACRONYM_INST_RE.sub("[REDACTED-INSTITUTION]", cleaned)
     cleaned = _NAMED_INST_RE.sub("[REDACTED-INSTITUTION]", cleaned)
     return cleaned
+
+
+def _redact_international_phone(match: re.Match) -> str:
+    digits = re.sub(r"\D", "", match.group())
+    return "[REDACTED-PHONE]" if 8 <= len(digits) <= 15 else match.group()
 
 
 def person_identifiers(*names):
