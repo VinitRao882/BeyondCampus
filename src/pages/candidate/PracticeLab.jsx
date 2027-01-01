@@ -55,7 +55,7 @@ const copy = {
     yourAnswer: 'आपका उत्तर',
     correctAnswer: 'सही उत्तर',
     chooseAnswer: 'आगे बढ़ने के लिए एक उत्तर चुनें।',
-    exerciseProgress: (current, total) => `${current} में से ${total}`,
+    exerciseProgress: (current, total) => `${total} में से ${current}`,
     completedProgress: (count, total) => `${total} में से ${count} पूरे`,
   },
 };
