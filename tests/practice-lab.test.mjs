@@ -8,6 +8,7 @@ import {
   practiceReducer,
   validateQuestionBank,
 } from '../src/services/practiceLab.js';
+import { navigationLabels } from '../src/services/navigationLabels.js';
 
 test('practice question bank has unique IDs, valid answers, and complete English and Hindi text', () => {
   assert.deepEqual(validateQuestionBank(PRACTICE_QUESTIONS), []);
@@ -78,6 +79,47 @@ test('candidate route and sidebar navigation stay candidate-only and searchable 
   const sidebar = readFileSync(new URL('../src/components/Sidebar.jsx', import.meta.url), 'utf8');
   assert.match(app, /path="\/candidate\/practice" element={<ProtectedRoute allowedRoles={\['candidate'\]}><PracticeLab \/><\/ProtectedRoute>} \/>/);
   assert.match(sidebar, /to: '\/candidate\/practice', labelKey: 'practice'/);
-  assert.match(sidebar, /lang === 'hi' \? 'अभ्यास लैब' : 'Practice Lab'/);
+  assert.equal(navigationLabels('en').routes['/candidate/practice'], 'Practice Lab');
+  assert.equal(navigationLabels('hi').routes['/candidate/practice'], 'अभ्यास लैब');
+  assert.equal(navigationLabels('en').navItems.practice, 'Practice Lab');
+  assert.equal(navigationLabels('hi').navItems.practice, 'अभ्यास लैब');
   assert.match(sidebar, /items\.filter\(\(item\) => navLabel\(item\)\.toLowerCase\(\)\.includes\(q\)\)/);
+});
+
+test('primary button text meets normal-text contrast in light, dark, and hover styles', () => {
+  const stylesheet = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+  const declarations = (selector) => {
+    const escapedSelector = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const match = stylesheet.match(new RegExp(`(?:^|\\n)${escapedSelector}\\s*\\{([^}]*)\\}`));
+    assert.ok(match, `missing CSS rule: ${selector}`);
+    return Object.fromEntries([...match[1].matchAll(/([\w-]+)\s*:\s*([^;]+);/g)].map(([, key, value]) => [key, value.trim()]));
+  };
+  const luminance = (hex) => {
+    const channels = [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16) / 255);
+    const [red, green, blue] = channels.map((channel) => channel <= 0.04045
+      ? channel / 12.92
+      : ((channel + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  };
+  const contrast = (foreground, background) => {
+    const values = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
+    return (values[0] + 0.05) / (values[1] + 0.05);
+  };
+
+  for (const selector of [
+    '.lg-pill-primary',
+    '.lg-pill-primary:hover',
+    'html.dark .lg-pill-primary',
+    'html.dark .lg-pill-primary:hover',
+  ]) {
+    const style = declarations(selector);
+    assert.ok(contrast('#fffcf2', style['background-color']) >= 4.5, `${selector} contrast is too low`);
+  }
+});
+
+test('completion review includes original code snippets', () => {
+  const practiceLab = readFileSync(new URL('../src/pages/candidate/PracticeLab.jsx', import.meta.url), 'utf8');
+  const codeQuestions = PRACTICE_QUESTIONS.filter((question) => question.code);
+  assert.ok(codeQuestions.length > 0);
+  assert.match(practiceLab, /reviewQuestion\.code && \(\s*<pre[\s\S]*?<code>\{reviewQuestion\.code\}<\/code>/);
 });

@@ -138,6 +138,11 @@ export default function PracticeLab() {
                   return (
                     <li key={reviewQuestion.id} className="rounded-xl border border-[#e0dcd4] p-4 dark:border-[#403d39]">
                       <h3 className="text-sm font-semibold text-[#252422] dark:text-[#fffcf2]">{localized(reviewQuestion.prompt)}</h3>
+                      {reviewQuestion.code && (
+                        <pre className="mt-3 overflow-x-auto rounded-xl bg-[#f5f3f1] p-3 text-sm text-[#252422] dark:bg-[#252422] dark:text-[#fffcf2]">
+                          <code>{reviewQuestion.code}</code>
+                        </pre>
+                      )}
                       <p className="mt-2 text-xs text-[#6a655e] dark:text-[#b6b2ad]">
                         {text.yourAnswer}: {localized(reviewQuestion.choices.find((choice) => choice.id === result?.choiceId)?.label || correctChoice.label)}
                       </p>

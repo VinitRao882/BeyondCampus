@@ -371,10 +371,20 @@ html.dark .lg-pill:hover {
     transform 110ms var(--ease-ui);
 }
 
+.lg-pill-primary {
+  background-color: #97350e;
+  border-color: #97350e;
+}
+
 .lg-pill-primary:hover,
 .lg-pill-dark:hover {
   background-color: #ca4713;
   border-color: #ca4713;
+}
+
+.lg-pill-primary:hover {
+  background-color: #7c2b0b;
+  border-color: #7c2b0b;
 }
 
 .lg-pill-primary:active,
@@ -390,10 +400,20 @@ html.dark .lg-pill-dark {
   box-shadow: inset 0 1px 0 rgba(255, 252, 242, 0.22);
 }
 
+html.dark .lg-pill-primary {
+  background-color: #97350e;
+  border-color: #97350e;
+}
+
 html.dark .lg-pill-primary:hover,
 html.dark .lg-pill-dark:hover {
   background-color: #ef7f53;
   border-color: #ef7f53;
+}
+
+html.dark .lg-pill-primary:hover {
+  background-color: #7c2b0b;
+  border-color: #7c2b0b;
 }
 
 .lg-pill-sky {

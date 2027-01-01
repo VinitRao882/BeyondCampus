@@ -67,9 +67,7 @@ export default function Sidebar({ open, collapsed = false, onClose, isOnline }) 
   const { pathname } = useLocation();
   const [query, setQuery] = useState('');
   const searchRef = useRef(null);
-  const navLabel = (item) => item.labelKey === 'practice'
-    ? (lang === 'hi' ? 'अभ्यास लैब' : 'Practice Lab')
-    : t.shell.navItems[item.labelKey];
+  const navLabel = (item) => t.shell.navItems[item.labelKey];
 
   useEffect(() => {
     const onKeyDown = (e) => {
