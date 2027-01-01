@@ -81,12 +81,12 @@ export default function Landing() {
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
-  const floatingChips = [
-    { label: chips.pii, Icon: ShieldCheck, dot: 'bg-[#eb5e28]', anim: 'bc-float-a', delay: '0s' },
-    { label: chips.sync, Icon: Database, dot: 'bg-[#6a655e] dark:bg-[#ccc5b9]', anim: 'bc-float-b', delay: '1.1s' },
-    { label: chips.jws, Icon: KeyRound, dot: 'bg-[#ca4713] dark:bg-[#f39f7e]', anim: 'bc-float-c', delay: '0.6s' },
-    { label: chips.viva, Icon: Mic, dot: 'bg-[#eb5e28]', anim: 'bc-float-a', delay: '1.7s' },
-    { label: chips.sandbox, Icon: Terminal, dot: 'bg-[#ab9f8b] dark:bg-[#928c84]', anim: 'bc-float-b', delay: '2.2s' },
+  const safeguards = [
+    { label: chips.pii, Icon: ShieldCheck },
+    { label: chips.sync, Icon: Database },
+    { label: chips.jws, Icon: KeyRound },
+    { label: chips.viva, Icon: Mic },
+    { label: chips.sandbox, Icon: Terminal },
   ];
 
   const constraintIcons = [EyeOff, Gauge, Fingerprint];
@@ -170,15 +170,22 @@ export default function Landing() {
               <Link to="/login" className="font-semibold text-[#b83c0c] underline underline-offset-4 dark:text-[#ef7f53]">{t.shell.signIn}</Link>
             </p>
           )}
-          <div aria-hidden="true" className="pointer-events-none mx-auto mt-8 hidden max-w-4xl flex-wrap justify-center gap-x-3 gap-y-5 xl:flex">
-            {floatingChips.map(({ label, Icon, dot, anim, delay }) => (
-              <span key={label} style={{ animationDelay: delay }} className={`${anim} lg-pill inline-flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium`}>
-                <span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} />
-                <Icon className="h-4 w-4 opacity-75" strokeWidth={1.6} />
-                <span className="whitespace-nowrap">{label}</span>
-              </span>
+          <ul
+            aria-label={lang === 'hi' ? 'प्लेटफ़ॉर्म सुरक्षा' : 'Platform safeguards'}
+            className="bc-enter bc-delay-2 mx-auto mt-8 hidden max-w-5xl flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-[#e0dcd4]/80 pt-5 text-xs font-medium text-[#6a655e] dark:border-[#272523] dark:text-[#928c84] xl:flex"
+          >
+            {safeguards.map(({ label, Icon }, idx) => (
+              <li key={label} className="inline-flex items-center gap-4">
+                {idx > 0 && (
+                  <span aria-hidden="true" className="h-3 w-px shrink-0 bg-[#d6d0c6] dark:bg-[#34312e]" />
+                )}
+                <span className="inline-flex cursor-default select-none items-center gap-2 whitespace-nowrap">
+                  <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+                  <span>{label}</span>
+                </span>
+              </li>
             ))}
-          </div>
+          </ul>
         </section>
 
         <section aria-label="Platform highlights" className="relative z-10 mx-auto w-full max-w-6xl px-4 pb-20 pt-6 sm:px-6 sm:pb-24" onMouseLeave={() => setHoveredCard(null)}>
