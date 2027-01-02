@@ -67,7 +67,7 @@ export default function InterviewInbox({ offlineOnly }) {
     {!items.length && !error && !busy && online && !offlineOnly && <p className="text-sm opacity-75">{tr('No interview invitations yet.', 'अभी कोई साक्षात्कार निमंत्रण नहीं है।')}</p>}
     {items.map(invite => <article key={invite.id} className="lg-well rounded-lg p-3 space-y-2">
       <div className="flex flex-wrap justify-between gap-2">
-        <div><h3 className="font-semibold text-sm">{l(invite.taskTitle)}</h3><p className="text-xs">{tr("Recruiter profile", "भर्ती अधिकारी की प्रोफ़ाइल")}: {invite.companyName} · {invite.recruiterName}</p></div>
+        <div><h3 className="font-semibold text-sm">{l(invite.taskTitle)}</h3><p className="text-xs">{tr("Recruiter profile", "भर्ती अधिकारी की प्रोफ़ाइल")}: {[invite.companyName && !/^company not specified$/i.test(invite.companyName.trim()) ? invite.companyName.trim() : '', invite.recruiterName?.trim()].filter(Boolean).join(' · ') || tr('Verified recruiter', 'सत्यापित भर्ती अधिकारी')}</p></div>
         <span className="text-xs font-semibold">{invitationLabel(invite.status, lang)}</span>
       </div>
       <p className="text-xs opacity-80">{tr('Respond by', 'उत्तर देने की समय सीमा')}: {new Date(invite.expiresAt).toLocaleString(lang === 'hi' ? 'hi-IN' : 'en-IN')}</p>

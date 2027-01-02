@@ -270,7 +270,7 @@ export default function TaskPublisher() {
             <label className="block font-medium text-[#403d39] dark:text-[#ccc5b9]">
               {tr('Task ID (slug)', 'टास्क ID (स्लग)')}
             </label>
-            <input className={inputClass} name="id" required pattern="[a-z0-9-]{3,64}" value={taskId} onChange={(e) => setTaskId(e.target.value)} placeholder="task-arrays-004" />
+            <input className={inputClass} name="id" required pattern="[a-z0-9\-]{3,64}" value={taskId} onChange={(e) => setTaskId(e.target.value)} placeholder="task-arrays-004" />
           </div>
           <div>
             <label className="block font-medium text-[#403d39] dark:text-[#ccc5b9]">

@@ -233,6 +233,24 @@ export default function Workspace() {
       : testReport?.engine === 'local-python'
       ? 'Local Python (development)'
       : 'Simulated preview runner';
+  const isFastApiTask =
+    task.id === 'task-fastapi-001' ||
+    (Array.isArray(task.stack) && task.stack.some((s) => /fastapi/i.test(String(s)))) ||
+    /\bFastAPI\b/.test(task.starterCode || '');
+  const hiddenTestCount =
+    (Array.isArray(task.hiddenTestsPreview?.[lang]) && task.hiddenTestsPreview[lang].length) ||
+    (Array.isArray(task.hiddenTestsPreview?.en) && task.hiddenTestsPreview.en.length) ||
+    0;
+  const editorTitle = isFastApiTask ? 'solution.py (FastAPI)' : t.workspace.editorTitle;
+  const hiddenEvalNote = isFastApiTask
+    ? (lang === 'hi'
+        ? `सबमिट पर ${hiddenTestCount || 5} छिपे हुए यूनिट टेस्ट आपके FastAPI एंडपॉइंट की जाँच करेंगे`
+        : `${hiddenTestCount || 5} hidden unit tests evaluate your FastAPI endpoint on submit`)
+    : hiddenTestCount > 0
+    ? (lang === 'hi'
+        ? `सबमिट पर ${hiddenTestCount} छिपे हुए यूनिट टेस्ट आपके Python समाधान की जाँच करेंगे`
+        : `${hiddenTestCount} hidden unit tests evaluate your Python solution on submit`)
+    : t.workspace.hiddenEvalNote;
 
   return (
     <div className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6 lg:px-8">
@@ -278,7 +296,7 @@ export default function Workspace() {
           <div className="lg-card overflow-hidden rounded-xl">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e0dcd4] bg-[#f5f3f1] px-4 py-2.5 dark:border-[#34312e] dark:bg-[#161615]">
               <div className="flex items-center gap-2">
-                <span className="font-mono-tabular text-xs font-semibold text-[#252422] dark:text-[#fffcf2]">{t.workspace.editorTitle}</span>
+                <span className="font-mono-tabular text-xs font-semibold text-[#252422] dark:text-[#fffcf2]">{editorTitle}</span>
                 <span className="font-mono-tabular rounded border border-[#d6d0c6] bg-[#fffefc] px-1.5 py-0.5 text-[10px] text-[#403d39] dark:border-[#403d39] dark:bg-[#252422] dark:text-[#b6b2ad]">Python 3.11</span>
               </div>
               <div className="flex items-center gap-1.5">
@@ -307,7 +325,7 @@ export default function Workspace() {
                 <pre ref={highlightRef} aria-hidden="true" className="code-editor pointer-events-none m-0 h-full w-full overflow-hidden whitespace-pre p-4 text-[13px] leading-6 text-[#24292f] dark:text-[#d4d4d4]">
                   {codeLines.map((line, idx) => <div key={idx}>{renderHighlightedLine(line, idx)}{line.length === 0 ? ' ' : null}</div>)}
                 </pre>
-                <label htmlFor="bc-code-editor" className="sr-only">Python FastAPI code editor</label>
+                <label htmlFor="bc-code-editor" className="sr-only">{isFastApiTask ? 'Python FastAPI code editor' : 'Python code editor'}</label>
                 <textarea
                   id="bc-code-editor"
                   value={code}
@@ -386,7 +404,7 @@ export default function Workspace() {
             {!testReport ? (
               <div className="flex items-center gap-2.5 px-4 py-5 text-xs text-[#575757] dark:text-[#7a7a7a]">
                 <Lock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-                <span>{t.workspace.hiddenEvalNote}</span>
+                <span>{hiddenEvalNote}</span>
               </div>
             ) : (
               <>

@@ -176,7 +176,11 @@ export default function Auth({ defaultMode = 'signup' }) {
           t.toasts.signedUpMsgTpl.replace('{id}', res?.session?.id || previewBlindId)
         );
       } else {
-        const res = await signIn({ role, email: email.trim(), password });
+        const res = await signIn({
+          role: isSupabaseAuth && !isStaffRedirect ? undefined : role,
+          email: email.trim(),
+          password,
+        });
         if (res?.error) {
           setError(res.error.message);
           toast.error(t.toasts.signInFailedTitle, res.error.message);
@@ -250,7 +254,7 @@ export default function Auth({ defaultMode = 'signup' }) {
                 onClick={() => switchMode('signup')}
                 className={`relative z-10 inline-flex h-full items-center justify-center rounded-full px-3 text-xs font-semibold whitespace-nowrap transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#eb5e28] ${
                   mode === 'signup'
-                    ? 'text-[#fffcf2]'
+                    ? 'text-[#1a1917]'
                     : 'text-[#6a655e] hover:text-[#252422] dark:text-[#aba8a4] dark:hover:text-[#fffcf2]'
                 }`}
               >
@@ -263,7 +267,7 @@ export default function Auth({ defaultMode = 'signup' }) {
                 onClick={() => switchMode('signin')}
                 className={`relative z-10 inline-flex h-full items-center justify-center rounded-full px-3 text-xs font-semibold whitespace-nowrap transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#eb5e28] ${
                   mode === 'signin'
-                    ? 'text-[#fffcf2]'
+                    ? 'text-[#1a1917]'
                     : 'text-[#6a655e] hover:text-[#252422] dark:text-[#aba8a4] dark:hover:text-[#fffcf2]'
                 }`}
               >

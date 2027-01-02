@@ -103,6 +103,20 @@ function AppLayout() {
   };
 
   useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const handleResize = (e) => {
+      if (e.matches) setSidebarOpen(false);
+    };
+    if (mq.matches) setSidebarOpen(false);
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', handleResize);
+      return () => mq.removeEventListener('change', handleResize);
+    }
+    mq.addListener(handleResize);
+    return () => mq.removeListener(handleResize);
+  }, []);
+
+  useEffect(() => {
     if (isLanding || isAuthPage) return undefined;
     const onKeyDown = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {

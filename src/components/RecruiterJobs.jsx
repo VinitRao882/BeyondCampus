@@ -106,7 +106,7 @@ export default function RecruiterJobs() {
             <Link to="/recruiter/reveal" onClick={()=>setStaffRound(job.taskId)} className="lg-pill px-3 py-2 text-xs inline-flex gap-1 items-center">{tr('Interview invitations','साक्षात्कार निमंत्रण')}<ArrowRight className="h-3 w-3"/></Link>
           </div>
           {phase === 'ready' ? <div aria-live="polite" className="space-y-2">
-            <strong className="text-sm">{pipeline.data.applications.length} {tr('applicants','आवेदक')}</strong>
+            <strong className="text-sm">{pipeline.data.applications.length} {tr(pipeline.data.applications.length === 1 ? 'applicant' : 'applicants','आवेदक')}</strong>
             {pipeline.data.applications.map(a=><div className="flex flex-wrap gap-2 justify-between border-t border-current/10 pt-2 text-xs" key={a.candidateAlias}><span className="font-mono break-all">{a.candidateAlias}</span><span>{jobStageLabel(a.stage,lang)}{a.evidenceStatus==='flagged' ? ' · '+tr('Flagged','फ्लैग') : ''}</span></div>)}
           </div> : phase === 'error' ? <div role="alert" className="text-sm">
             <p>{tr('Could not load the applicant pipeline.','आवेदक स्थिति लोड नहीं हो सकी।')}</p>

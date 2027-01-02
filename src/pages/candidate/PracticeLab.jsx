@@ -103,7 +103,7 @@ export default function PracticeLab() {
             className="h-2 overflow-hidden rounded-full bg-[#eae8e3] dark:bg-[#34312e]"
           >
             <div
-              className="h-full rounded-full bg-[#97350e] transition-[width] dark:bg-[#ef7f53]"
+              className="h-full rounded-full bg-[#eb5e28] transition-[width] dark:bg-[#ef7f53]"
               style={{ width: `${(completedCount / PRACTICE_QUESTIONS.length) * 100}%` }}
             />
           </div>

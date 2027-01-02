@@ -113,7 +113,8 @@ test('primary button text meets normal-text contrast in light, dark, and hover s
     'html.dark .lg-pill-primary:hover',
   ]) {
     const style = declarations(selector);
-    assert.ok(contrast('#fffcf2', style['background-color']) >= 4.5, `${selector} contrast is too low`);
+    const foreground = style.color || '#fffcf2';
+    assert.ok(contrast(foreground, style['background-color']) >= 4.5, `${selector} contrast is too low`);
   }
 });
 

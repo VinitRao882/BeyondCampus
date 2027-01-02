@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Home,
   GraduationCap,
@@ -65,6 +65,7 @@ export default function Sidebar({ open, collapsed = false, onClose, isOnline }) 
   const stageBlock = to => candidateStageBlock(liveSession, to, lang);
   const toast = useToast();
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const searchRef = useRef(null);
   const navLabel = (item) => t.shell.navItems[item.labelKey];
@@ -203,6 +204,7 @@ export default function Sidebar({ open, collapsed = false, onClose, isOnline }) 
               onClick={async () => {
                 await signOut();
                 toast.info(t.toasts.signedOutTitle, t.toasts.signedOutMsg);
+                navigate('/login', { replace: true, state: null });
               }}
               title={t.shell.signOut}
               aria-label={t.shell.signOut}

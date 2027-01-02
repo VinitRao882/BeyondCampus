@@ -541,7 +541,12 @@ function WorkflowProvider({ children, session, isSupabaseAuth }) {
       canManageScores: roundReady && !historical && (USE_MOCK_API ? session?.role === 'recruiter' : state.canManageScores),
       scoresLocked: !roundReady || historical || state.scoresLocked,
       identitiesRevealed: roundReady && state.identitiesRevealed,
-      liveSession: {...state.liveSession, publishedToReview:isPublishedAssessment(state.liveSession, (roundReady ? state.candidates : []).find(c=>c.id===state.liveSession.candidateId), USE_MOCK_API)},
+      liveSession: {
+        ...state.liveSession,
+        publishedToReview: roundReady
+          ? isPublishedAssessment(state.liveSession, state.candidates.find(c => c.id === state.liveSession.candidateId), USE_MOCK_API)
+          : Boolean(state.liveSession.publishedToReview),
+      },
       candidates: (roundReady ? state.candidates : []).map(c => ({ ...c, identity: state.identitiesRevealed && session?.role === 'recruiter' ? c.identity : null })),
       workflowError,
       clearAssessment,

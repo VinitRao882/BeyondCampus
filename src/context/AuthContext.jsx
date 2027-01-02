@@ -385,8 +385,8 @@ export function AuthProvider({ children }) {
             },
           };
         }
-        const requested = normalizeRole(role);
-        if (hydrated.role === 'candidate' && requested !== 'candidate') {
+        const requested = role ? normalizeRole(role) : null;
+        if (requested && hydrated.role === 'candidate' && requested !== 'candidate') {
           await supabase.auth.signOut().catch(() => {});
           setSession(null);
           return {
