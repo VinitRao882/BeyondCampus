@@ -103,6 +103,7 @@ class HiddenCase(BaseModel):
     expectedOutput: str = Field(max_length=2000)
 
 class TaskCreateRequest(BaseModel):
+    jobOnly: bool = False
     id: str = Field(min_length=3, max_length=64, pattern=r"^[a-z0-9-]+$")
     role: str = Field(min_length=2, max_length=120)
     title: str = Field(min_length=3, max_length=160)
@@ -170,3 +171,10 @@ class HealthOut(BaseModel):
     ok: bool = True
     judge0: dict[str, Any] = Field(default_factory=dict)
     ai: dict[str, Any] = Field(default_factory=dict)
+
+class InterviewInviteRequest(BaseModel):
+    candidateId: str = Field(min_length=1, max_length=100)
+
+
+class InterviewResponseRequest(BaseModel):
+    decision: Literal["accepted", "declined"]

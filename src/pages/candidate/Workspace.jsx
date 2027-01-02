@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Play, RotateCcw, Lightbulb, CheckCircle2, XCircle, Loader2, Clock, Lock, Sparkles } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { isApplicationRequired, applicationRequiredMessage } from '../../services/jobPipeline';
 import { accountKey, evaluateThenApply } from '../../services/workflowRules';
 import { useI18n } from '../../hooks/useI18n';
 import { useTelemetry } from '../../hooks/useTelemetry';
@@ -83,6 +84,7 @@ export default function Workspace() {
   const [running, setRunning] = useState(false);
   const [testReport, setTestReport] = useState(liveSession.testReport);
   const [runError, setRunError] = useState('');
+  const [applicationRequired, setApplicationRequired] = useState(false);
   const [selectedTestId, setSelectedTestId] = useState(null);
   const [backendHealth, setBackendHealth] = useState(null);
   const [twistSpec, setTwistSpec] = useState(null);
@@ -110,7 +112,7 @@ export default function Workspace() {
       setTask(data);
       setCode((current) => (current ? current : data.starterCode));
       fetchTaskTwist(data.id).then((tw) => { if (active) setTwistSpec(tw); }).catch(() => {});
-    }).catch(err => { if (active) setRunError(err.message); });
+    }).catch(err => { if (active) { setApplicationRequired(isApplicationRequired(err)); setRunError(err.message); } });
     fetchBackendHealth().then((health) => {
       if (!active) return;
       setBackendHealth(health);
@@ -153,7 +155,7 @@ export default function Workspace() {
       const res = await runLiveTwist({ taskId: task.id, code, telemetryLogs });
       setTwistReport(res);
     } catch (err) {
-      setTwistError(err.message || 'Twist check failed. Please retry.');
+      setTwistError(isApplicationRequired(err) ? applicationRequiredMessage(lang) : err.message || 'Twist check failed. Please retry.');
     } finally {
       setRunningTwist(false);
     }
@@ -164,6 +166,7 @@ export default function Workspace() {
     if (!USE_MOCK_API && !navigator.onLine) { setRunError('Offline — draft saved locally. Reconnect to run tests.'); return; }
     setRunning(true);
     setRunError('');
+    setApplicationRequired(false);
     // Retain the last completed attempt until a new report succeeds.
     try {
       await saveNow();
@@ -176,7 +179,8 @@ export default function Workspace() {
         }
       );
     } catch (err) {
-      const message = err.message || (lang === 'hi' ? 'टेस्ट नहीं चल सके। फिर प्रयास करें।' : 'Tests failed to run. Please retry.');
+      setApplicationRequired(isApplicationRequired(err));
+      const message = isApplicationRequired(err) ? applicationRequiredMessage(lang) : err.message || (lang === 'hi' ? 'टेस्ट नहीं चल सके। फिर प्रयास करें।' : 'Tests failed to run. Please retry.');
       setRunError(testReport?.submissionId ? message + (lang === 'hi' ? ' पिछला परिणाम सुरक्षित है।' : ' Your previous result is retained.') : message);
     } finally { setRunning(false); }
   };
@@ -205,7 +209,7 @@ export default function Workspace() {
       <div className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6 lg:px-8">
         <StepRail current="workspace" />
         {runError ? (
-          <p role="alert" className="lg-card rounded-xl p-4 text-sm text-[#97350e] dark:text-[#f7bfa9]">{runError}</p>
+          <p role="alert" className="lg-card rounded-xl p-4 text-sm text-[#97350e] dark:text-[#f7bfa9]">{applicationRequired ? <>{applicationRequiredMessage(lang)} <Link to="/candidate/dashboard" className="underline">{lang === "hi" ? "नौकरियाँ देखें" : "Go to job opportunities"}</Link></> : runError}</p>
         ) : (
           <WorkspaceSkeleton label={lang === 'hi' ? 'वर्कस्पेस लोड हो रहा है…' : 'Loading workspace…'} />
         )}
@@ -365,7 +369,7 @@ export default function Workspace() {
               )}
             </div>
 
-            {runError && <p role="alert" className="p-3 text-sm text-red-600">{runError}</p>}
+            {runError && <p role="alert" className="p-3 text-sm text-red-600">{runError}{applicationRequired && <Link to="/candidate/dashboard" className="ml-2 underline">{lang === "hi" ? "नौकरियाँ देखें" : "Go to job opportunities"}</Link>}</p>}
             {testReport?.submissionId && code !== liveSession.code && <p role="status" className="p-3 text-xs">{lang === 'hi' ? 'ये परिणाम पहले जाँचे गए कोड के हैं। नया ड्राफ्ट अभी जाँचा नहीं गया है।' : 'These results are for your last tested code, not your edited draft. Run tests again to evaluate the new code.'}</p>}
             {testReport?.fallbackReason && (
               <div className="border-b border-[#f39f7e]/70 bg-[#fbdfd4]/45 px-4 py-2 text-[11px] text-[#652309] dark:border-[#652309] dark:bg-[#321205]/45 dark:text-[#f7bfa9]">

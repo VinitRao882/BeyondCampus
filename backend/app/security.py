@@ -8,6 +8,16 @@ from typing import Any
 
 _EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 _PHONE_RE = re.compile(r"(?<!\d)(?:\+91[\s-]?)?[6-9](?:[\s-]?\d){9}(?!\d)")
+_INTERNATIONAL_PHONE_RE = re.compile(
+    r"(?<![\w])(?:\+\d{8,15}(?!\d)|\+\d{1,3}[ -]\(?\d{1,4}\)?(?:[ -]\d{1,4}){2,4}(?![\w]))"
+)
+_SCHEMELESS_PROFILE_URL_RE = re.compile(
+    r"(?<![\w@])(?:www\.)?(?:"
+    r"github\.com/[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?/?(?![\w/-])"
+    r"|linkedin\.com/in/[A-Za-z0-9][A-Za-z0-9_-]*(?:/[^\s<>.,!?;:)]*)?"
+    r")(?:[?#][^\s<>.,!?;:)]*)?",
+    re.IGNORECASE,
+)
 _ACRONYM_INST_RE = re.compile(r"\b(IIT|NIT|IIIT|BITS|VIT|SRM|COEP|PICT|MIT|Stanford|Harvard)\b", re.IGNORECASE)
 _NAMED_INST_RE = re.compile(
     r"\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,3}\s+(?:University|Institute|College|Academy|School)(?:\s+of\s+[A-Za-z]+)?)\b"
@@ -23,11 +33,39 @@ def redact_pii(text: str = "", identifiers=None) -> str:
         if value and len(value.strip()) >= 3:
             cleaned = re.sub(r"(?<!\w)" + re.escape(value.strip()) + r"(?!\w)", "[REDACTED-IDENTITY]", cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r"https?://[^\s<>]+", "[REDACTED-LINK]", cleaned)
+    cleaned = _SCHEMELESS_PROFILE_URL_RE.sub("[REDACTED-LINK]", cleaned)
     cleaned = _EMAIL_RE.sub("[REDACTED-EMAIL]", cleaned)
+    cleaned = _INTERNATIONAL_PHONE_RE.sub(_redact_international_phone, cleaned)
     cleaned = _PHONE_RE.sub("[REDACTED-PHONE]", cleaned)
     cleaned = _ACRONYM_INST_RE.sub("[REDACTED-INSTITUTION]", cleaned)
     cleaned = _NAMED_INST_RE.sub("[REDACTED-INSTITUTION]", cleaned)
     return cleaned
+
+
+def _redact_international_phone(match: re.Match) -> str:
+    digits = re.sub(r"\D", "", match.group())
+    return "[REDACTED-PHONE]" if 8 <= len(digits) <= 15 else match.group()
+
+
+def person_identifiers(*names):
+    """Include known name components, not arbitrary words from college names."""
+    result = []
+    for name in names:
+        if isinstance(name, str) and name.strip():
+            result.append(name.strip())
+            result.extend(part for part in re.findall(r"[^\W\d_]+", name) if len(part) >= 3)
+    return list(dict.fromkeys(result))
+
+
+def redact_identity_text(value, identifiers):
+    """Redact text projections without rewriting stored evidence or signatures."""
+    if isinstance(value, str):
+        return redact_pii(value, identifiers)
+    if isinstance(value, list):
+        return [redact_identity_text(item, identifiers) for item in value]
+    if isinstance(value, dict):
+        return {key: redact_identity_text(item, identifiers) for key, item in value.items()}
+    return value
 
 
 def _b64url_encode(raw: bytes) -> str:
