@@ -1,235 +1,115 @@
 # BeyondCampus — Proof Over Pedigree
 
-**Repository:** [VinitRao882/BeyondCampus](https://github.com/VinitRao882/BeyondCampus)
-**Team:** Cryptora · Incursion 2027 (Track 3: FH-4 Proof Over Pedigree)
-**Tagline:** *Judge the skill, not the college.*
+**Judge the skill, not the college.**
 
-BeyondCampus is a blind, skill-first hiring engine built for real day-one engineering evaluation. Candidates complete practical FastAPI debugging tasks in an offline-resilient PWA, record lightweight metadata-only process telemetry, defend their solution in a 2-minute auto-redacted viva, and earn a verifiable SHA-256 Skill Proof Card — while names, colleges, and CGPA remain locked behind a two-step **Reveal Gate**.
+Team Cryptora · INCURSION 2027 · FH-4: Proof Over Pedigree (Blind Recruitment)
 
----
+**[Open the live app](https://beyondcampus-cryptora.vercel.app/)** · [Verify a credential](https://beyondcampus-cryptora.vercel.app/verify) · [Technical setup](docs/SETUP_AND_DEPLOYMENT.md) · [Regression CI](https://github.com/VinitRao882/BeyondCampus/actions/runs/53293771792)
 
-## Architecture & End-to-End Flow
+BeyondCampus is a skill-first recruitment prototype for early-career engineering talent. Instead of relying on college reputation or résumé keywords, recruiters review practical work, explanations and integrity evidence under a pseudonymous candidate ID. Candidates choose whether to share their identity with the inviting recruiter.
+
+**Don't just submit code: defend it, adapt it, teach it, and choose when to reveal who you are.**
+
+## Why it matters
+
+A résumé can hide a capable fresher's potential. Our FH-4 demonstration uses three fictional candidates for the same role. With the default cutoff of 75:
+
+| Candidate | Résumé-based decision | Blind skill-based decision |
+| --- | --- | --- |
+| BC-101 | Not shortlisted | Shortlisted (92/100) |
+| BC-102 | Shortlisted | Not shortlisted (44/100) |
+| BC-103 | Not shortlisted | Human-cleared, below cutoff (61/100) |
+
+Two of three decisions change: BC-101 replaces BC-102. This is an **illustrative, simulated cohort**, not a study of hiring bias or measured improvement in fairness.
+
+![Résumé versus skills comparison with three fictional candidates and two changed decisions](docs/screenshots/01-comparison.jpg)
+
+## Judge walkthrough
+
+1. **Recruiter:** create a private assessment and post a linked job from the recruiter dashboard.
+2. **Candidate:** discover the job, apply, read the assessment, write Python code and run hidden tests in an isolated remote runner. Live Twist challenges candidates to adapt their work when applicable.
+3. **Explain:** answer AI-assisted viva questions about the submitted solution. Optional TeachBack asks candidates to teach an AI learner, correct a misconception and predict an output.
+4. **Prove:** obtain a server-signed Skill Proof Card; verify it using the public checker. Submit the result for anonymous review.
+5. **Reviewer:** inspect limited integrity signals and review flagged work; these are evidence for a human decision, not a cheating verdict.
+6. **Recruiter:** compare anonymous evidence, shortlist, close applications and lock the round before sending an interview invitation.
+7. **Candidate:** accept or decline. Only an accepted, eligible invitation releases identity to that recruiter. Application, submission and shortlisting alone are not consent.
+8. Try **Practice Lab**, English/Hindi, mobile navigation and local draft persistence separately from scored recruitment.
+
+| Practical assessment (real synthetic demo run) | Public verification (same synthetic assessment) |
+| --- | --- |
+| ![Coding workspace showing five of five hidden tests passed](docs/screenshots/02-assessment.jpg) | ![Public checker showing verified credential, score and hidden-test result](docs/screenshots/03-proof-card.jpg) |
+
+![Recruiter reveal gate with a pending invitation and identity still sealed](docs/screenshots/04-consent.jpg)
+
+These cropped captures come from actual demo sessions, not mockups. Comparison is intentionally simulated; assessment and verification are real synthetic runs. The reveal image is from a separate round and shows pending consent, not successful identity disclosure.
+
+## Capabilities and availability
+
+| Capability | Status / scope |
+| --- | --- |
+| Job posting, applications, anonymous applicant pipeline | Hosted workflow exercised; backend `JOBS_ENABLED` controls admissions (off by default in code). |
+| Practical coding, hidden tests, Live Twist | Implemented; remote runner and connectivity required. |
+| AI Viva | Hosted Gemini-backed flow demonstrated; availability and quotas can affect execution. |
+| TeachBack AI | Optional, feature-gated supplementary evidence; original score unchanged. |
+| Signed Proof Card and public verifier | Hosted workflow exercised; server-signed HMAC-SHA256 (HS256). |
+| Reviewer console, blind shortlisting, consent | Implemented; hosted synthetic acceptance testing reported invitation and consent flow. |
+| Practice Lab | Hosted, isolated practice; does not change official results. |
+| English/Hindi, responsive UI, PWA drafts | Implemented; local draft persistence demonstrated. Full disconnected restoration needs device verification. |
+| Résumé-versus-blind comparison | Simulated three-candidate benchmark, not production applicant analytics. |
+
+The live app is hosted on Vercel, with FastAPI on Render and Supabase for authentication and PostgreSQL. At the documentation baseline (2 January 2027), frontend commit `f1fcda7` and backend release merge `2e5221f` were live. Provider availability is not guaranteed; a later recorder received a viva service error. See [deployment evidence and limitations](docs/SETUP_AND_DEPLOYMENT.md).
+
+## Architecture
 
 ```mermaid
 flowchart LR
-  A["Candidate Task Brief (/candidate/task)"] --> B["Code Workspace (/candidate/workspace)"]
-  B --> C["2-Min Live Viva (/candidate/viva)"]
-  C --> D["SHA-256 Proof Card (/candidate/proof-card)"]
-  D --> E["Reviewer Console (/reviewer/console)"]
-  E --> F["Recruiter Shortlist (/recruiter/dashboard)"]
-  F --> G["Resume vs Blind Demo (/recruiter/comparison)"]
-  G --> H["Consent-based Reveal Gate (/recruiter/reveal)"]
+    UI["React / Vite PWA"] --> API["FastAPI · Render"]
+    UI --> AUTH["Supabase Auth"]
+    API --> DB["Supabase PostgreSQL · RLS"]
+    API --> RUN["Remote runner · Vercel Sandbox / Judge0"]
+    API --> AI["Gemini · Viva / TeachBack"]
+    UI --> DRAFT["IndexedDB · local drafts"]
+    API --> PROOF["HS256 signing / verification"]
 ```
 
-1. **Zero-Pedigree Evaluation**: Candidate identities (`realName`, `college`, `collegeTier`, `cgpa`) remain sealed in live rounds until scores are locked and the candidate accepts the specific recruiter’s interview invitation. See [INTERVIEW_CONSENT.md](INTERVIEW_CONSENT.md).
-2. **Offline-Resilient PWA**: Task briefs and editor code auto-save to IndexedDB (`idb-keyval`) every 5 seconds via `useOfflineSync`.
-3. **Metadata-Only Telemetry**: `useTelemetry` tracks 30s edit cadence, paste bursts (>40 chars flagged, without storing raw clipboard text), and `visibilitychange` tab switches.
-4. **PII Redaction & Cryptographic Proof**: `redactPII` masks institutions, emails, and phone numbers in viva transcripts; `createSkillProofToken` signs a compact JWS (`header.payload.sha256`) the backend issues and verifies production credentials; the browser demo only checks simulated integrity.
+The same assessment and review backend supports standalone and job-linked assessments. Jobs use private task publication, applicant authorization and server-derived pipeline state. Local development can use SQLite and labelled demo authentication/mock data.
 
----
+## Privacy, integrity and limitations
 
-## Application Routes
+- The backend controls scoring, private hidden tests, role authorization and recruiter-scoped identity disclosure.
+- The rubric combines coding (70%) and defense (30%); optional TeachBack is supplementary.
+- Proof Cards use compact JWS (`header.payload.signature`) with **HMAC-SHA256**. The issuer verifies signatures through the public checker; this is not public-key verification. Tokens exclude direct name/college fields.
+- Best-effort PII redaction and limited paste/tab signals support human review. No mandatory webcam surveillance; TeachBack's optional camera preview is local.
+- Drafts are saved on-device; real evaluation, applications, invitations and credential checks require the network. Job-only briefs require online authorization.
+- This hackathon prototype uses synthetic records and is not validated for real hiring, population-level fairness or complete anonymity.
 
-| Route | Role | Key Capabilities |
-| :--- | :--- | :--- |
-| `/` | Landing | EN/HI hero, lean metrics strip, role workspace launcher |
-| `/login` | Public | Supabase Auth (Email/Password) or Demo Role switcher when keys are blank |
-| `/candidate/task` | Candidate (Protected) | Bilingual task brief, requirements, hidden test preview, offline brief cache |
-| `/candidate/workspace` | Candidate | Python editor (`Tab` indent), IndexedDB 5s auto-save, live telemetry, Judge0 remote evaluation or explicitly labelled demo simulation |
-| `/candidate/viva` | Candidate | 2-minute countdown timer, sample defense helper, live PII redaction detection |
-| `/candidate/proof-card` | Candidate | Compact JWS (`SHA-256`) Proof Card, copy/verify signature, publish using the authenticated anonymous candidate ID |
-| `/verify` | Public | Verify a copied credential against the issuer or check simulated demo integrity |
-| `/admin` | Reviewer | Provision eligible verified accounts |
-| `/reviewer/console` | Reviewer | Queue filters, 30s edit cadence chart, redacted transcripts, `Clear` / `Uphold` / `Verified` actions |
-| `/recruiter/dashboard` | Recruiter | Dynamic shortlist cutoff slider (`40–95`), ranked table, Blind Dossier sidebar and private test-case task publishing |
-| `/recruiter/comparison` | Recruiter | Résumé Baseline vs. Blind Shortlist bias impact KPIs & comparison table |
-| `/recruiter/reveal` | Recruiter | Lock blind scores → Invite shortlisted candidates → Reveal only after their acceptance + Audit Log |
+## Quick start
 
----
-
-## 3-Minute Demo Walkthrough
-
-1. Open `/recruiter/comparison` to see the 3 synthetic baseline candidates:
-   - **`BC-101` (Candidate A)**: Rejected by résumé screen (*Unranked college*), **5/5 tests + Strong defense → #1 Shortlisted** in Blind Mode.
-   - **`BC-102` (Candidate B)**: Shortlisted by résumé screen (*Tier-1 college*), **2/5 tests + Weak defense → Not shortlisted** in Blind Mode.
-   - **`BC-103` (Candidate C)**: Auto-flagged on a 180-char paste burst, **Cleared** after live adaptation in Reviewer Console (`rubricScore: 61 < 75` cutoff).
-2. Run through `/candidate/task` → `/candidate/workspace` → `/candidate/viva` → `/candidate/proof-card` and click **Publish to Blind Review Queue** to add your submission (the active candidate ID; demo submissions are simulated) into `/reviewer/console` and `/recruiter/dashboard`.
-3. Open `/recruiter/reveal`, lock blind scores first, then invite an eligible candidate. In a live round, the candidate accepts from My Dashboard and the recruiter refreshes the Reveal Gate. The fictional mock cohort retains its original simulated reveal.
-
----
-
-## Environment Setup
-
-### Prerequisites
-- **Node.js `>=20.0.0`** (pinned in [`.nvmrc`](./.nvmrc)) and **npm**
-- **Git** (for collaborating via [VinitRao882/BeyondCampus](https://github.com/VinitRao882/BeyondCampus))
-
-### Quick Start
+Requirements: Node.js 20+, Python 3.12 recommended (CI), Git.
 
 ```bash
-# 1. Install dependencies
-npm install
-
-# 2. Create your local environment file from the template
-cp .env.example .env.local   # PowerShell: Copy-Item .env.example .env.local
-
-# 3. Start the Vite dev server
+npm ci
 npm run dev
-
-# 4. Run unit tests
 npm test
-
-# 5. Build production bundle
 npm run build
 ```
 
-### Environment Variables (`.env.example` → `.env.local`)
+The default frontend demo may use mock services. For the real local API, use environment templates and start FastAPI from `backend/`. Follow [setup, migrations, security and test guidance](docs/SETUP_AND_DEPLOYMENT.md). Never put private keys or demo passwords in Git.
 
-| Variable | Default | Description |
-| :--- | :--- | :--- |
-| `VITE_API_URL` | `http://localhost:8000/api/v1` | FastAPI backend base URL when live API mode is enabled |
-| `VITE_USE_MOCK_API` | `true` | Uses local synthetic data & simulated Judge0 runner (`true` / `false`) |
-| `VITE_SUPABASE_URL` | *(empty)* | Supabase project URL (`https://<ref>.supabase.co`) |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | *(empty)* | Client-safe Supabase publishable key (`sb_publishable_...`) |
-| `VITE_AUTH_MODE` | `auto` | `auto` (Supabase Auth when configured, else Demo Role Auth), `supabase`, or `demo` |
-| `VITE_APP_NAME` | `BeyondCampus` | Application display name |
-| `VITE_DEFAULT_LANG` | `en` | Default UI language on first visit (`en` or `hi`) |
-| `VITE_SHORTLIST_CUTOFF` | `75` | Default recruiter rubric shortlist cutoff (`40`–`95`) |
-| `VITE_PASTE_FLAG_THRESHOLD` | `40` | Character length threshold above which paste bursts are flagged |
+## Team Cryptora — contributions
 
-> **Note:** `.env`, `.env.local`, and `.env.*.local` are gitignored in [`.gitignore`](./.gitignore). Never commit secrets or personal credentials. Consistent editor formatting across Windows/macOS/Linux is enforced via [`.editorconfig`](./.editorconfig).
+| Member | Contributions reflected in project history |
+| --- | --- |
+| Vinit Rao (@VinitRao882) | UI foundations, visual design, localization and frontend/auth fixes. |
+| Janhavi (@janhavi2275) | Backend foundations, Supabase/auth, task and evaluation integration, account/recruiter flows and security features. |
+| Ziyan Devnikar (@ziyandevnikar) | Assessment/proof security, sandbox integration, TeachBack, consent and jobs, integration/release coordination, testing and demo preparation. |
+| Shivraj (@shivkalyankar18) | Coding evaluation, Judge0/Gemini viva integration and trust signals. |
 
----
+Contributions overlap; this is not an exclusive ownership split. AI-assisted development and reviews (including GitHub Copilot) supported the team. See [commit history](https://github.com/VinitRao882/BeyondCampus/commits/main/) and [release PR #16](https://github.com/VinitRao882/BeyondCampus/pull/16).
 
-## Project Structure
+## Further documentation
 
-```text
-BeyondCampus-main/
-├── .github/
-│   ├── CODEOWNERS
-│   ├── pull_request_template.md
-│   ├── ISSUE_TEMPLATE/
-│   └── workflows/ci.yml
-├── backend/                 # FastAPI + Supabase backend
-│   ├── app/                 # main.py, evaluator.py, security.py, store.py, schemas.py, config.py
-│   ├── supabase/schema.sql  # Postgres + RLS schema isolating candidate_identities
-│   ├── tests/test_api.py    # FastAPI TestClient & evaluator pytest suite
-│   ├── .env.example
-│   └── requirements.txt
-├── src/
-│   ├── components/          # Navbar, OfflineBanner, EvidenceBadge
-│   ├── hooks/               # useBeyondCampusState, useI18n, useOfflineSync, useTelemetry
-│   ├── pages/
-│   │   ├── Landing.jsx
-│   │   ├── candidate/       # TaskBrief, Workspace, LiveViva, ProofCard
-│   │   ├── reviewer/        # Console
-│   │   └── recruiter/       # Dashboard, Comparison, RevealGate
-│   └── services/            # api.js, env.js, mockData.js, proof.js
-├── tests/
-│   └── beyondcampus.test.mjs
-├── .editorconfig
-├── .env.example
-├── .nvmrc
-├── CONTRIBUTING.md
-├── package.json
-└── vite.config.js
-```
-
----
-
-## 4-Member Team Ownership & GitHub Collaboration
-
-BeyondCampus is partitioned into 4 tracks so all 4 team members can build in parallel on GitHub without merge conflicts:
-
-| Member | Track | Owned Files / Modules |
-| :--- | :--- | :--- |
-| **Janhavi (`@janhavi2275`)** | FastAPI + Supabase Backend, Auth, Shared State, Services & Tests | `backend/*`, `src/services/*`, `src/context/AuthContext.jsx`, `src/pages/Auth.jsx`, `src/components/ProtectedRoute.jsx`, `src/hooks/useBeyondCampusState.js`, `tests/*` |
-| **Vinit (`@VinitRao882`)** | Design System, Landing UI, Theme/Sidebar/Charts, CI & Repo Config | `src/pages/Landing.jsx`, `src/components/*`, `src/context/ThemeContext.jsx`, `src/index.css`, `.github/*` |
-| **Ziyan (`@ziyandevnikar`)** | Candidate PWA, Task Brief, Code Workspace, Viva & Proof Card | `src/pages/candidate/*`, `src/hooks/useOfflineSync.js`, `src/hooks/useTelemetry.js`, `src/hooks/useI18n.js` |
-| **Shivraj (`@shivkalyankar18`)** | Reviewer Console & Recruiter Portal (Dashboard, Comparison, Reveal Gate) | `src/pages/reviewer/*`, `src/pages/recruiter/*` |
-
-Read [CONTRIBUTING.md](./CONTRIBUTING.md) for the complete 4-member branch workflow (`main` ← `dev` ← `feat/<member>-<scope>`), PR checklist, and Git initialization instructions.
-
----
-
-## Backend Setup (FastAPI + Supabase)
-
-The backend lives in [`backend/`](./backend/) and supports both **Supabase Postgres** (via `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`) and zero-config **local SQLite** fallback (`backend/data/beyondcampus.db`):
-
-```bash
-cd backend
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1   # Linux/macOS: source .venv/bin/activate
-pip install -r requirements.txt
-Copy-Item .env.example .env
-
-# Run backend tests
-pytest -q
-
-# Start FastAPI server on http://localhost:8000
-uvicorn app.main:app --reload --port 8000
-```
-
-To connect your frontend to the live FastAPI backend instead of mock data, set `VITE_USE_MOCK_API=false` in `.env.local`. To persist data in Supabase, run [`backend/supabase/schema.sql`](./backend/supabase/schema.sql) in the Supabase SQL Editor and add `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to `backend/.env`.
-
----
-
-## Tech Stack
-
-- **Frontend:** React 18, Vite 6, React Router v7, Tailwind CSS v4, Lucide Icons
-- **Backend:** FastAPI, Pydantic v2, Uvicorn, Judge0 remote evaluation, Gemini viva, Supabase Python SDK (`supabase`) + SQLite fallback
-- **Offline Storage:** `idb-keyval` (IndexedDB) + `localStorage` workflow persistence
-- **Security & Privacy:** Web Crypto / HMAC-SHA256 JWS Proof Cards, PII redaction, and Supabase RLS isolating `candidate_identities`
-- **Testing & CI:** `node --test` (frontend) + `pytest` (backend) + GitHub Actions
-
-## Final integrated API and deployment
-
-Use **one** FastAPI entry point: from `backend/`, run `python -m uvicorn app.main:app --host 127.0.0.1 --port 8000`. The older `main:app` entry point now forwards to this same app. Do not deploy the old standalone evaluator modules. The mock UI remains the default unless `VITE_USE_MOCK_API=false`.
-
-### Live staging (with synthetic data)
-
-1. In a test Supabase project, run `backend/supabase/schema.sql` in the SQL editor. It is additive for existing submissions and removes public access to private task tests, identity and assessment evidence. Review any custom database policies separately before using real data. Back up the database first.
-2. Create test accounts in Supabase Auth, then provision recruiter/reviewer roles in the protected profiles table as the authorized database administrator. Existing roles need checking. Do not expose the service key to the browser. Use synthetic profiles only.
-3. Configure backend variables from `backend/.env.example`: Supabase URL/key, `AUTH_REQUIRED=true`, unique proof signing secret, Judge0 URL and credentials if needed, and Gemini key/model. Set `APP_ENV=production`, `ALLOW_LOCAL_PYTHON_EXEC=false`, and `CORS_ORIGINS` to the exact deployed frontend origin. Production startup rejects missing services and local execution. Use an authorized Judge0 sandbox with network disabled, resource limits and no host secrets. Do not route candidate code to an untrusted public service with personal data.
-4. Deploy the backend as a Python service using root command `cd backend && python -m uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}` after installing `backend/requirements.txt`. Verify `/api/v1/health`; configured flags do not prove the services work.
-5. Deploy the frontend as a static site: install `npm ci`, build `npm run build`, publish `dist`, configure SPA rewrite to `index.html`. Set `VITE_API_URL=https://YOUR-API/api/v1`, `VITE_USE_MOCK_API=false`, `VITE_AUTH_MODE=supabase`, `VITE_SUPABASE_URL` and the public publishable key. Rebuild after changing these variables.
-6. In a fresh test browser, sign in as recruiter, create a Python stdin/stdout task with 1–5 secret expected-output cases, then sign in as candidate and choose it in Task Brief. Submit code, load stored viva questions, grade the answers, verify the proof, publish, review as reviewer, and lock and invite as recruiter, accept or decline as candidate, refresh and re-lock as recruiter. Repeat the default FastAPI task and the three synthetic candidate comparison. Verify a Judge0/Gemini outage yields an explicit error, not a credential.
-7. Open the deployed app online first, then disconnect. Verify draft restoration and cached brief. Offline drafts are stored on that device; cannot run real assessments until connectivity returns. Test using actual mobile devices; browser cache can be evicted.
-
-Development only: explicitly set `ALLOW_LOCAL_PYTHON_EXEC=true` for a trusted local evaluator test with no Judge0 URL. Never allow arbitrary public users to reach a development server. The development runner's AST checks are not a security boundary. With no Gemini key, the dev rubric is clearly labeled and must not be treated as real AI evaluation. Custom tasks require Judge0 even in development.
-
-Built-in Judge0 tasks compare the returned values with server-held expected results; no remote pass/fail reports are trusted. Custom task test outputs are compared on the server. These are still assessment signals rather than proof that a person wrote code; AI scoring, browser telemetry and redaction remain imperfect and require human review. Synthetic seeded candidates are not evidence of real people or measured population-level fairness. Do not use the hackathon prototype for actual recruitment without further review of tenant isolation, transaction concurrency, privacy and evaluator abuse.
-
-The supplied demo baseline uses fictional profiles from `src/services/mockData.js` / `backend/app/seed.py`, with manually selected scores and evidence flags. Show the résumé-versus-blind change for the same three fictional records; it illustrates the workflow, not a statistically valid measurement of hiring bias.
-
-### FH-4 Must-Show Demo (official Final Hour dossier, pages 6–7)
-
-- Use the same Python backend role and three fictional candidates: BC-101 (unranked college, strong work), BC-102 (well-known college, weak work), BC-103 (flagged paste, human-reviewed). For the default cutoff 75, the synthetic résumé shortlist is BC-102 and the blind shortlist is BC-101: one added, one removed, two of three decisions changed. The Comparison page computes those figures from the current demo cohort; additional submissions do not have a real résumé baseline.
-- Demonstrate an actual reviewer decision before the recruiter locks/reveals identities, and show the employer-facing evidence. These are simulated hiring decisions, not actual recruitment results. The three seeded assessments are intentionally fictional, not results from real applicants.
-- Demo the Hindi toggle, mobile-sized workspace, written viva alternative and offline draft restoration. Reconnect for actual Judge0/Gemini runs.
-- Verified users may register as candidates. A reviewer can provision an eligible verified account without assessment activity via the role management panel; bootstrap the first reviewer securely in Supabase according to step 2. The public verifier at `/verify` accepts a copied JWS token; development/demo tokens are not production credentials.
-- Live staging still requires the actual credentials, migrated database, deploy URLs, and a low-end mobile/slow-network check. Do not represent mocked providers as a live demo.
-
-
-### Optional Vercel Sandbox execution provider
-
-Deploy `sandbox-runner/` as a separate Vercel Hobby project (Other framework, OIDC enabled). Set a randomly generated `RUNNER_SECRET` as a sensitive production variable; set the identical value as `SANDBOX_RUNNER_TOKEN` only on Render. Set `CODE_EXECUTION_PROVIDER=vercel-sandbox` and `SANDBOX_RUNNER_URL` to the project's `/api/execute` HTTPS endpoint. Never add these secrets to the frontend or Git. Keep `ALLOW_LOCAL_PYTHON_EXEC=false`. Judge0 remains supported; select it with `CODE_EXECUTION_PROVIDER=judge0`. The runner executes in disposable network-denied microVMs, and FastAPI compares outputs against server-held expectations. Hobby quotas are capped; quota exhaustion returns an unavailable error, not a simulated passing result. Credentials record the actual engine.
-
-### Optional TeachBack AI (feature-gated)
-
-TeachBack is a supplemental, code-grounded defense after the ordinary Skill Proof Card. It uses the existing Gemini configuration: Teach (40), Correct (30), Apply (30). Each round has two criteria; full/partial/missed credit is calculated on the server. Partial credit is rounded down per criterion. Model scores are not accepted; positive grades need a verbatim quotation from the redacted answer. The AI can still misjudge technical correctness, so evidence is advisory and requires human judgment. The original 70:30 coding/viva rubric, integrity flags, reviewer decisions and shortlist ordering are unchanged.
-
-- Apply `backend/supabase/migrations/20261231_teachback.sql` to an approved test database first. It creates a new private service-role-only table. Do not execute the entire schema on an existing production database.
-- Set backend `TEACHBACK_ENABLED=true` and frontend `VITE_ENABLE_TEACHBACK=true` (live API mode); both default false. No new provider, model subscription or paid service is activated. Existing Gemini quota applies (four model requests for a complete session; failures may require retries).
-- Candidate: complete ordinary coding/viva, open TeachBack from the sidebar or optional Proof Card branch, finish three rounds, then explicitly publish or attach via the original Proof Card while review is unlocked. Recruiter sees only criterion scores; reviewer gets redacted questions and supporting quotes. No automatic human clearance or identity reveal. Existing publications without TeachBack remain unchanged; if already reviewed or score-locked, no supplementary evidence can be newly published without an authorized new assessment cycle.
-- The supplemental signed token links to the exact SHA-256 digest of the stored base credential and the stored round evidence. The public verification page detects the supplemental token automatically, even when new TeachBack sessions are disabled. It is not a replacement for the base token.
-- Typed drafts and cached session are scoped to the account and submission in IndexedDB (local device, not an encrypted vault). Network loss permits draft editing, not AI scoring. Reconnect and reload to reconcile the round. Native speech recognition is optional and can use browser/vendor online services; typed input works without it. Optional camera preview remains local, no recording, upload, face analysis or scoring. Automatic identifier redaction is best effort; do not enter personal details.
-- Enable only after migration and a staging walkthrough with real Gemini, Supabase roles, both languages, offline reload, microphone permission and camera cleanup on physical devices. Automated backend tests mock Gemini and use SQLite; they do not certify live credentials, security of browser hardware or physical devices. Disable both flags to hide the feature without deleting records.
-
-TeachBack interaction update: Learner reflection and next question are produced with the grade in one Gemini request. Quotation matching tolerates whitespace and prose punctuation and maps back to the original redacted answer; unsupported quotations are visibly flagged for human review, never credited. The selected code line and browser-reported paste count are advisory only. The Apply round locks a prediction before remote execution of a new public case using the original stored submission; built-in tasks use a server-owned case and recruiter stdin/stdout tasks use a bounded AI-proposed example. Invalid custom cases use conceptual Apply without simulated execution. Prediction is supplementary, not proof of correctness or authorship. Reviewers can register agreement/disagreement separately from signed scores; the recruiter comparison remains supplementary only. No hidden test cases or expected answers are sent to Gemini. Full redacted answers are reviewer-only. Automatic redaction is best effort; free-tier AI provider data-use terms should be disclosed and synthetic data used for the demo.
-
-Google deprecated Gemini 2.5 Flash on December 1, 2026 and routes its endpoint to Gemini 3.5 Flash-Lite; the example/default now explicitly selects `gemini-3.5-flash-lite`. Verify the existing Render `GEMINI_MODEL` value and the project's free-tier quota/availability in AI Studio before enabling (https://aistudio.google.com/docs/deprecations). No billing activation or service setting changes are part of this PR. TeachBack uses the configured model without automatic model discovery/fallback.
-
-### Recruiter company metadata upgrade
-
-Existing Supabase databases must apply `backend/supabase/migrations/20261231_recruiter_info.sql` before deploying the recruiter profile/task changes. The migration is additive and idempotent; previous tasks remain intact. The TeachBack migration is separate and must be applied before enabling TeachBack. Apply migrations to staging first. Skill matching is a discovery recommendation, not a restriction on assessment eligibility.
+- [Setup, deployment and migration reconciliation](docs/SETUP_AND_DEPLOYMENT.md)
+- [Interview consent](INTERVIEW_CONSENT.md) · [Review rounds](REVIEW_ROUNDS.md)
+- [Job pipeline design history](JOB_PIPELINE.md) · [Phase 1 integration history](PHASE1_INTEGRATION.md)
+- [Historical technical reference](docs/PRE_SUBMISSION_REFERENCE.md) · [Contributing](CONTRIBUTING.md)
